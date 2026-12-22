@@ -151,22 +151,22 @@ function buildSouthGateLOD2(gateConfig) {
   const plazaGridTex = makeGridTex('#c8c9c4', 'rgba(72,76,80,0.42)', 6, 6, 14, 256, '#cecfca');
 
   const mats = {
-    graniteLight: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xf2ece2, roughness: 0.70, metalness: 0.04 }),
-    graniteRecess: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xd6d0c4, roughness: 0.76, metalness: 0.04 }),
-    graniteTrim: new THREE.MeshStandardMaterial({ color: 0xd4cec2, roughness: 0.62, metalness: 0.05 }),
-    graniteBaseDark: new THREE.MeshStandardMaterial({ color: 0x5d5852, roughness: 0.86, metalness: 0.05 }),
-    emblemBronze: new THREE.MeshStandardMaterial({ map: emblemDiscTex, roughness: 0.42, metalness: 0.58 }),
-    emblemRim: new THREE.MeshStandardMaterial({ color: 0x282420, roughness: 0.42, metalness: 0.68 }),
-    grilleMetal: new THREE.MeshStandardMaterial({ color: 0x4e565e, roughness: 0.36, metalness: 0.74 }),
+    graniteLight: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xe6dccb, roughness: 0.72, metalness: 0.04 }),
+    graniteRecess: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xc9beac, roughness: 0.78, metalness: 0.04 }),
+    graniteTrim: new THREE.MeshStandardMaterial({ color: 0xcabfaa, roughness: 0.64, metalness: 0.05 }),
+    graniteBaseDark: new THREE.MeshStandardMaterial({ color: 0x524c45, roughness: 0.86, metalness: 0.05 }),
+    emblemBronze: new THREE.MeshStandardMaterial({ map: emblemDiscTex, roughness: 0.40, metalness: 0.62 }),
+    emblemRim: new THREE.MeshStandardMaterial({ color: 0x26221e, roughness: 0.40, metalness: 0.70 }),
+    grilleMetal: new THREE.MeshStandardMaterial({ color: 0x464f58, roughness: 0.36, metalness: 0.74 }),
     scuGoldSign: new THREE.MeshStandardMaterial({
       map: scuCalligraphyTex, transparent: true, alphaTest: 0.05,
-      emissive: 0x765214, emissiveIntensity: 0.24,
-      roughness: 0.26, metalness: 0.84, envMap: SHARED_SKY_ENV, envMapIntensity: 1.12,
+      emissive: 0xe6a832, emissiveIntensity: 0.08,
+      roughness: 0.24, metalness: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.12,
       polygonOffset: true, polygonOffsetFactor: -2
     }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffcf72, emissiveIntensity: 0.60, roughness: 0.24 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.24 }),
     hedgeWall: new THREE.MeshStandardMaterial({ map: hedgeFoliageTex, roughness: 0.92 }),
-    flowerBorderRed: new THREE.MeshStandardMaterial({ color: 0x8f1f24, roughness: 0.88 }),
+    flowerBorderRed: new THREE.MeshStandardMaterial({ color: 0x9c2228, roughness: 0.88 }),
     plazaStone: new THREE.MeshStandardMaterial({ map: plazaGridTex, roughness: 0.82, metalness: 0.04 }),
     laneAsphaltStone: new THREE.MeshStandardMaterial({
       map: makeGridTex('#abaead', 'rgba(65,68,72,0.34)', 8, 8, 12, 256), roughness: 0.84, metalness: 0.04
@@ -174,6 +174,8 @@ function buildSouthGateLOD2(gateConfig) {
     curbStone: new THREE.MeshStandardMaterial({ color: 0xb6babd, roughness: 0.76, metalness: 0.05 }),
     manholeSteel: new THREE.MeshStandardMaterial({ color: 0x6c7278, roughness: 0.52, metalness: 0.65 })
   };
+  mats.scuGoldSign.userData.isLampGlobe = true;
+  mats.lampGlow.userData.isLampGlobe = true;
 
   const dummy = new THREE.Object3D();
 

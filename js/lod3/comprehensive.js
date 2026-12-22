@@ -68,19 +68,19 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   })();
 
   const mats = {
-    brickWall: new THREE.MeshStandardMaterial({ map: fineTileTex, color: 0xf4efe5, roughness: 0.80, metalness: 0.04 }),
-    concreteSlab: new THREE.MeshStandardMaterial({ color: 0xbcb7ae, roughness: 0.76, metalness: 0.05 }),
-    concreteDark: new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 0.86, metalness: 0.04 }),
-    spandrelGrey: new THREE.MeshStandardMaterial({ color: 0x908e88, roughness: 0.68, metalness: 0.08 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x7a7772, roughness: 0.88, metalness: 0.04 }),
-    winGlass: new THREE.MeshStandardMaterial({ color: 0x2f4352, emissive: 0x5e4522, emissiveIntensity: 0.16, roughness: 0.16, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 0.96 }),
-    boxGlass: new THREE.MeshStandardMaterial({ color: 0x45677b, emissive: 0x684b26, emissiveIntensity: 0.22, roughness: 0.15, metalness: 0.66, transparent: true, opacity: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.05 }),
-    atriumGlass: new THREE.MeshStandardMaterial({ color: 0x4a7898, emissive: 0x475e72, emissiveIntensity: 0.20, roughness: 0.14, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.12 }),
-    canopyGlass: new THREE.MeshStandardMaterial({ color: 0x96b8cc, roughness: 0.18, metalness: 0.42, transparent: true, opacity: 0.62, envMap: SHARED_SKY_ENV, envMapIntensity: 0.92 }),
-    mullionDark: new THREE.MeshStandardMaterial({ color: 0x343940, roughness: 0.38, metalness: 0.74 }),
-    louverDark: new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.42, metalness: 0.70 }),
-    steelBlueGrey: new THREE.MeshStandardMaterial({ color: 0x445261, roughness: 0.42, metalness: 0.70 }),
-    railWhite: new THREE.MeshStandardMaterial({ color: 0xd8d5ce, roughness: 0.36, metalness: 0.56 }),
+    brickWall: new THREE.MeshStandardMaterial({ map: fineTileTex, color: 0xe6dac6, roughness: 0.80, metalness: 0.04 }),
+    concreteSlab: new THREE.MeshStandardMaterial({ color: 0xb6ae9f, roughness: 0.76, metalness: 0.05 }),
+    concreteDark: new THREE.MeshStandardMaterial({ color: 0x57524c, roughness: 0.86, metalness: 0.04 }),
+    spandrelGrey: new THREE.MeshStandardMaterial({ color: 0x8f8374, roughness: 0.68, metalness: 0.08 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x726d66, roughness: 0.88, metalness: 0.04 }),
+    winGlass: new THREE.MeshStandardMaterial({ color: 0x2a4458, emissive: 0x5c4424, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 0.96 }),
+    boxGlass: new THREE.MeshStandardMaterial({ color: 0x3b6782, emissive: 0x624828, emissiveIntensity: 0.0, roughness: 0.15, metalness: 0.66, transparent: true, opacity: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.05 }),
+    atriumGlass: new THREE.MeshStandardMaterial({ color: 0x386e96, emissive: 0x4d3d28, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.12 }),
+    canopyGlass: new THREE.MeshStandardMaterial({ color: 0x8fb4ca, roughness: 0.18, metalness: 0.42, transparent: true, opacity: 0.62, envMap: SHARED_SKY_ENV, envMapIntensity: 0.92 }),
+    mullionDark: new THREE.MeshStandardMaterial({ color: 0x2f353d, roughness: 0.36, metalness: 0.76 }),
+    louverDark: new THREE.MeshStandardMaterial({ color: 0x343a42, roughness: 0.40, metalness: 0.72 }),
+    steelBlueGrey: new THREE.MeshStandardMaterial({ color: 0x3c4d5e, roughness: 0.42, metalness: 0.70 }),
+    railWhite: new THREE.MeshStandardMaterial({ color: 0xd8d3c8, roughness: 0.36, metalness: 0.56 }),
     plazaPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#c5c6c4', 'rgba(92,94,96,0.28)', 8, 8, 10, 256), roughness: 0.84, metalness: 0.03 }),
     pathPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#d6d5d0', 'rgba(105,105,102,0.24)', 6, 6, 8, 256), roughness: 0.82, metalness: 0.03 }),
     lawn: new THREE.MeshStandardMaterial({ color: 0x538c34, roughness: 0.94 }),
@@ -88,9 +88,13 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
     rock: new THREE.MeshStandardMaterial({ color: 0x4e5256, roughness: 0.88 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x5a4738, roughness: 0.90 }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x3f792f, roughness: 0.85 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffe09a, emissiveIntensity: 0.50, roughness: 0.25 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.24 }),
     yifuSign: new THREE.MeshStandardMaterial({ map: yifuSignTex, transparent: true, alphaTest: 0.06, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 })
   };
+  mats.winGlass.userData.isWindowEmissive = true;
+  mats.boxGlass.userData.isWindowEmissive = true;
+  mats.atriumGlass.userData.isWindowEmissive = true;
+  mats.lampGlow.userData.isLampGlobe = true;
 
   const dummy = new THREE.Object3D();
 

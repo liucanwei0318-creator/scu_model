@@ -147,7 +147,7 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
     railRelief: new THREE.MeshStandardMaterial({ color: 0xd4cec2, roughness: 0.68, metalness: 0.04 }),
     lampPole: new THREE.MeshStandardMaterial({ color: 0xbac0c5, roughness: 0.36, metalness: 0.74 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0x353b42, roughness: 0.40, metalness: 0.74 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffcf72, emissiveIntensity: 0.64, roughness: 0.24 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.24 }),
     shorePost: new THREE.MeshStandardMaterial({ map: rubblePillarTex, roughness: 0.88, metalness: 0.04 }),
     chainBlack: new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.48, metalness: 0.78 }),
     hedge: new THREE.MeshStandardMaterial({ color: 0x35682a, roughness: 0.92 }),
@@ -155,6 +155,7 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
     trunk: new THREE.MeshStandardMaterial({ color: 0x574535, roughness: 0.90 }),
     willow: new THREE.MeshStandardMaterial({ color: 0x447a34, roughness: 0.86 })
   };
+  mats.lampGlow.userData.isLampGlobe = true;
 
   const dummy = new THREE.Object3D();
 

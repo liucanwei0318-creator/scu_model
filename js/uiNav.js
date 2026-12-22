@@ -19,30 +19,35 @@ window.SCU_UI_NAV = (function () {
   const flyCamGoal = new THREE.Vector3();
   const flyTgtGoal = new THREE.Vector3();
 
-  // Campus Flight Tour curves (closed CatmullRomCurve3 around key campus landmarks)
+  // Campus Flight Tour curves (Round 3 closed CatmullRomCurve3 showcasing colored roofs,
+  // lotus ponds & boardwalk, soaring egrets, Long Bridge, five-globe canal, gym, East Gate & Liberal Arts)
   const flightPosCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-225, 48, 22),
-    new THREE.Vector3(24, 42, 44),
-    new THREE.Vector3(-255, 34, 192),
-    new THREE.Vector3(-425, 50, 92),
-    new THREE.Vector3(-625, 58, -248),
-    new THREE.Vector3(185, 48, -172),
-    new THREE.Vector3(690, 52, -455),
-    new THREE.Vector3(285, 54, 342)
+    new THREE.Vector3(-225, 44, 255),  // 1. 一教弧翼与水上报告厅
+    new THREE.Vector3(-312, 32, 185),  // 2. 长桥中段低空
+    new THREE.Vector3(-278, 28, -58),  // 3. 明远湖荷花塘与赏荷栈桥
+    new THREE.Vector3(18, 42, 42),     // 4. 江安图书馆半岛
+    new THREE.Vector3(182, 36, -138),  // 5. 五球灯景观水道
+    new THREE.Vector3(422, 52, -98),   // 6. 红顶体育馆（体院馆）
+    new THREE.Vector3(712, 48, -420),  // 7. 东门三拱牌坊与交叉学科
+    new THREE.Vector3(555, 60, -588),  // 8. 文科楼群（深炭石材/朱红柱廊）
+    new THREE.Vector3(120, 52, -330),  // 9. 明远湖北湾与盘旋白鹭
+    new THREE.Vector3(-455, 50, -125)  // 10. 艺术学院绿坡与白石桥
   ], true, "catmullrom", 0.5);
 
   const flightLookCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-135, 8, -45),
-    new THREE.Vector3(-95.8, 13, -56.6),
-    new THREE.Vector3(-252, 6, 127),
-    new THREE.Vector3(-514, 10, 24.6),
-    new THREE.Vector3(-645, 10, -255),
-    new THREE.Vector3(304.6, 6, -223.9),
-    new THREE.Vector3(625, 12, -395),
-    new THREE.Vector3(218, 12, 234)
+    new THREE.Vector3(-118, 10, 158),
+    new THREE.Vector3(-235, 6, 88),
+    new THREE.Vector3(-245, 3, -95),
+    new THREE.Vector3(-95.8, 12, -56.6),
+    new THREE.Vector3(310, 5, -228),
+    new THREE.Vector3(454.7, 11, -210.4),
+    new THREE.Vector3(605, 11, -422),
+    new THREE.Vector3(445, 13, -465),
+    new THREE.Vector3(-210, 8, -110),
+    new THREE.Vector3(-514.1, 10, 24.6)
   ], true, "catmullrom", 0.5);
 
-  const FLIGHT_PERIOD_SEC = 88;
+  const FLIGHT_PERIOD_SEC = 104;
   let flightT = 0;
 
   // Long Bridge Stroll parameters (exact OSM endpoints & scaled deck elevation)
@@ -407,7 +412,7 @@ window.SCU_UI_NAV = (function () {
       if (modeId === "flight") {
         activeMode = "flight";
         flightT = 0;
-        showMinimalCard("飞行巡航", "沿明远湖、图书馆、长桥、艺术学院与中轴水道低空循环巡航。");
+        showMinimalCard("飞行巡航", "掠过一教、水上报告厅、长桥、明远湖荷塘、图书馆、五球灯水道、体育馆、东门与文科楼。");
       } else if (modeId === "stroll") {
         activeMode = "stroll";
         strollU = 0.05;

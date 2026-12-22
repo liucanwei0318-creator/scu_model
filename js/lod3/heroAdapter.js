@@ -144,14 +144,17 @@ function buildMigratedLOD3Heroes() {
   audGroup.rotation.y = THREE.MathUtils.degToRad(A.waterfrontAud.rotDeg);
   const audInfo = U.makeInfo("【精细地标】水上报告厅", "紧贴 OSM 实测一教A 西北滨水外立面，斜切楔形悬挑体量+全景落地幕墙+不规则跳跃条窗+水中圆柱（零穿模衔接一教A与长桥）。", A.waterfrontAud.cx, A.waterfrontAud.cz, 12);
 
-  const whiteMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#e0dbd0", "rgba(102,98,92,0.30)", 6, 4, 8, 256), roughness: 0.62, metalness: 0.06 });
-  const concMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#bfb9af", "rgba(86,82,76,0.34)", 6, 6, 10, 256), roughness: 0.78, metalness: 0.05 });
-  const plinthMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#57534d", "rgba(30,27,24,0.44)", 8, 4, 14, 256), roughness: 0.88, metalness: 0.05 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x3b6578, emissive: 0x4b3b24, emissiveIntensity: 0.16, roughness: 0.16, metalness: 0.68, envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.02 });
-  const steelDark = new THREE.MeshStandardMaterial({ color: 0x343940, roughness: 0.38, metalness: 0.74 });
-  const yellowMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#d8b64f", "rgba(122,92,28,0.36)", 8, 8, 12, 256), roughness: 0.64, metalness: 0.04 });
-  const warmMat = new THREE.MeshStandardMaterial({ color: 0x4b3b28, emissive: 0x8f5d24, emissiveIntensity: 0.28, roughness: 0.78 });
-  const soffitGlowMat = new THREE.MeshStandardMaterial({ color: 0xffefd0, emissive: 0xffcf78, emissiveIntensity: 0.44, roughness: 0.30 });
+  const whiteMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#ddd5c7", "rgba(96,90,82,0.34)", 6, 4, 8, 256), roughness: 0.64, metalness: 0.06 });
+  const concMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#b8b0a4", "rgba(80,76,70,0.38)", 6, 6, 10, 256), roughness: 0.78, metalness: 0.05 });
+  const plinthMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#524d47", "rgba(28,25,22,0.48)", 8, 4, 14, 256), roughness: 0.88, metalness: 0.05 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x2f5e78, emissive: 0x564126, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.66, envMap: U.SHARED_SKY_ENV, envMapIntensity: 0.98 });
+  glassMat.userData.isWindowEmissive = true;
+  const steelDark = new THREE.MeshStandardMaterial({ color: 0x30363e, roughness: 0.36, metalness: 0.76 });
+  const yellowMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#d9aa3e", "rgba(116,80,22,0.40)", 8, 8, 12, 256), roughness: 0.62, metalness: 0.04 });
+  const warmMat = new THREE.MeshStandardMaterial({ color: 0x4b3b28, emissive: 0x705026, emissiveIntensity: 0.0, roughness: 0.78 });
+  warmMat.userData.isWindowEmissive = true;
+  const soffitGlowMat = new THREE.MeshStandardMaterial({ color: 0xffefd0, emissive: 0xffdc92, emissiveIntensity: 0.08, roughness: 0.28 });
+  soffitGlowMat.userData.isLampGlobe = true;
 
   function tagShadow(m, cast, recv) {
     m.castShadow = cast !== false;

@@ -101,32 +101,35 @@ function buildInterdisciplinaryBuildingLOD2(buildingConfig) {
   })();
 
   const mats = {
-    whiteStone: new THREE.MeshStandardMaterial({ map: whiteStoneTex, color: 0xefeae0, roughness: 0.68, metalness: 0.05 }),
-    whiteStoneBevel: new THREE.MeshStandardMaterial({ map: whiteStoneTex, color: 0xe6e1d6, roughness: 0.62, metalness: 0.06 }),
-    louverWhite: new THREE.MeshStandardMaterial({ color: 0xe3ded3, roughness: 0.48, metalness: 0.14 }),
-    underSoffit: new THREE.MeshStandardMaterial({ color: 0xc8c3b9, roughness: 0.72, metalness: 0.06 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x837f78, roughness: 0.88, metalness: 0.04 }),
+    whiteStone: new THREE.MeshStandardMaterial({ map: whiteStoneTex, color: 0xe6dccb, roughness: 0.70, metalness: 0.05 }),
+    whiteStoneBevel: new THREE.MeshStandardMaterial({ map: whiteStoneTex, color: 0xdbd0bc, roughness: 0.64, metalness: 0.06 }),
+    louverWhite: new THREE.MeshStandardMaterial({ color: 0xdfd5c4, roughness: 0.50, metalness: 0.14 }),
+    underSoffit: new THREE.MeshStandardMaterial({ color: 0xbeb5a6, roughness: 0.72, metalness: 0.06 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x7b756c, roughness: 0.88, metalness: 0.04 }),
     louverBackGlass: new THREE.MeshStandardMaterial({
-      color: 0x62859a, roughness: 0.16, metalness: 0.64,
-      transparent: true, opacity: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.02
+      color: 0x45708b, emissive: 0x523e24, emissiveIntensity: 0.0,
+      roughness: 0.16, metalness: 0.64,
+      transparent: true, opacity: 0.80, envMap: SHARED_SKY_ENV, envMapIntensity: 1.02
     }),
     slotGlass: new THREE.MeshStandardMaterial({
-      color: 0x84a5b8, roughness: 0.15, metalness: 0.66,
-      transparent: true, opacity: 0.74, envMap: SHARED_SKY_ENV, envMapIntensity: 1.06
+      color: 0x6a95ad, emissive: 0x574228, emissiveIntensity: 0.0,
+      roughness: 0.15, metalness: 0.66,
+      transparent: true, opacity: 0.76, envMap: SHARED_SKY_ENV, envMapIntensity: 1.06
     }),
     atriumBlueGlass: new THREE.MeshStandardMaterial({
-      map: blueCurtainTex, roughness: 0.14, metalness: 0.70,
+      map: blueCurtainTex, emissive: 0x483824, emissiveIntensity: 0.0,
+      roughness: 0.14, metalness: 0.70,
       envMap: SHARED_SKY_ENV, envMapIntensity: 1.15
     }),
     warmWoodWall: new THREE.MeshStandardMaterial({
-      map: warmWoodGrilleTex, emissive: 0x734216, emissiveIntensity: 0.24,
-      roughness: 0.60, metalness: 0.08
+      map: warmWoodGrilleTex, emissive: 0x8a4e18, emissiveIntensity: 0.22,
+      roughness: 0.58, metalness: 0.08
     }),
     warmInteriorGlow: new THREE.MeshStandardMaterial({
-      color: 0xffdea4, emissive: 0xffb347, emissiveIntensity: 0.36, roughness: 0.40
+      color: 0xffdea4, emissive: 0x7d5828, emissiveIntensity: 0.0, roughness: 0.38
     }),
     undercutDarkGlass: new THREE.MeshStandardMaterial({
-      color: 0x2d363c, emissive: 0x543a1a, emissiveIntensity: 0.22,
+      color: 0x26323a, emissive: 0x4a3820, emissiveIntensity: 0.0,
       roughness: 0.18, metalness: 0.64, envMap: SHARED_SKY_ENV, envMapIntensity: 0.92
     }),
     steelTruss: new THREE.MeshStandardMaterial({ color: 0x343940, roughness: 0.38, metalness: 0.74 }),
@@ -153,8 +156,14 @@ function buildInterdisciplinaryBuildingLOD2(buildingConfig) {
     mapleRed: new THREE.MeshStandardMaterial({ color: 0x9e3b24, roughness: 0.86 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x5c4938, roughness: 0.90 }),
     ginkgoLeaf: new THREE.MeshStandardMaterial({ color: 0x9ab332, roughness: 0.82 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffdf8e, emissiveIntensity: 0.65, roughness: 0.22 })
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.22 })
   };
+  mats.louverBackGlass.userData.isWindowEmissive = true;
+  mats.slotGlass.userData.isWindowEmissive = true;
+  mats.atriumBlueGlass.userData.isWindowEmissive = true;
+  mats.warmInteriorGlow.userData.isWindowEmissive = true;
+  mats.undercutDarkGlass.userData.isWindowEmissive = true;
+  mats.lampGlow.userData.isLampGlobe = true;
 
   const dummy = new THREE.Object3D();
 

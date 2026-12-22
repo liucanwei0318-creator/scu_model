@@ -6,28 +6,31 @@ window.SCU_LIGHTING = (function () {
     day: {
       bgColor: 0xcce2f5,
       fogColor: 0xd4e5f4,
-      fogDensity: 0.00016,
-      exposure: 0.98,
-      skyTop: 0x3a78ba,
-      skyMid: 0x7eb4e0,
-      skyBottom: 0xe4f0fa,
-      sunColor: 0xfff6e8,
-      sunDirColor: 0xfff5e0,
-      sunStrength: 0.45,
-      sunPos: [780, 1080, 620],
-      sunIntensity: 0.96,
-      shadowBias: -0.00032,
-      shadowNormalBias: 0.08,
-      fillColor: 0xbfd9f2,
-      fillPos: [-720, 480, -680],
-      fillIntensity: 0.26,
-      hemiSky: 0xdbeeff,
-      hemiGround: 0x8c9b82,
-      hemiIntensity: 0.56,
-      ambientColor: 0xf4f8fc,
-      ambientIntensity: 0.26,
+      fogDensity: 0.00015,
+      exposure: 0.96,
+      skyTop: 0x3574b8,
+      skyMid: 0x7cb2df,
+      skyBottom: 0xe6f0fa,
+      sunColor: 0xfff3dc,
+      sunDirColor: 0xfff2d6,
+      sunStrength: 0.48,
+      sunPos: [920, 740, 560],
+      sunIntensity: 1.06,
+      shadowBias: -0.00034,
+      shadowNormalBias: 0.09,
+      fillColor: 0xb6d4f2,
+      fillPos: [-780, 440, -680],
+      fillIntensity: 0.24,
+      hemiSky: 0xd4eaff,
+      hemiGround: 0x7e8f72,
+      hemiIntensity: 0.48,
+      ambientColor: 0xeef5fc,
+      ambientIntensity: 0.19,
       starIntensity: 0.0,
       emissiveScale: 0.45,
+      windowEmissive: 0.0,
+      lampEmissive: 0.08,
+      pointLightIntensity: 0.0,
       water: {
         lake: { color: 0x2d6e84, roughness: 0.28, metalness: 0.14, envMapIntensity: 0.58, normalScale: 0.055 },
         river: { color: 0x38798e, roughness: 0.30, metalness: 0.12, envMapIntensity: 0.52, normalScale: 0.065 },
@@ -37,30 +40,33 @@ window.SCU_LIGHTING = (function () {
       }
     },
     dusk: {
-      bgColor: 0xb98279,
-      fogColor: 0xc88d76,
-      fogDensity: 0.00028,
-      exposure: 1.00,
-      skyTop: 0x283466,
-      skyMid: 0x8d5b7d,
-      skyBottom: 0xf29a5e,
-      sunColor: 0xffaa5c,
-      sunDirColor: 0xffc680,
-      sunStrength: 0.88,
-      sunPos: [-1180, 265, 520],
-      sunIntensity: 1.14,
-      shadowBias: -0.00040,
+      bgColor: 0xb77e78,
+      fogColor: 0xc88972,
+      fogDensity: 0.00027,
+      exposure: 1.02,
+      skyTop: 0x222d5e,
+      skyMid: 0x8f5378,
+      skyBottom: 0xf49352,
+      sunColor: 0xffa44c,
+      sunDirColor: 0xffc67c,
+      sunStrength: 0.94,
+      sunPos: [-1220, 235, 480],
+      sunIntensity: 1.24,
+      shadowBias: -0.00042,
       shadowNormalBias: 0.14,
-      fillColor: 0x7274ad,
+      fillColor: 0x6f73b0,
       fillPos: [920, 460, -600],
-      fillIntensity: 0.36,
-      hemiSky: 0x9f7ca6,
-      hemiGround: 0x624d42,
-      hemiIntensity: 0.52,
-      ambientColor: 0x5c4d63,
-      ambientIntensity: 0.24,
-      starIntensity: 0.22,
+      fillIntensity: 0.34,
+      hemiSky: 0xa279a6,
+      hemiGround: 0x604a3e,
+      hemiIntensity: 0.48,
+      ambientColor: 0x584960,
+      ambientIntensity: 0.21,
+      starIntensity: 0.24,
       emissiveScale: 1.30,
+      windowEmissive: 0.65,
+      lampEmissive: 1.15,
+      pointLightIntensity: 0.45,
       water: {
         lake: { color: 0x334c66, roughness: 0.26, metalness: 0.18, envMapIntensity: 0.72, normalScale: 0.060 },
         river: { color: 0x3c556e, roughness: 0.28, metalness: 0.15, envMapIntensity: 0.66, normalScale: 0.070 },
@@ -70,30 +76,33 @@ window.SCU_LIGHTING = (function () {
       }
     },
     night: {
-      bgColor: 0x111d33,
-      fogColor: 0x14223a,
-      fogDensity: 0.00024,
-      exposure: 0.84,
-      skyTop: 0x070e1f,
-      skyMid: 0x11203c,
-      skyBottom: 0x243b61,
-      sunColor: 0x8fb4e8,
+      bgColor: 0x101c32,
+      fogColor: 0x132139,
+      fogDensity: 0.00023,
+      exposure: 0.85,
+      skyTop: 0x060d1c,
+      skyMid: 0x101f3b,
+      skyBottom: 0x223a60,
+      sunColor: 0x8db2e8,
       sunDirColor: 0xb8d4fa,
-      sunStrength: 0.46,
-      sunPos: [580, 780, -560],
-      sunIntensity: 0.38,
+      sunStrength: 0.48,
+      sunPos: [580, 720, -560],
+      sunIntensity: 0.36,
       shadowBias: -0.00034,
       shadowNormalBias: 0.10,
       fillColor: 0x4b6a9e,
       fillPos: [-680, 420, 620],
       fillIntensity: 0.18,
-      hemiSky: 0x34507d,
-      hemiGround: 0x1e2838,
+      hemiSky: 0x33507d,
+      hemiGround: 0x1d2738,
       hemiIntensity: 0.28,
-      ambientColor: 0x223659,
-      ambientIntensity: 0.18,
+      ambientColor: 0x203456,
+      ambientIntensity: 0.17,
       starIntensity: 1.0,
       emissiveScale: 2.20,
+      windowEmissive: 1.45,
+      lampEmissive: 2.40,
+      pointLightIntensity: 1.25,
       water: {
         lake: { color: 0x1b3c5e, roughness: 0.28, metalness: 0.16, envMapIntensity: 0.55, normalScale: 0.045 },
         river: { color: 0x204264, roughness: 0.30, metalness: 0.14, envMapIntensity: 0.50, normalScale: 0.052 },
@@ -117,6 +126,8 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.22,
       foliage: [0x4c8a42, 0x5ea04f, 0x3f7837, 0xebb2c5], // index 3 blooms sakura pink!
       ginkgo: [0x7eb050, 0x8fc05b],
+      willowColor: 0x7ab858,
+      cedarColor: 0x2d5a35,
       fallenOpacity: 0.0,
       lotus: {
         padVisible: true, padScale: 0.64, padColor: 0x9cd486,
@@ -141,6 +152,8 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.0,
       foliage: [0x336629, 0x3f7a31, 0x2b5723, 0x4f8a39],
       ginkgo: [0xc9a82b, 0xdfb834],
+      willowColor: 0x679a4e,
+      cedarColor: 0x264d2f,
       fallenOpacity: 0.0,
       lotus: {
         padVisible: true, padScale: 1.0, padColor: 0xffffff,
@@ -165,6 +178,8 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.18,
       foliage: [0x8c7a38, 0xb87638, 0x6f7332, 0xc9933a],
       ginkgo: [0xe0b228, 0xefc63c],
+      willowColor: 0xa89b44,
+      cedarColor: 0x2e4a2f,
       fallenOpacity: 0.90,
       lotus: {
         padVisible: true, padScale: 0.88, padColor: 0xc2b06a,
@@ -189,6 +204,8 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.28,
       foliage: [0x8d9e9b, 0x9eb0b0, 0x738485, 0xc4cfd9],
       ginkgo: [0xadb6be, 0xbcc4cc],
+      willowColor: 0x8d9c96,
+      cedarColor: 0x516866,
       fallenOpacity: 0.0,
       lotus: {
         padVisible: false, padScale: 0.5, padColor: 0x6f685a,
@@ -232,6 +249,8 @@ window.SCU_LIGHTING = (function () {
     podColor: new THREE.Color(),
     reedStalk: new THREE.Color(),
     reedPlume: new THREE.Color(),
+    willowColor: new THREE.Color(),
+    cedarColor: new THREE.Color(),
     particleColor: new THREE.Color(),
     leafTargets: [
       new THREE.Color(), new THREE.Color(), new THREE.Color(),
@@ -257,6 +276,9 @@ window.SCU_LIGHTING = (function () {
     baseGroundTex: null,
     snowGroundTex: null,
     emissiveCache: [],
+    windowEmissiveCache: [],
+    lampGlobeCache: [],
+    nightPointLights: [],
     transitioning: false,
     targetPreset: PRESETS.day,
     targetSeason: SEASONS.summer,
@@ -328,7 +350,9 @@ window.SCU_LIGHTING = (function () {
 
   function cacheEmissiveMaterials(groups) {
     const seen = new Set();
-    const list = [];
+    const general = [];
+    const winMats = [];
+    const lampMats = [];
     for (let i = 0; i < groups.length; i++) {
       const grp = groups[i];
       if (!grp) continue;
@@ -337,11 +361,17 @@ window.SCU_LIGHTING = (function () {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (let m = 0; m < mats.length; m++) {
           const mat = mats[m];
-          if (!mat || seen.has(mat) || !mat.emissive) continue;
-          const sum = mat.emissive.r + mat.emissive.g + mat.emissive.b;
-          if (sum > 0.01) {
+          if (!mat || seen.has(mat)) continue;
+          const ud = mat.userData || {};
+          if (ud.isLampGlobe) {
             seen.add(mat);
-            list.push({
+            lampMats.push(mat);
+          } else if (ud.isWindowEmissive) {
+            seen.add(mat);
+            winMats.push(mat);
+          } else if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.01) {
+            seen.add(mat);
+            general.push({
               mat: mat,
               base: typeof mat.emissiveIntensity === "number" ? mat.emissiveIntensity : 1.0
             });
@@ -349,7 +379,19 @@ window.SCU_LIGHTING = (function () {
         }
       });
     }
-    state.emissiveCache = list;
+    // Also explicitly include exposed lampGlobeMats from campusInfra if present
+    const sa = state.infra && state.infra.seasonalAssets;
+    if (sa && sa.lampGlobeMats) {
+      sa.lampGlobeMats.forEach(mat => {
+        if (mat && !seen.has(mat)) {
+          seen.add(mat);
+          lampMats.push(mat);
+        }
+      });
+    }
+    state.emissiveCache = general;
+    state.windowEmissiveCache = winMats;
+    state.lampGlobeCache = lampMats;
   }
 
   function init(ctx) {
@@ -481,11 +523,31 @@ window.SCU_LIGHTING = (function () {
     state.fill = fill;
     state.scene.add(fill);
 
+    // 6 real warm-gold PointLight pools illuminating campus focal landmarks at dusk/night
+    const poolDefs = [
+      { pos: [-95.8, 18, -10], color: 0xffcf86, dist: 175, decay: 1.6 }, // Library plaza
+      { pos: [-252, 16, 127], color: 0xffd28c, dist: 185, decay: 1.6 },  // Long Bridge midspan
+      { pos: [-158, 18, 146], color: 0xffca7a, dist: 170, decay: 1.6 },  // Waterfront Aud / T1
+      { pos: [304, 18, -224], color: 0xffd38e, dist: 215, decay: 1.5 },  // Axial Canal 5-globe corridor
+      { pos: [601, 20, -443], color: 0xffcf86, dist: 175, decay: 1.6 },  // East Gate
+      { pos: [214, 18, 294], color: 0xffcf86, dist: 165, decay: 1.6 }    // South Gate
+    ];
+    state.nightPointLights = poolDefs.map(def => {
+      const pl = new THREE.PointLight(def.color, 0.0, def.dist, def.decay);
+      pl.position.set(def.pos[0], def.pos[1], def.pos[2]);
+      pl.castShadow = false;
+      pl.visible = false;
+      state.scene.add(pl);
+      return pl;
+    });
+
     cacheEmissiveMaterials([
       state.heroesGroup,
       state.osmBuildingsGroup,
       state.infra && state.infra.hillsGroup,
-      state.infra && state.infra.waterGroup
+      state.infra && state.infra.waterGroup,
+      state.infra && state.infra.roadsGroup,
+      state.infra && state.infra.sportsGroup
     ]);
 
     recomputeTargets(true);
@@ -567,6 +629,8 @@ window.SCU_LIGHTING = (function () {
     targets.podColor.setHex(s.lotus.podColor);
     targets.reedStalk.setHex(s.lotus.reedStalk);
     targets.reedPlume.setHex(s.lotus.reedPlume);
+    targets.willowColor.setHex(s.willowColor);
+    targets.cedarColor.setHex(s.cedarColor);
     targets.particleColor.setHex(s.particles.color);
     state.targetParticleOpacity = state.currentPreset === "night" ? s.particles.nightOpacity : s.particles.opacity;
     for (let i = 0; i < 4; i++) targets.leafTargets[i].setHex(s.foliage[i]);
@@ -729,6 +793,8 @@ window.SCU_LIGHTING = (function () {
         sa.reeds.stalkMat.color.lerp(targets.reedStalk, t);
         sa.reeds.plumeMat.color.lerp(targets.reedPlume, t);
       }
+      if (sa.willowMat) sa.willowMat.color.lerp(targets.willowColor, t);
+      if (sa.cedarMat) sa.cedarMat.color.lerp(targets.cedarColor, t);
       if (sa.fallenLeaves) {
         const nextOp = isSnap ? s.fallenOpacity : lerpVal(sa.fallenLeaves.mat.opacity, s.fallenOpacity, t);
         sa.fallenLeaves.mat.opacity = nextOp;
@@ -746,6 +812,23 @@ window.SCU_LIGHTING = (function () {
       const item = cache[i];
       const goal = Math.min(2.2, item.base * p.emissiveScale);
       item.mat.emissiveIntensity = isSnap ? goal : lerpVal(item.mat.emissiveIntensity, goal, t);
+    }
+    const winMats = state.windowEmissiveCache;
+    for (let i = 0; i < winMats.length; i++) {
+      const mat = winMats[i];
+      mat.emissiveIntensity = isSnap ? p.windowEmissive : lerpVal(mat.emissiveIntensity, p.windowEmissive, t);
+    }
+    const lampMats = state.lampGlobeCache;
+    for (let i = 0; i < lampMats.length; i++) {
+      const mat = lampMats[i];
+      mat.emissiveIntensity = isSnap ? p.lampEmissive : lerpVal(mat.emissiveIntensity, p.lampEmissive, t);
+    }
+    const pls = state.nightPointLights;
+    for (let i = 0; i < pls.length; i++) {
+      const pl = pls[i];
+      const nextI = isSnap ? p.pointLightIntensity : lerpVal(pl.intensity, p.pointLightIntensity, t);
+      pl.intensity = nextI;
+      pl.visible = nextI > 0.02;
     }
   }
 
@@ -804,6 +887,53 @@ window.SCU_LIGHTING = (function () {
           const flap = Math.sin(safeElapsed * e.flapSpeed + e.phase * 2.0) * 0.42;
           e.leftWing.rotation.z = flap;
           e.rightWing.rotation.z = -flap;
+        }
+      }
+
+      // Standing lakeside egrets gentle breathing / head poise
+      const stand = sa.standingEgrets;
+      if (stand) {
+        for (let i = 0; i < stand.length; i++) {
+          const se = stand[i];
+          se.neckPivot.rotation.x = Math.sin(safeElapsed * 0.8 + se.phase) * 0.12;
+          se.neckPivot.rotation.y = Math.sin(safeElapsed * 0.45 + se.phase * 1.3) * 0.20;
+        }
+      }
+
+      // 8 swimming ducks with gently pulsing concentric ripple rings
+      const ducks = sa.ducks;
+      if (ducks) {
+        for (let i = 0; i < ducks.length; i++) {
+          const d = ducks[i];
+          const ang = d.phase + safeElapsed * d.speed;
+          const x = d.cx + Math.cos(ang) * d.rx;
+          const z = d.cz + Math.sin(ang) * d.rz;
+          const dx = -Math.sin(ang) * d.rx;
+          const dz = Math.cos(ang) * d.rz;
+          d.group.position.set(x, 0.08, z);
+          d.group.rotation.y = Math.atan2(dx, dz);
+          const pulse = 0.85 + ((safeElapsed * 0.65 + d.idx * 0.37) % 1.0) * 1.15;
+          d.ripple.scale.set(pulse, 1, pulse);
+        }
+      }
+
+      // Long Bridge pier concentric water ripple rings
+      const pr = sa.pierRipples;
+      if (pr) {
+        for (let i = 0; i < pr.length; i++) {
+          const r = pr[i];
+          const sPulse = 0.90 + ((safeElapsed * 0.42 + r.phase) % 1.0) * 0.95;
+          r.mesh.scale.set(sPulse, 1, sPulse);
+        }
+      }
+
+      // Gentle lakeside willow frond breeze sway
+      const willows = sa.willows;
+      if (willows) {
+        for (let i = 0; i < willows.length; i++) {
+          const w = willows[i];
+          w.crown.rotation.z = Math.sin(safeElapsed * 1.05 + w.phase) * 0.045;
+          w.crown.rotation.x = Math.cos(safeElapsed * 0.85 + w.phase * 1.2) * 0.032;
         }
       }
 

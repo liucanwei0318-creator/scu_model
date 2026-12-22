@@ -35,7 +35,7 @@ function buildLongBridgeLOD2(bridgeConfig) {
     railMetal: new THREE.MeshStandardMaterial({ color: 0xc2c6c9, roughness: 0.34, metalness: 0.72 }),
     lampPole: new THREE.MeshStandardMaterial({ color: 0xb2b7bc, roughness: 0.36, metalness: 0.74 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0x353b42, roughness: 0.40, metalness: 0.74 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffd078, emissiveIntensity: 0.62, roughness: 0.24 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.24 }),
     islandSoil: new THREE.MeshStandardMaterial({ color: 0x5c7c48, roughness: 0.92 }),
     islandShore: new THREE.MeshStandardMaterial({ color: 0x748f56, roughness: 0.94 }),
     willowLeaf: new THREE.MeshStandardMaterial({ color: 0x427532, roughness: 0.86 }),
@@ -43,6 +43,7 @@ function buildLongBridgeLOD2(bridgeConfig) {
     shrubLeaf: new THREE.MeshStandardMaterial({ color: 0x36662b, roughness: 0.88 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 0.9 })
   };
+  mats.lampGlow.userData.isLampGlobe = true;
   const bInfo = `<strong>【核心地标 LOD3】${bridgeConfig.name}</strong><br>起点: (${sx},${sz}) → 接驳青春广场外缘 u=${uRailEnd.toFixed(1)} | 5 天井 + 中段绿岛 + 水下墩柱 + 路灯`;
   const addBM = (geo, mat, lbl, x, y, z) => {
     const m = new THREE.Mesh(geo, mat); if (x!==undefined) m.position.set(x,y,z);

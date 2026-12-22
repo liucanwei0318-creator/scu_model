@@ -578,9 +578,17 @@ function buildCampusInfra() {
     [A.interdisciplinary.cx - 95, A.interdisciplinary.cx + 95, A.interdisciplinary.cz - 95, A.interdisciplinary.cz + 95], // Interdisciplinary plaza
     [-440, -60, 60, 195] // Long Bridge corridor
   ];
-  for (let i = 0; i < 160; i++) {
-    const px = -980 + rand() * 1750;
-    const pz = -680 + rand() * 1120;
+  function inAnyWater(wx, wz) {
+    for (const w of D.waterPolygons) {
+      const inO = ptInPoly2D(wx, wz, w.outer);
+      const inH = (w.holes || []).some(h => ptInPoly2D(wx, wz, h));
+      if (inO && !inH) return true;
+    }
+    return false;
+  }
+  for (let i = 0; i < 420; i++) {
+    const px = -1020 + rand() * 1840;
+    const pz = -710 + rand() * 1190;
     let blocked = false;
     for (const bb of bBoxes) {
       if (px > bb[0] && px < bb[1] && pz > bb[2] && pz < bb[3]) { blocked = true; break; }
@@ -590,10 +598,12 @@ function buildCampusInfra() {
         if (px > cz[0] && px < cz[1] && pz > cz[2] && pz < cz[3]) { blocked = true; break; }
       }
     }
+    // Keep clear of boardwalk entrance
+    if (!blocked && px > -192 && px < -170 && pz > -34 && pz < -10) blocked = true;
     if (blocked) continue;
-    // Also skip Mingyuan Lake central water area
-    if (px > -360 && px < 80 && pz > -280 && pz < 60) continue;
-    pushOrganicTree(px, 0.05, pz, 8.5 + rand() * 5.0, 3.8 + rand() * 2.4, rand() > 0.82);
+    // Skip any real water polygon (lake, river, canal, pond)
+    if (inAnyWater(px, pz)) continue;
+    pushOrganicTree(px, 0.05, pz, 8.2 + rand() * 5.6, 3.6 + rand() * 2.5, rand() > 0.80);
   }
 
   const dummy = new THREE.Object3D();
@@ -712,9 +722,9 @@ function buildCampusInfra() {
   const lotusGroup = new THREE.Group();
   lotusGroup.name = "Mingyuan_Lotus_Ponds";
   const clusterDefs = [
-    { cx: -252, cz: -18, rx: 28, rz: 20, count: 56, minClear: 8.0 },
-    { cx: -282, cz: -145, rx: 32, rz: 23, count: 60, minClear: 8.0 },
-    { cx: -348, cz: -212, rx: 25, rz: 18, count: 44, minClear: 8.0 }
+    { cx: -250, cz: -20, rx: 32, rz: 24, count: 78, minClear: 6.5 },
+    { cx: -282, cz: -145, rx: 34, rz: 25, count: 74, minClear: 7.5 },
+    { cx: -348, cz: -212, rx: 28, rz: 20, count: 56, minClear: 7.5 }
   ];
   const padItems = [];
   const stemItems = [];
@@ -733,6 +743,8 @@ function buildCampusInfra() {
       const px = cl.cx + Math.cos(a) * cl.rx * rr;
       const pz = cl.cz + Math.sin(a) * cl.rz * rr;
       if (lakeWaterClearance(px, pz) < cl.minClear) continue;
+      // Avoid clipping the wooden viewing boardwalk & deck at z=-22, x in [-235, -178]
+      if (px > -235 && px < -178 && pz > -30 && pz < -14) continue;
       placed++;
       const padR = 1.15 + rand() * 1.15;
       const yaw = rand() * Math.PI * 2;
@@ -929,13 +941,23 @@ function buildCampusInfra() {
   egretBeakGeo.rotateX(Math.PI / 2);
 
   const egretConfigs = [
-    { cx: -240, cz: -70, rx: 95, rz: 70, y: 36, speed: 0.22, phase: 0.0, flap: 4.8 },
-    { cx: -255, cz: -95, rx: 112, rz: 82, y: 42, speed: 0.19, phase: 1.8, flap: 4.3 },
-    { cx: -220, cz: -45, rx: 78, rz: 58, y: 31, speed: 0.26, phase: 3.4, flap: 5.2 },
-    { cx: -275, cz: -120, rx: 88, rz: 66, y: 46, speed: 0.17, phase: 5.1, flap: 4.0 },
-    { cx: bh.cx, cz: bh.cz, rx: 105, rz: 78, y: 44, speed: 0.20, phase: 0.9, flap: 4.5 },
-    { cx: bh.cx + 15, cz: bh.cz - 10, rx: 84, rz: 62, y: 50, speed: 0.23, phase: 2.9, flap: 4.9 },
-    { cx: bh.cx - 20, cz: bh.cz + 15, rx: 122, rz: 88, y: 40, speed: 0.16, phase: 4.6, flap: 3.9 }
+    // Mingyuan Lake & Long Bridge soaring flock (readable 3.8m–4.6m wingspan)
+    { cx: -240, cz: -65, rx: 95, rz: 70, y: 28, speed: 0.24, phase: 0.0, flap: 4.8, scale: 1.55 },
+    { cx: -255, cz: -95, rx: 112, rz: 82, y: 36, speed: 0.20, phase: 1.8, flap: 4.3, scale: 1.65 },
+    { cx: -220, cz: -38, rx: 78, rz: 58, y: 22, speed: 0.28, phase: 3.4, flap: 5.2, scale: 1.48 },
+    { cx: -275, cz: -125, rx: 88, rz: 66, y: 42, speed: 0.18, phase: 5.1, flap: 4.0, scale: 1.72 },
+    { cx: -245, cz: 115, rx: 118, rz: 64, y: 24, speed: 0.25, phase: 0.7, flap: 4.9, scale: 1.58 },
+    { cx: -215, cz: 92, rx: 86, rz: 52, y: 32, speed: 0.21, phase: 2.6, flap: 4.5, scale: 1.52 },
+    // 不高山 circling flock
+    { cx: bh.cx, cz: bh.cz, rx: 105, rz: 78, y: 38, speed: 0.20, phase: 0.9, flap: 4.5, scale: 1.70 },
+    { cx: bh.cx + 15, cz: bh.cz - 10, rx: 84, rz: 62, y: 46, speed: 0.23, phase: 2.9, flap: 4.9, scale: 1.62 },
+    { cx: bh.cx - 20, cz: bh.cz + 15, rx: 122, rz: 88, y: 33, speed: 0.16, phase: 4.6, flap: 3.9, scale: 1.75 },
+    { cx: bh.cx - 5, cz: bh.cz + 5, rx: 70, rz: 54, y: 48, speed: 0.22, phase: 1.3, flap: 4.4, scale: 1.55 },
+    // Axial Canal / History Corridor soaring pair + Mingyuan south-west glide
+    { cx: cMidX, cz: cMidZ, rx: 115, rz: 68, y: 30, speed: 0.22, phase: 0.4, flap: 4.7, scale: 1.60 },
+    { cx: cMidX + 20, cz: cMidZ - 15, rx: 92, rz: 54, y: 38, speed: 0.19, phase: 3.1, flap: 4.2, scale: 1.68 },
+    { cx: -335, cz: -185, rx: 82, rz: 62, y: 19, speed: 0.27, phase: 2.2, flap: 5.1, scale: 1.46 },
+    { cx: -190, cz: 35, rx: 74, rz: 56, y: 26, speed: 0.23, phase: 4.1, flap: 4.6, scale: 1.54 }
   ];
   const egrets = egretConfigs.map(cfg => {
     const g = new THREE.Group();
@@ -948,7 +970,7 @@ function buildCampusInfra() {
     const rw = new THREE.Mesh(wingRightGeo, egretBodyMat);
     rw.castShadow = true;
     g.add(body, beak, lw, rw);
-    g.scale.setScalar(1.15);
+    g.scale.setScalar(cfg.scale || 1.55);
     g.position.set(cfg.cx + cfg.rx, cfg.y, cfg.cz);
     egretsGroup.add(g);
     return {
@@ -958,6 +980,419 @@ function buildCampusInfra() {
     };
   });
   treesGroup.add(egretsGroup);
+
+  // ---------------------------------------------------------------------------
+  // 8. Round 3 Campus Details: Wooden Lotus Boardwalk, Street & 5-Globe Lamps,
+  //    Sports Floodlights & Goals, Willows, Cedars, Standing Egrets & Ducks
+  // ---------------------------------------------------------------------------
+  const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.56, metalness: 0.55 });
+  const lampGlobeMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0cc, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.25, metalness: 0.05
+  });
+  lampGlobeMat.userData.isLampGlobe = true;
+  const floodHeadMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f0e4, emissive: 0xffecc0, emissiveIntensity: 0.08, roughness: 0.28, metalness: 0.10
+  });
+  floodHeadMat.userData.isLampGlobe = true;
+  const lampGlobeMats = [lampGlobeMat, floodHeadMat];
+
+  // (a) Wooden Lotus Viewing Boardwalk (Library west embankment x=-180 -> deck x=-226.5, z=-22)
+  const boardwalkGroup = new THREE.Group();
+  boardwalkGroup.name = "Lotus_Viewing_Boardwalk";
+  const timberDeckMat = new THREE.MeshStandardMaterial({ color: 0x8e6642, roughness: 0.80, metalness: 0.04 });
+  const timberPostMat = new THREE.MeshStandardMaterial({ color: 0x5c422a, roughness: 0.86, metalness: 0.02 });
+  const timberRailMat = new THREE.MeshStandardMaterial({ color: 0x7a5637, roughness: 0.78, metalness: 0.04 });
+  const bwInfo = U.makeInfo("明远湖赏荷栈桥", "自图书馆西岸探入明远湖纯水域的原木亲水栈桥，直抵荷花塘核心观赏面。", -212, -22, 0.7);
+  // Approach bridge span (x=-180 to -221, width 3.6m)
+  const spanMesh = new THREE.Mesh(new THREE.BoxGeometry(41, 0.28, 3.6), timberDeckMat);
+  spanMesh.position.set(-200.5, 0.62, -22);
+  spanMesh.castShadow = true; spanMesh.receiveShadow = true;
+  spanMesh.userData = { info: bwInfo };
+  boardwalkGroup.add(spanMesh);
+  // Bank entry step firmly grounded on shore
+  const entryStep = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.72, 4.4), timberPostMat);
+  entryStep.position.set(-179.4, 0.34, -22);
+  entryStep.castShadow = true; entryStep.receiveShadow = true;
+  boardwalkGroup.add(entryStep);
+  // Viewing deck (11m x 9m) centered at (-226.5, -22)
+  const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(11, 0.34, 9), timberDeckMat);
+  deckMesh.position.set(-226.5, 0.66, -22);
+  deckMesh.castShadow = true; deckMesh.receiveShadow = true;
+  deckMesh.userData = { info: bwInfo };
+  boardwalkGroup.add(deckMesh);
+  // Grounded underwater pilings (y=-1.2..0.6)
+  const pilingCoords = [];
+  for (let px = -182; px >= -220; px -= 6.2) {
+    pilingCoords.push([px, -23.5], [px, -20.5]);
+  }
+  [[-222, -26], [-222, -18], [-226.5, -26], [-226.5, -18], [-231, -26], [-231, -18]].forEach(c => pilingCoords.push(c));
+  const pilingIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.22, 1.85, 7), timberPostMat, pilingCoords.length);
+  pilingIm.castShadow = true; pilingIm.receiveShadow = true;
+  pilingCoords.forEach(([px, pz], i) => {
+    dummy.position.set(px, -0.25, pz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    pilingIm.setMatrixAt(i, dummy.matrix);
+  });
+  pilingIm.instanceMatrix.needsUpdate = true;
+  boardwalkGroup.add(pilingIm);
+  // Top handrails along span & deck edges
+  [-23.65, -20.35].forEach(rz => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(41, 0.10, 0.12), timberRailMat);
+    rail.position.set(-200.5, 1.56, rz);
+    rail.castShadow = true; rail.receiveShadow = true;
+    boardwalkGroup.add(rail);
+    const midR = new THREE.Mesh(new THREE.BoxGeometry(41, 0.08, 0.08), timberRailMat);
+    midR.position.set(-200.5, 1.12, rz);
+    boardwalkGroup.add(midR);
+  });
+  [
+    { x: -231.8, z: -22, w: 0.12, d: 8.8 },
+    { x: -226.5, z: -26.35, w: 10.8, d: 0.12 },
+    { x: -226.5, z: -17.65, w: 10.8, d: 0.12 }
+  ].forEach(r => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.10, r.d), timberRailMat);
+    rail.position.set(r.x, 1.62, r.z);
+    rail.castShadow = true; rail.receiveShadow = true;
+    boardwalkGroup.add(rail);
+  });
+  // Railing posts + 4 low warm bollard lanterns on viewing platform
+  const postCoords = [];
+  for (let px = -182; px >= -220; px -= 4.7) {
+    postCoords.push([px, -23.65], [px, -20.35]);
+  }
+  const postIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.96, 0.14), timberPostMat, postCoords.length);
+  postIm.castShadow = true;
+  postCoords.forEach(([px, pz], i) => {
+    dummy.position.set(px, 1.12, pz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    postIm.setMatrixAt(i, dummy.matrix);
+  });
+  postIm.instanceMatrix.needsUpdate = true;
+  boardwalkGroup.add(postIm);
+  [[-222, -26], [-222, -18], [-231.2, -26], [-231.2, -18]].forEach(([lx, lz]) => {
+    const lp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.45, 0.24), lampPoleMat);
+    lp.position.set(lx, 1.48, lz);
+    lp.castShadow = true; lp.receiveShadow = true;
+    const lg = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), lampGlobeMat);
+    lg.position.set(lx, 2.34, lz);
+    boardwalkGroup.add(lp, lg);
+  });
+  waterGroup.add(boardwalkGroup);
+
+  // (b) Campus Street Lamps along primary/secondary/tertiary roads (InstancedMesh)
+  const streetLampCoords = [];
+  const usedLampGrid = new Set();
+  for (const r of D.roads) {
+    if (r.bridge) continue;
+    if (r.cls !== "primary" && r.cls !== "secondary" && r.cls !== "tertiary") continue;
+    const stepTarget = r.cls === "primary" ? 56 : (r.cls === "secondary" ? 64 : 74);
+    let acc = 24;
+    let sideFlip = 1;
+    const off = r.width * 0.5 + 1.8;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 1) continue;
+      const nx = -dz / segLen, nz = dx / segLen;
+      let d = acc;
+      while (d < segLen && streetLampCoords.length < 155) {
+        const t = d / segLen;
+        const lx = a[0] + dx * t + nx * off * sideFlip;
+        const lz = a[1] + dz * t + nz * off * sideFlip;
+        sideFlip *= -1;
+        const gk = `${Math.round(lx / 22)},${Math.round(lz / 22)}`;
+        if (!usedLampGrid.has(gk) && !inAnyWater(lx, lz)) {
+          let hitB = false;
+          for (const bb of bBoxes) {
+            if (lx > bb[0] && lx < bb[1] && lz > bb[2] && lz < bb[3]) { hitB = true; break; }
+          }
+          if (!hitB) {
+            usedLampGrid.add(gk);
+            streetLampCoords.push({ x: lx, z: lz, ang: Math.atan2(-dz, dx) });
+          }
+        }
+        d += stepTarget;
+      }
+      acc = Math.max(8, d - segLen);
+    }
+  }
+  if (streetLampCoords.length) {
+    const sPoleIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.17, 6.2, 6), lampPoleMat, streetLampCoords.length);
+    const sArmIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.12, 1.1), lampPoleMat, streetLampCoords.length);
+    const sGlobeIm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 8, 6), lampGlobeMat, streetLampCoords.length);
+    sPoleIm.castShadow = true; sPoleIm.receiveShadow = true;
+    streetLampCoords.forEach((it, i) => {
+      dummy.position.set(it.x, 3.1, it.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      sPoleIm.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(it.x, 6.15, it.z);
+      dummy.rotation.set(0, it.ang, 0);
+      dummy.updateMatrix();
+      sArmIm.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(it.x, 6.45, it.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      sGlobeIm.setMatrixAt(i, dummy.matrix);
+    });
+    sPoleIm.instanceMatrix.needsUpdate = true;
+    sArmIm.instanceMatrix.needsUpdate = true;
+    sGlobeIm.instanceMatrix.needsUpdate = true;
+    roadsGroup.add(sPoleIm, sArmIm, sGlobeIm);
+  }
+
+  // (c) Iconic SCU Classic 5-Globe Lamps flanking the History & Culture Corridor (axialCanal)
+  const fiveLampCoords = [];
+  for (let u = -242; u <= 242; u += 44) {
+    if (u > -34 && u < 34) continue;
+    if (Math.abs(u + 155) < 8 || Math.abs(u + 75) < 8 || Math.abs(u - 85) < 8 || Math.abs(u - 185) < 8) continue;
+    fiveLampCoords.push({ x: u, z: -13.0 }, { x: u, z: 13.0 });
+  }
+  if (fiveLampCoords.length) {
+    const fBaseIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1.1, 7), lampPoleMat, fiveLampCoords.length);
+    const fPoleIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.10, 0.14, 6.8, 7), lampPoleMat, fiveLampCoords.length);
+    const fCrossIm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 0.10, 0.10), lampPoleMat, fiveLampCoords.length);
+    const fCrossZIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.10, 1.9), lampPoleMat, fiveLampCoords.length);
+    const fGlobeIm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.30, 8, 6), lampGlobeMat, fiveLampCoords.length * 5);
+    fBaseIm.castShadow = true; fPoleIm.castShadow = true;
+    const gOffsets = [[0, 7.65, 0], [-0.92, 6.95, 0], [0.92, 6.95, 0], [0, 6.95, -0.92], [0, 6.95, 0.92]];
+    fiveLampCoords.forEach((it, i) => {
+      dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+      dummy.position.set(it.x, 0.55, it.z); dummy.updateMatrix(); fBaseIm.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(it.x, 3.9, it.z); dummy.updateMatrix(); fPoleIm.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(it.x, 6.62, it.z); dummy.updateMatrix(); fCrossIm.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(it.x, 6.62, it.z); dummy.updateMatrix(); fCrossZIm.setMatrixAt(i, dummy.matrix);
+      gOffsets.forEach(([ox, oy, oz], gi) => {
+        dummy.position.set(it.x + ox, oy, it.z + oz);
+        dummy.scale.setScalar(gi === 0 ? 1.18 : 0.92);
+        dummy.updateMatrix();
+        fGlobeIm.setMatrixAt(i * 5 + gi, dummy.matrix);
+      });
+    });
+    fBaseIm.instanceMatrix.needsUpdate = true;
+    fPoleIm.instanceMatrix.needsUpdate = true;
+    fCrossIm.instanceMatrix.needsUpdate = true;
+    fCrossZIm.instanceMatrix.needsUpdate = true;
+    fGlobeIm.instanceMatrix.needsUpdate = true;
+    cGroup.add(fBaseIm, fPoleIm, fCrossIm, fCrossZIm, fGlobeIm);
+  }
+
+  // (d) Sports Field High-Mast Floodlights & White Football Goals
+  const goalMat = new THREE.MeshStandardMaterial({ color: 0xecedea, roughness: 0.55 });
+  const floodMastCoords = [];
+  const targetFields = D.leisure.filter(l => l.kind === "track" || l.kind === "soccer");
+  targetFields.forEach(fl => {
+    const hw = fl.w * 0.44, hd = fl.d * 0.42;
+    [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([ox, oz]) => {
+      floodMastCoords.push({ x: fl.cx + ox, z: fl.cz + oz, yaw: Math.atan2(-ox, -oz) });
+    });
+    // White football goals along longer axis
+    const isZLong = fl.d >= fl.w;
+    const gSpan = 7.3, gH = 2.5, gD = 2.0;
+    const offAxis = (isZLong ? fl.d : fl.w) * (fl.kind === "track" ? 0.31 : 0.36);
+    [-offAxis, offAxis].forEach(pos => {
+      const gg = new THREE.Group();
+      gg.position.set(fl.cx + (isZLong ? 0 : pos), 0.18, fl.cz + (isZLong ? pos : 0));
+      if (!isZLong) gg.rotation.y = Math.PI / 2;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(gSpan, 0.18, 0.18), goalMat);
+      bar.position.y = gH; bar.castShadow = true;
+      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.18, gH, 0.18), goalMat);
+      postL.position.set(-gSpan * 0.5, gH * 0.5, 0); postL.castShadow = true;
+      const postR = new THREE.Mesh(new THREE.BoxGeometry(0.18, gH, 0.18), goalMat);
+      postR.position.set(gSpan * 0.5, gH * 0.5, 0); postR.castShadow = true;
+      const backSign = pos > 0 ? 1 : -1;
+      const topBack = new THREE.Mesh(new THREE.BoxGeometry(gSpan, 0.10, 0.10), goalMat);
+      topBack.position.set(0, gH - 0.15, backSign * gD);
+      gg.add(bar, postL, postR, topBack);
+      sportsGroup.add(gg);
+    });
+  });
+  if (floodMastCoords.length) {
+    const fmPoleIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.52, 22, 7), lampPoleMat, floodMastCoords.length);
+    const fmHeadIm = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, 1.5, 0.65), floodHeadMat, floodMastCoords.length);
+    fmPoleIm.castShadow = true; fmPoleIm.receiveShadow = true;
+    floodMastCoords.forEach((it, i) => {
+      dummy.position.set(it.x, 11, it.z);
+      dummy.rotation.set(0, it.yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      fmPoleIm.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(it.x, 22.2, it.z);
+      dummy.rotation.set(0.32, it.yaw, 0);
+      dummy.updateMatrix();
+      fmHeadIm.setMatrixAt(i, dummy.matrix);
+    });
+    fmPoleIm.instanceMatrix.needsUpdate = true;
+    fmHeadIm.instanceMatrix.needsUpdate = true;
+    sportsGroup.add(fmPoleIm, fmHeadIm);
+  }
+
+  // (e) Standing Lakeside Egrets (5 birds poised on shallow island banks)
+  const standingEgrets = [];
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x3b3d38, roughness: 0.7 });
+  const standSpots = [
+    [-245, 56, 0.8], [-253, 58, 1.4], [-312, -14, -0.5], [-292, 6, 2.1], [-228, 59, -1.2]
+  ];
+  standSpots.forEach(([sx, sz, yaw], i) => {
+    const g = new THREE.Group();
+    g.position.set(sx, 0.08, sz);
+    g.rotation.y = yaw;
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 1.15, 5), legMat);
+    legL.position.set(-0.11, 0.52, 0);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 1.15, 5), legMat);
+    legR.position.set(0.11, 0.52, 0);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.38, 7, 6), egretBodyMat);
+    body.scale.set(0.75, 0.82, 1.42); body.position.set(0, 1.24, 0); body.castShadow = true;
+    const neckPivot = new THREE.Group();
+    neckPivot.position.set(0, 1.45, 0.36);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.95, 5), egretBodyMat);
+    neck.position.set(0, 0.44, 0.08); neck.rotation.x = 0.18; neck.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), egretBodyMat);
+    head.position.set(0, 0.90, 0.16);
+    const beak = new THREE.Mesh(egretBeakGeo, egretBeakMat);
+    beak.position.set(0, 0.88, 0.45);
+    neckPivot.add(neck, head, beak);
+    g.add(legL, legR, body, neckPivot);
+    g.scale.setScalar(1.18);
+    waterGroup.add(g);
+    standingEgrets.push({ group: g, neckPivot, phase: i * 1.4 });
+  });
+
+  // (f) 8 Swimming Ducks with animated concentric water ripple rings
+  const ducks = [];
+  const duckBodyMat = new THREE.MeshStandardMaterial({ color: 0x6e543e, roughness: 0.72 });
+  const duckHeadMat = new THREE.MeshStandardMaterial({ color: 0x245a46, roughness: 0.62 });
+  const duckBeakMat = new THREE.MeshStandardMaterial({ color: 0xdca432, roughness: 0.58 });
+  const rippleMat = new THREE.MeshStandardMaterial({
+    color: 0xd9eef5, roughness: 0.5, transparent: true, opacity: 0.34,
+    side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+  });
+  const duckRippleGeo = new THREE.RingGeometry(0.55, 0.78, 18);
+  duckRippleGeo.rotateX(-Math.PI / 2);
+  const duckConfigs = [
+    { cx: -242, cz: -4, rx: 14, rz: 10, speed: 0.36, phase: 0.0 },
+    { cx: -238, cz: -8, rx: 12, rz: 9, speed: 0.41, phase: 1.9 },
+    { cx: -268, cz: -36, rx: 16, rz: 11, speed: 0.33, phase: 3.1 },
+    { cx: -275, cz: -128, rx: 18, rz: 13, speed: 0.30, phase: 0.7 },
+    { cx: -292, cz: -158, rx: 15, rz: 12, speed: 0.35, phase: 2.5 },
+    { cx: -335, cz: -198, rx: 16, rz: 12, speed: 0.32, phase: 4.3 },
+    { cx: -215, cz: 32, rx: 14, rz: 9, speed: 0.38, phase: 5.2 },
+    { cx: -262, cz: 17, rx: 12, rz: 8, speed: 0.34, phase: 1.2 }
+  ];
+  duckConfigs.forEach((cfg, i) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 7, 6), duckBodyMat);
+    body.scale.set(0.82, 0.62, 1.32); body.position.set(0, 0.24, 0); body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 6, 5), duckHeadMat);
+    head.position.set(0, 0.56, 0.40); head.castShadow = true;
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 5), duckBeakMat);
+    beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.52, 0.62);
+    const ripple = new THREE.Mesh(duckRippleGeo, rippleMat);
+    ripple.position.set(0, 0.14, 0);
+    g.add(body, head, beak, ripple);
+    g.scale.setScalar(1.22);
+    waterGroup.add(g);
+    ducks.push({ group: g, ripple, cx: cfg.cx, cz: cfg.cz, rx: cfg.rx, rz: cfg.rz, speed: cfg.speed, phase: cfg.phase, idx: i });
+  });
+
+  // (g) Long Bridge pier concentric water ripple rings
+  const pierRipples = [];
+  const pierRippleGeo = new THREE.RingGeometry(1.8, 2.35, 22);
+  pierRippleGeo.rotateX(-Math.PI / 2);
+  const pierRippleMat = new THREE.MeshStandardMaterial({
+    color: 0xd0e9f2, roughness: 0.55, transparent: true, opacity: 0.26,
+    side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+  });
+  for (let i = 1; i <= 9; i++) {
+    const t = i / 10;
+    const px = -71.74 + (-432.32 - (-71.74)) * t;
+    const pz = 81.33 + (172.31 - 81.33) * t;
+    if (lakeWaterClearance(px, pz) > -16) {
+      const m = new THREE.Mesh(pierRippleGeo, pierRippleMat);
+      m.position.set(px, 0.14, pz);
+      waterGroup.add(m);
+      pierRipples.push({ mesh: m, phase: i * 0.85 });
+    }
+  }
+
+  // (h) 18 Lakeside Weeping Willows (垂柳) with gentle swaying canopy groups
+  const willowMat = new THREE.MeshStandardMaterial({ color: 0x679a4e, roughness: 0.82 });
+  const willows = [];
+  const willowSpots = [];
+  if (lakePoly) {
+    for (let i = 0; i < lakePoly.outer.length && willowSpots.length < 18; i += 17) {
+      const p = lakePoly.outer[i];
+      const next = lakePoly.outer[(i + 1) % lakePoly.outer.length];
+      const dx = next[0] - p[0], dz = next[1] - p[1];
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      // Pick outward normal (the side NOT inside lake)
+      let wx = p[0] + nx * 4.5, wz = p[1] + nz * 4.5;
+      if (ptInPoly2D(wx, wz, lakePoly.outer)) {
+        wx = p[0] - nx * 4.5; wz = p[1] - nz * 4.5;
+      }
+      if (ptInPoly2D(wx, wz, lakePoly.outer)) continue;
+      if (wx > -192 && wx < -170 && wz > -36 && wz < -8) continue; // boardwalk entry
+      if (Math.hypot(wx + 95.8, wz + 56.6) < 58) continue; // Library
+      if (segDist2D(wx, wz, -71.74, 81.33, -432.32, 172.31) < 16) continue; // Long Bridge
+      if (Math.hypot(wx + 158, wz - 146) < 30) continue; // Waterfront Aud
+      willowSpots.push([wx, wz]);
+    }
+  }
+  const wTrunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 6.2, 6);
+  const wFrondGeo = new THREE.ConeGeometry(2.6, 5.8, 7);
+  willowSpots.forEach(([wx, wz], i) => {
+    const g = new THREE.Group();
+    g.position.set(wx, 0.0, wz);
+    const trunk = new THREE.Mesh(wTrunkGeo, timberPostMat);
+    trunk.position.set(0, 2.9, 0);
+    trunk.rotation.z = 0.14;
+    trunk.castShadow = true;
+    const crown = new THREE.Group();
+    crown.position.set(0.35, 5.4, 0);
+    const c1 = new THREE.Mesh(wFrondGeo, willowMat);
+    c1.scale.set(1.15, 1.0, 1.15); c1.position.set(0, 0.2, 0); c1.castShadow = true; c1.receiveShadow = true;
+    const c2 = new THREE.Mesh(wFrondGeo, willowMat);
+    c2.scale.set(0.75, 1.18, 0.75); c2.position.set(1.2, -0.8, 0.8); c2.castShadow = true;
+    const c3 = new THREE.Mesh(wFrondGeo, willowMat);
+    c3.scale.set(0.72, 1.12, 0.72); c3.position.set(-1.1, -0.9, -0.9); c3.castShadow = true;
+    crown.add(c1, c2, c3);
+    g.add(trunk, crown);
+    treesGroup.add(g);
+    willows.push({ crown, phase: i * 0.7 });
+  });
+
+  // (i) 12 Dark-Green Cedars (雪松) framing Library peninsula & 不高山
+  const cedarMat = new THREE.MeshStandardMaterial({ color: 0x264d2f, roughness: 0.88 });
+  const cedarCoords = [
+    // Library peninsula accents (outside building box)
+    [-38, -28, 12.5], [-42, -88, 13.5], [-152, -96, 11.8], [-158, -12, 12.2], [-96, -118, 13.0], [-48, -56, 11.5],
+    // 不高山 shoulders
+    [bh.cx - 72, bh.cz + 26, 15.0], [bh.cx - 58, bh.cz - 34, 14.2], [bh.cx + 68, bh.cz - 22, 14.8],
+    [bh.cx + 54, bh.cz + 38, 13.6], [bh.cx - 12, bh.cz + 58, 14.5], [bh.cx + 22, bh.cz - 52, 15.2]
+  ];
+  cedarCoords.forEach(([cx, cz, h]) => {
+    const g = new THREE.Group();
+    const isHill = Math.hypot(cx - bh.cx, cz - bh.cz) < 120;
+    const baseY = isHill ? Math.max(0, bugao.heightFn(cx - bh.cx, cz - bh.cz) - 0.3) : 0.0;
+    g.position.set(cx, baseY, cz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, h * 0.45, 6), timberPostMat);
+    trunk.position.y = h * 0.22; trunk.castShadow = true;
+    g.add(trunk);
+    for (let t = 0; t < 4; t++) {
+      const tier = new THREE.Mesh(new THREE.ConeGeometry((4.4 - t * 0.82), h * 0.34, 8), cedarMat);
+      tier.position.y = h * (0.34 + t * 0.19);
+      tier.castShadow = true; tier.receiveShadow = true;
+      g.add(tier);
+    }
+    treesGroup.add(g);
+  });
 
   // Autumn fallen golden ginkgo leaves flanking the axial canal promenades
   const fallenItems = [];
@@ -1051,6 +1486,13 @@ function buildCampusInfra() {
       plumeMat: reedPlumeMat
     },
     egrets,
+    standingEgrets,
+    ducks,
+    pierRipples,
+    willows,
+    willowMat,
+    cedarMat,
+    lampGlobeMats,
     fallenLeaves: {
       mesh: fallenIm,
       mat: fallenMat

@@ -219,14 +219,14 @@ function buildEastGateLOD2(gateConfig) {
   const lightGuidePaveTex = makeGridTex('#b8b4ac', 'rgba(85,82,76,0.32)', 8, 8, 10, 256);
 
   const mats = {
-    retroBrick: new THREE.MeshStandardMaterial({ map: retroBrickTex, color: 0xf4eee6, roughness: 0.86, metalness: 0.04 }),
-    redSandstone: new THREE.MeshStandardMaterial({ map: redSandstoneTex, color: 0xf2e4dc, roughness: 0.78, metalness: 0.04 }),
-    redSandstoneDark: new THREE.MeshStandardMaterial({ map: redSandstoneTex, color: 0xc2917d, roughness: 0.82, metalness: 0.04 }),
-    graniteFoot: new THREE.MeshStandardMaterial({ color: 0x3b3632, roughness: 0.88, metalness: 0.05 }),
-    whiteSoffit: new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.56, metalness: 0.04 }),
-    soffitGlow: new THREE.MeshStandardMaterial({ color: 0xffefd0, emissive: 0xffcf78, emissiveIntensity: 0.36, roughness: 0.32 }),
+    retroBrick: new THREE.MeshStandardMaterial({ map: retroBrickTex, color: 0xede2d4, roughness: 0.86, metalness: 0.04 }),
+    redSandstone: new THREE.MeshStandardMaterial({ map: redSandstoneTex, color: 0xe8b498, roughness: 0.76, metalness: 0.04 }),
+    redSandstoneDark: new THREE.MeshStandardMaterial({ map: redSandstoneTex, color: 0xb6745a, roughness: 0.80, metalness: 0.04 }),
+    graniteFoot: new THREE.MeshStandardMaterial({ color: 0x36322e, roughness: 0.88, metalness: 0.05 }),
+    whiteSoffit: new THREE.MeshStandardMaterial({ color: 0xe8e2d6, roughness: 0.58, metalness: 0.04 }),
+    soffitGlow: new THREE.MeshStandardMaterial({ color: 0xffefd0, emissive: 0xffdc92, emissiveIntensity: 0.08, roughness: 0.28 }),
     spandrelRelief: new THREE.MeshStandardMaterial({ map: spandrelReliefTex, roughness: 0.70, metalness: 0.06 }),
-    plaqueSign: new THREE.MeshStandardMaterial({ map: plaqueSignTex, emissive: 0x564128, emissiveIntensity: 0.16, roughness: 0.44, metalness: 0.32 }),
+    plaqueSign: new THREE.MeshStandardMaterial({ map: plaqueSignTex, emissive: 0xb08448, emissiveIntensity: 0.08, roughness: 0.44, metalness: 0.32 }),
     plazaDarkStone: new THREE.MeshStandardMaterial({ map: darkPlazaPaveTex, roughness: 0.84, metalness: 0.04 }),
     plazaLightBand: new THREE.MeshStandardMaterial({ map: lightGuidePaveTex, roughness: 0.78, metalness: 0.04 }),
     canalCopingStone: new THREE.MeshStandardMaterial({ map: lightGuidePaveTex, color: 0xd6d2c8, roughness: 0.68, metalness: 0.04 }),
@@ -251,8 +251,11 @@ function buildEastGateLOD2(gateConfig) {
     ginkgoGreenGold: new THREE.MeshStandardMaterial({ color: 0x76a32e, roughness: 0.82 }),
     ginkgoAutumnGold: new THREE.MeshStandardMaterial({ color: 0xd4ac2b, roughness: 0.80 }),
     lampPole: new THREE.MeshStandardMaterial({ color: 0xcfd6dc, roughness: 0.35, metalness: 0.72 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8e0, emissive: 0xffe299, emissiveIntensity: 0.62, roughness: 0.22 })
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8e0, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.22 })
   };
+  mats.soffitGlow.userData.isLampGlobe = true;
+  mats.plaqueSign.userData.isWindowEmissive = true;
+  mats.lampGlow.userData.isLampGlobe = true;
 
   const dummy = new THREE.Object3D();
 
