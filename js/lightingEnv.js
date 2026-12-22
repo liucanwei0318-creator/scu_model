@@ -1,7 +1,36 @@
-// Lighting, procedural sky dome (day/dusk/night + horizon glow + stars), fog,
-// orthogonal 4-season ecosystem controller (spring/summer/autumn/winter), and water environment.
+// Physical lighting, astronomical solar declination (30.559°N Chengdu),
+// Rayleigh-Mie atmospheric scattering sky dome (logDepthBuf compatible),
+// 3D aerodynamic tumbling InstancedMesh particles, winter rooftop snow & crown thinning,
+// 6 real warm-gold night PointLights, and smooth orthogonal 4-season x 3-preset controller.
 // Exposes window.SCU_LIGHTING = { init, setPreset, getPreset, setSeason, getSeason, update }.
 window.SCU_LIGHTING = (function () {
+  const LAT_RAD = 30.559 * Math.PI / 180;
+  const DEG = Math.PI / 180;
+
+  function computeSolarPos(declDeg, hourAngleDeg, radius) {
+    const dec = declDeg * DEG;
+    const H = hourAngleDeg * DEG;
+    const sinEl = Math.sin(LAT_RAD) * Math.sin(dec) + Math.cos(LAT_RAD) * Math.cos(dec) * Math.cos(H);
+    const clamped = Math.max(-0.99, Math.min(0.99, sinEl));
+    const el = Math.asin(clamped);
+    // Coordinate system: +X East, +Y Up, +Z South (-Z North)
+    const east = -Math.sin(H) * Math.cos(dec);
+    const south = -Math.cos(LAT_RAD) * Math.sin(dec) + Math.sin(LAT_RAD) * Math.cos(dec) * Math.cos(H);
+    const r = radius || 1380;
+    const px = east * r;
+    const py = Math.sin(el) * r;
+    const pz = south * r;
+    return [px, py, pz];
+  }
+
+  function computeSunsetHourAngle(declDeg, targetElDeg) {
+    const dec = declDeg * DEG;
+    const num = Math.sin(targetElDeg * DEG) - Math.sin(LAT_RAD) * Math.sin(dec);
+    const den = Math.max(0.001, Math.cos(LAT_RAD) * Math.cos(dec));
+    const c = Math.max(-0.98, Math.min(0.98, num / den));
+    return Math.acos(c) / DEG; // positive = western sunset
+  }
+
   const PRESETS = {
     day: {
       bgColor: 0xcce2f5,
@@ -13,9 +42,8 @@ window.SCU_LIGHTING = (function () {
       skyBottom: 0xe6f0fa,
       sunColor: 0xfff3dc,
       sunDirColor: 0xfff2d6,
-      sunStrength: 0.48,
-      sunPos: [920, 740, 560],
-      sunIntensity: 1.06,
+      sunStrength: 0.56,
+      sunIntensity: 1.08,
       shadowBias: -0.00034,
       shadowNormalBias: 0.09,
       fillColor: 0xb6d4f2,
@@ -27,6 +55,7 @@ window.SCU_LIGHTING = (function () {
       ambientColor: 0xeef5fc,
       ambientIntensity: 0.19,
       starIntensity: 0.0,
+      dayFactor: 1.0,
       emissiveScale: 0.45,
       windowEmissive: 0.0,
       lampEmissive: 0.08,
@@ -49,9 +78,8 @@ window.SCU_LIGHTING = (function () {
       skyBottom: 0xf49352,
       sunColor: 0xffa44c,
       sunDirColor: 0xffc67c,
-      sunStrength: 0.94,
-      sunPos: [-1220, 235, 480],
-      sunIntensity: 1.24,
+      sunStrength: 0.96,
+      sunIntensity: 1.26,
       shadowBias: -0.00042,
       shadowNormalBias: 0.14,
       fillColor: 0x6f73b0,
@@ -63,6 +91,7 @@ window.SCU_LIGHTING = (function () {
       ambientColor: 0x584960,
       ambientIntensity: 0.21,
       starIntensity: 0.24,
+      dayFactor: 0.42,
       emissiveScale: 1.30,
       windowEmissive: 0.65,
       lampEmissive: 1.15,
@@ -86,7 +115,6 @@ window.SCU_LIGHTING = (function () {
       sunColor: 0x8db2e8,
       sunDirColor: 0xb8d4fa,
       sunStrength: 0.48,
-      sunPos: [580, 720, -560],
       sunIntensity: 0.36,
       shadowBias: -0.00034,
       shadowNormalBias: 0.10,
@@ -99,6 +127,7 @@ window.SCU_LIGHTING = (function () {
       ambientColor: 0x203456,
       ambientIntensity: 0.17,
       starIntensity: 1.0,
+      dayFactor: 0.05,
       emissiveScale: 2.20,
       windowEmissive: 1.45,
       lampEmissive: 2.40,
@@ -115,6 +144,19 @@ window.SCU_LIGHTING = (function () {
 
   const SEASONS = {
     spring: {
+      declination: 0.0,        // 春分
+      dayHourAngle: -42.0,     // 晴朗上午 ~9:12 (el ~40°)
+      duskTargetEl: 10.5,
+      turbidity: 2.4,
+      rayleigh: 1.05,
+      mie: 0.88,
+      sunTempTint: 0xfff5e4,
+      windSpeed: 1.05,
+      windDir: [3.2, -3.4, 1.4],
+      waterSpeedMult: 1.0,
+      waterRoughShift: 0.0,
+      snowAmount: 0.0,
+      canopyScale: { foliage: 1.0, ginkgo: 0.94, cherry: 1.06 },
       groundColor: 0xadc996,
       parkColor: 0x76aa59,
       hillTint: 0xc2d8a8,
@@ -124,7 +166,7 @@ window.SCU_LIGHTING = (function () {
       fogTintMix: 0.12,
       waterTint: 0xb6dbe2,
       waterTintMix: 0.22,
-      foliage: [0x4c8a42, 0x5ea04f, 0x3f7837, 0xebb2c5], // index 3 blooms sakura pink!
+      foliage: [0x4c8a42, 0x5ea04f, 0x3f7837, 0xebb2c5],
       ginkgo: [0x7eb050, 0x8fc05b],
       willowColor: 0x7ab858,
       cedarColor: 0x2d5a35,
@@ -140,12 +182,26 @@ window.SCU_LIGHTING = (function () {
         budVisible: true, podVisible: false, podColor: 0x7c9648,
         reedStalk: 0x6f9e52, reedPlume: 0xdccfb4
       },
-      particles: {
-        color: 0xf4b6ca, size: 2.5, opacity: 0.82, nightOpacity: 0.65,
-        speedY: -3.8, driftX: 2.6, driftZ: 1.2
+      p3d: {
+        color: 0xf4b2c8, emissive: 0x2a0f18, emissiveInt: 0.08,
+        scale: [0.95, 0.95, 1.05], dayVisible: true, nightVisible: true,
+        speedY: -3.2, driftX: 3.1, driftZ: 1.4, spinMult: 1.15
       }
     },
     summer: {
+      declination: 23.44,      // 夏至
+      dayHourAngle: -42.0,     // 高仰角清晰短影 (el ~50°)
+      duskTargetEl: 11.0,
+      turbidity: 2.8,
+      rayleigh: 1.15,
+      mie: 0.95,
+      sunTempTint: 0xfffaf0,
+      windSpeed: 0.72,
+      windDir: [1.5, 0.9, 1.1],
+      waterSpeedMult: 0.85,
+      waterRoughShift: -0.02,
+      snowAmount: 0.0,
+      canopyScale: { foliage: 1.0, ginkgo: 1.0, cherry: 1.0 },
       groundColor: 0xffffff,
       parkColor: 0x628c4a,
       hillTint: 0xffffff,
@@ -171,12 +227,26 @@ window.SCU_LIGHTING = (function () {
         budVisible: true, podVisible: true, podColor: 0x7e8a42,
         reedStalk: 0x5c7f43, reedPlume: 0xd9cbb0
       },
-      particles: {
-        color: 0xf6de90, size: 2.1, opacity: 0.36, nightOpacity: 0.82,
-        speedY: 1.1, driftX: 1.4, driftZ: 1.0
+      p3d: {
+        color: 0xf7e08a, emissive: 0xffcf5a, emissiveInt: 0.0, nightEmissiveInt: 1.85,
+        scale: [0.42, 0.42, 0.42], nightScale: [0.72, 0.72, 0.72], dayVisible: true, nightVisible: true,
+        speedY: 0.9, driftX: 1.3, driftZ: 0.9, spinMult: 0.55
       }
     },
     autumn: {
+      declination: -8.0,       // 深秋斜阳
+      dayHourAngle: 38.0,      // 暖色西南斜阳 (el ~37°)
+      duskTargetEl: 9.5,
+      turbidity: 2.6,
+      rayleigh: 0.96,
+      mie: 1.18,
+      sunTempTint: 0xffdfa8,
+      windSpeed: 1.25,
+      windDir: [3.8, -4.2, -1.6],
+      waterSpeedMult: 1.18,
+      waterRoughShift: 0.02,
+      snowAmount: 0.0,
+      canopyScale: { foliage: 0.94, ginkgo: 0.98, cherry: 0.90 },
       groundColor: 0xdcc492,
       parkColor: 0x8f8a4c,
       hillTint: 0xd6c08c,
@@ -202,12 +272,26 @@ window.SCU_LIGHTING = (function () {
         budVisible: false, podVisible: true, podColor: 0x8a6d36,
         reedStalk: 0x94824a, reedPlume: 0xdcc89b
       },
-      particles: {
-        color: 0xebb836, size: 2.8, opacity: 0.86, nightOpacity: 0.65,
-        speedY: -4.4, driftX: 2.9, driftZ: -1.3
+      p3d: {
+        color: 0xebb836, emissive: 0x332005, emissiveInt: 0.05,
+        scale: [1.18, 1.05, 1.18], dayVisible: true, nightVisible: true,
+        speedY: -4.1, driftX: 3.6, driftZ: -1.5, spinMult: 1.45
       }
     },
     winter: {
+      declination: -23.44,     // 冬至低斜阳长影
+      dayHourAngle: 32.0,      // (el ~28°)
+      duskTargetEl: 8.5,
+      turbidity: 1.9,
+      rayleigh: 1.12,
+      mie: 0.65,
+      sunTempTint: 0xeaf2ff,
+      windSpeed: 1.45,
+      windDir: [2.2, -5.6, 1.8],
+      waterSpeedMult: 1.32,
+      waterRoughShift: 0.06,
+      snowAmount: 1.0,
+      canopyScale: { foliage: 0.68, ginkgo: 0.58, cherry: 0.60 }, // Deciduous thinning; cedars stay 1.0!
       groundColor: 0xd8dfe8,
       parkColor: 0xbcc7d4,
       hillTint: 0xbec8d6,
@@ -220,7 +304,7 @@ window.SCU_LIGHTING = (function () {
       foliage: [0x8d9e9b, 0x9eb0b0, 0x738485, 0xc4cfd9],
       ginkgo: [0xadb6be, 0xbcc4cc],
       willowColor: 0x8d9c96,
-      cedarColor: 0x516866,
+      cedarColor: 0x264d2f,    // Evergreen conifers remain rich dark green!
       plumColor: 0x7d6b74,
       shrubRed: 0x826f73,
       shrubGold: 0xa2a594,
@@ -233,14 +317,15 @@ window.SCU_LIGHTING = (function () {
         budVisible: false, podVisible: true, podColor: 0x5c4c3c,
         reedStalk: 0x8d8676, reedPlume: 0xcbc7bc
       },
-      particles: {
-        color: 0xf0f5fb, size: 2.4, opacity: 0.88, nightOpacity: 0.78,
-        speedY: -6.2, driftX: 1.6, driftZ: 1.2
+      p3d: {
+        color: 0xf2f6fb, emissive: 0x263242, emissiveInt: 0.14,
+        scale: [0.85, 0.85, 0.85], dayVisible: true, nightVisible: true,
+        speedY: -5.6, driftX: 2.0, driftZ: 1.5, spinMult: 0.95
       }
     }
   };
 
-  // Pre-allocated scratch Color / Vector3 / Object3D objects (zero per-frame allocations)
+  // Pre-allocated scratch objects (zero per-frame allocations)
   const targets = {
     bgColor: new THREE.Color(),
     fogColor: new THREE.Color(),
@@ -249,6 +334,7 @@ window.SCU_LIGHTING = (function () {
     skyBottom: new THREE.Color(),
     sunColor: new THREE.Color(),
     sunDirColor: new THREE.Color(),
+    sunTempTint: new THREE.Color(),
     sunPos: new THREE.Vector3(),
     sunDir: new THREE.Vector3(),
     fillColor: new THREE.Color(),
@@ -275,7 +361,9 @@ window.SCU_LIGHTING = (function () {
     shrubRed: new THREE.Color(),
     shrubGold: new THREE.Color(),
     shrubGreen: new THREE.Color(),
+    snowColor: new THREE.Color(0xdde4ec),
     particleColor: new THREE.Color(),
+    particleEmissive: new THREE.Color(),
     leafTargets: [
       new THREE.Color(), new THREE.Color(), new THREE.Color(),
       new THREE.Color(), new THREE.Color(), new THREE.Color()
@@ -307,9 +395,12 @@ window.SCU_LIGHTING = (function () {
     targetPreset: PRESETS.day,
     targetSeason: SEASONS.summer,
     curPadScale: 1.0,
+    curCanopyScale: { foliage: 1.0, ginkgo: 1.0, cherry: 1.0 },
+    curSnowAmount: 0.0,
     targetExposure: PRESETS.day.exposure,
     targetFogDensity: PRESETS.day.fogDensity,
-    targetParticleOpacity: SEASONS.summer.particles.opacity
+    targetParticleEmissive: 0.0,
+    targetParticleScale: [0.42, 0.42, 0.42]
   };
 
   function makeSnowGroundTex() {
@@ -403,7 +494,6 @@ window.SCU_LIGHTING = (function () {
         }
       });
     }
-    // Also explicitly include exposed lampGlobeMats from campusInfra if present
     const sa = state.infra && state.infra.seasonalAssets;
     if (sa && sa.lampGlobeMats) {
       sa.lampGlobeMats.forEach(mat => {
@@ -425,13 +515,11 @@ window.SCU_LIGHTING = (function () {
     state.osmBuildingsGroup = ctx.osmBuildingsGroup;
     state.heroesGroup = ctx.heroesGroup;
 
-    // Cache ground map & pre-build subtle winter snow ground texture
     if (state.infra && state.infra.seasonalAssets && state.infra.seasonalAssets.groundMat) {
       state.baseGroundTex = state.infra.seasonalAssets.groundMat.map;
       state.snowGroundTex = makeSnowGroundTex();
     }
 
-    // Build preset sky cube environments (reuse SHARED_SKY_ENV for day)
     state.envMaps.day = (window.SCU_UTILS && window.SCU_UTILS.SHARED_SKY_ENV) || makeSkyCubeEnv(
       "#3470a8", "#8ec0e6", "#e4f0fa", "#7b8a72", "#414e48", "#fff5df", 0.9
     );
@@ -442,7 +530,7 @@ window.SCU_LIGHTING = (function () {
       "#091224", "#152645", "#294169", "#182130", "#0e1522", "#a8c6f2", 0.32
     );
 
-    // Procedural Sky Dome with 3-stop gradient, solar/lunar glow, horizon haze, and twinkling stars
+    // Physical Rayleigh + Mie Atmospheric Scattering Sky Dome (logDepthBuf compatible)
     const skyGeo = new THREE.SphereGeometry(4200, 40, 24);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -452,9 +540,13 @@ window.SCU_LIGHTING = (function () {
         topColor: { value: new THREE.Color(PRESETS.day.skyTop) },
         midColor: { value: new THREE.Color(PRESETS.day.skyMid) },
         bottomColor: { value: new THREE.Color(PRESETS.day.skyBottom) },
-        sunDir: { value: new THREE.Vector3(...PRESETS.day.sunPos).normalize() },
+        sunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5).normalize() },
         sunColor: { value: new THREE.Color(PRESETS.day.sunDirColor) },
         sunStrength: { value: PRESETS.day.sunStrength },
+        uTurbidity: { value: SEASONS.summer.turbidity },
+        uRayleigh: { value: SEASONS.summer.rayleigh },
+        uMie: { value: SEASONS.summer.mie },
+        uDayFactor: { value: PRESETS.day.dayFactor },
         starIntensity: { value: PRESETS.day.starIntensity },
         uTime: { value: 0.0 }
       },
@@ -478,6 +570,10 @@ window.SCU_LIGHTING = (function () {
         "uniform vec3 sunDir;",
         "uniform vec3 sunColor;",
         "uniform float sunStrength;",
+        "uniform float uTurbidity;",
+        "uniform float uRayleigh;",
+        "uniform float uMie;",
+        "uniform float uDayFactor;",
         "uniform float starIntensity;",
         "uniform float uTime;",
         "varying vec3 vDir;",
@@ -488,18 +584,33 @@ window.SCU_LIGHTING = (function () {
         "}",
         "void main() {",
         "  vec3 d = normalize(vDir);",
+        "  vec3 sd = normalize(sunDir);",
         "  float h = max(d.y, 0.0);",
+        "  float cosTheta = dot(d, sd);",
+        "  // Optical air-mass approximation at horizon vs zenith",
+        "  float zenithAngle = max(h, 0.03);",
+        "  float rayleighPhase = 0.75 * (1.0 + cosTheta * cosTheta);",
+        "  float g = 0.78;",
+        "  float g2 = g * g;",
+        "  float mieDenom = pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.001), 1.5);",
+        "  float miePhase = (1.0 - g2) / (4.0 * 3.14159 * mieDenom);",
+        "  // Base sky gradient modulated by Rayleigh optical depth",
         "  float t1 = smoothstep(0.0, 0.28, h);",
         "  float t2 = pow(max(smoothstep(0.18, 1.0, h), 0.0001), 0.78);",
         "  vec3 col = mix(bottomColor, midColor, t1);",
         "  col = mix(col, topColor, t2);",
-        "  float mu = max(dot(d, normalize(sunDir)), 0.0001);",
-        "  float wideGlow = pow(mu, 6.0) * 0.34 * sunStrength;",
-        "  float tightGlow = pow(mu, 64.0) * 0.65 * sunStrength;",
-        "  float disk = smoothstep(0.9986, 0.9994, mu) * 1.15 * sunStrength;",
-        "  col += sunColor * (wideGlow + tightGlow + disk) * smoothstep(-0.08, 0.08, d.y);",
-        "  float band = pow(max(1.0 - min(abs(d.y), 1.0), 0.0001), 7.0) * 0.14;",
-        "  col = mix(col, bottomColor, band);",
+        "  // Add physical Rayleigh sky luminance boost toward zenith & horizon scatter",
+        "  vec3 rayleighTint = vec3(0.28, 0.56, 0.96) * uRayleigh * uDayFactor;",
+        "  col += rayleighTint * (rayleighPhase * 0.075 * (1.0 - zenithAngle * 0.45));",
+        "  // Henyey-Greenstein Mie forward-scattering solar aureole & disk",
+        "  float horizonMask = smoothstep(-0.08, 0.08, d.y);",
+        "  float mieGlow = min(miePhase * 0.14, 1.2) * uMie * (0.45 + 0.22 * uTurbidity) * sunStrength;",
+        "  float disk = smoothstep(0.9986, 0.9994, max(cosTheta, 0.0)) * 1.15 * sunStrength;",
+        "  col += sunColor * (mieGlow + disk) * horizonMask;",
+        "  // Atmospheric turbidity horizon haze band",
+        "  float band = pow(max(1.0 - min(abs(d.y), 1.0), 0.0001), 6.2) * (0.10 + 0.03 * uTurbidity);",
+        "  col = mix(col, bottomColor, min(band, 0.42));",
+        "  // Procedural starfield for dusk / night",
         "  if (starIntensity > 0.01 && d.y > 0.05) {",
         "    vec2 gridUv = d.xz / (d.y + 0.35) * 42.0;",
         "    vec2 id = floor(gridUv);",
@@ -534,7 +645,7 @@ window.SCU_LIGHTING = (function () {
     state.scene.add(state.hemi);
 
     const sun = new THREE.DirectionalLight(PRESETS.day.sunColor, PRESETS.day.sunIntensity);
-    sun.position.set(...PRESETS.day.sunPos);
+    sun.position.set(800, 900, 400);
     sun.castShadow = true;
     sun.shadow.mapSize.set(4096, 4096);
     sun.shadow.camera.near = 100;
@@ -553,14 +664,13 @@ window.SCU_LIGHTING = (function () {
     state.fill = fill;
     state.scene.add(fill);
 
-    // 6 real warm-gold PointLight pools illuminating campus focal landmarks at dusk/night
     const poolDefs = [
-      { pos: [-95.8, 18, -10], color: 0xffcf86, dist: 175, decay: 1.6 }, // Library plaza
-      { pos: [-252, 16, 127], color: 0xffd28c, dist: 185, decay: 1.6 },  // Long Bridge midspan
-      { pos: [-158, 18, 146], color: 0xffca7a, dist: 170, decay: 1.6 },  // Waterfront Aud / T1
-      { pos: [304, 18, -224], color: 0xffd38e, dist: 215, decay: 1.5 },  // Axial Canal 5-globe corridor
-      { pos: [601, 20, -443], color: 0xffcf86, dist: 175, decay: 1.6 },  // East Gate
-      { pos: [214, 18, 294], color: 0xffcf86, dist: 165, decay: 1.6 }    // South Gate
+      { pos: [-95.8, 18, -10], color: 0xffcf86, dist: 175, decay: 1.6 },
+      { pos: [-252, 16, 127], color: 0xffd28c, dist: 185, decay: 1.6 },
+      { pos: [-158, 18, 146], color: 0xffca7a, dist: 170, decay: 1.6 },
+      { pos: [304, 18, -224], color: 0xffd38e, dist: 215, decay: 1.5 },
+      { pos: [601, 20, -443], color: 0xffcf86, dist: 175, decay: 1.6 },
+      { pos: [214, 18, 294], color: 0xffcf86, dist: 165, decay: 1.6 }
     ];
     state.nightPointLights = poolDefs.map(def => {
       const pl = new THREE.PointLight(def.color, 0.0, def.dist, def.decay);
@@ -608,6 +718,25 @@ window.SCU_LIGHTING = (function () {
     lotus.padIm.instanceMatrix.needsUpdate = true;
   }
 
+  function updateCanopyScales(canopyIms, scaleMap) {
+    if (!canopyIms) return;
+    for (let b = 0; b < canopyIms.length; b++) {
+      const bucket = canopyIms[b];
+      if (!bucket || !bucket.im || !bucket.items) continue;
+      const sc = scaleMap[bucket.kind] || 1.0;
+      const items = bucket.items;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        instDummy.position.set(it.x, it.y, it.z);
+        instDummy.rotation.set(0, i * 0.5, 0);
+        instDummy.scale.set(it.r * sc, it.r * it.sy * sc, it.r * sc);
+        instDummy.updateMatrix();
+        bucket.im.setMatrixAt(i, instDummy.matrix);
+      }
+      bucket.im.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function recomputeTargets(instant) {
     const p = PRESETS[state.currentPreset];
     const s = SEASONS[state.currentSeason];
@@ -615,7 +744,29 @@ window.SCU_LIGHTING = (function () {
     state.targetPreset = p;
     state.targetSeason = s;
 
-    // Lighting + subtle seasonal fog/water harmony (orthogonal composition)
+    // Astronomical solar position (30.559°N Chengdu latitude + seasonal declination)
+    let sunArr;
+    if (state.currentPreset === "day") {
+      sunArr = computeSolarPos(s.declination, s.dayHourAngle, 1380);
+    } else if (state.currentPreset === "dusk") {
+      const sunsetH = computeSunsetHourAngle(s.declination, s.duskTargetEl);
+      sunArr = computeSolarPos(s.declination, sunsetH, 1380);
+    } else {
+      // High cool moonlight (el ~45°–54°) opposite the afternoon west sun
+      sunArr = computeSolarPos(18.0 - s.declination * 0.25, -42.0, 1180);
+    }
+    targets.sunPos.set(sunArr[0], Math.max(sunArr[1], 140), sunArr[2]);
+    targets.sunDir.copy(targets.sunPos).normalize();
+
+    // Color temperature shift blended subtly with day/dusk solar hue
+    targets.sunColor.setHex(p.sunColor);
+    targets.sunDirColor.setHex(p.sunDirColor);
+    if (state.currentPreset !== "night") {
+      targets.sunTempTint.setHex(s.sunTempTint);
+      targets.sunColor.lerp(targets.sunTempTint, 0.35);
+      targets.sunDirColor.lerp(targets.sunTempTint, 0.25);
+    }
+
     targets.bgColor.setHex(p.bgColor);
     targets.fogColor.setHex(p.fogColor);
     if (s.fogTintMix > 0 && state.currentPreset !== "night") {
@@ -629,12 +780,8 @@ window.SCU_LIGHTING = (function () {
     targets.skyTop.setHex(p.skyTop);
     targets.skyMid.setHex(p.skyMid);
     targets.skyBottom.setHex(p.skyBottom);
-    targets.sunColor.setHex(p.sunColor);
-    targets.sunDirColor.setHex(p.sunDirColor);
-    targets.sunPos.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]);
-    targets.sunDir.copy(targets.sunPos).normalize();
     targets.fillColor.setHex(p.fillColor);
-    targets.fillPos.set(p.fillPos[0], p.fillPos[1], p.fillPos[2]);
+    targets.fillPos.set(-targets.sunPos.x * 0.65, 460, -targets.sunPos.z * 0.65);
     targets.hemiSky.setHex(p.hemiSky);
     targets.hemiGround.setHex(p.hemiGround);
     targets.ambientColor.setHex(p.ambientColor);
@@ -651,7 +798,6 @@ window.SCU_LIGHTING = (function () {
     targets.rimColor.setHex(p.water.rim.color);
     targets.poolColor.setHex(p.water.pool.color);
 
-    // Season flora & ground targets
     targets.groundColor.setHex(s.groundColor);
     targets.parkColor.setHex(s.parkColor);
     targets.hillTint.setHex(s.hillTint);
@@ -665,19 +811,23 @@ window.SCU_LIGHTING = (function () {
     targets.shrubRed.setHex(s.shrubRed);
     targets.shrubGold.setHex(s.shrubGold);
     targets.shrubGreen.setHex(s.shrubGreen);
-    targets.particleColor.setHex(s.particles.color);
-    state.targetParticleOpacity = state.currentPreset === "night" ? s.particles.nightOpacity : s.particles.opacity;
     for (let i = 0; i < 4; i++) targets.leafTargets[i].setHex(s.foliage[i]);
     for (let i = 0; i < 2; i++) targets.leafTargets[4 + i].setHex(s.ginkgo[i]);
 
-    // Ground texture swap (winter uses clean subtle snow texture, others use grassTex)
+    // 3D particle style targets
+    const p3 = s.p3d;
+    targets.particleColor.setHex(p3.color);
+    targets.particleEmissive.setHex(p3.emissive);
+    const isNight = state.currentPreset === "night";
+    state.targetParticleEmissive = (isNight && typeof p3.nightEmissiveInt === "number") ? p3.nightEmissiveInt : p3.emissiveInt;
+    state.targetParticleScale = (isNight && p3.nightScale) ? p3.nightScale : p3.scale;
+
     const sa = state.infra && state.infra.seasonalAssets;
     if (sa && sa.groundMat && state.baseGroundTex && state.snowGroundTex) {
       const wantTex = state.currentSeason === "winter" ? state.snowGroundTex : state.baseGroundTex;
       if (sa.groundMat.map !== wantTex) sa.groundMat.map = wantTex;
     }
 
-    // Immediate discrete visibility toggles for lotus parts
     if (sa && sa.lotus) {
       sa.lotus.padIm.visible = s.lotus.padVisible;
       sa.lotus.stemIm.visible = s.lotus.stemVisible;
@@ -759,6 +909,10 @@ window.SCU_LIGHTING = (function () {
       u.sunColor.value.lerp(targets.sunDirColor, t);
       u.sunDir.value.lerp(targets.sunDir, t).normalize();
       u.sunStrength.value = isSnap ? p.sunStrength : lerpVal(u.sunStrength.value, p.sunStrength, t);
+      u.uTurbidity.value = isSnap ? s.turbidity : lerpVal(u.uTurbidity.value, s.turbidity, t);
+      u.uRayleigh.value = isSnap ? s.rayleigh : lerpVal(u.uRayleigh.value, s.rayleigh, t);
+      u.uMie.value = isSnap ? s.mie : lerpVal(u.uMie.value, s.mie, t);
+      u.uDayFactor.value = isSnap ? p.dayFactor : lerpVal(u.uDayFactor.value, p.dayFactor, t);
       u.starIntensity.value = isSnap ? p.starIntensity : lerpVal(u.starIntensity.value, p.starIntensity, t);
     }
 
@@ -782,12 +936,15 @@ window.SCU_LIGHTING = (function () {
       state.ambient.intensity = isSnap ? p.ambientIntensity : lerpVal(state.ambient.intensity, p.ambientIntensity, t);
     }
 
+    // Physical water roughness/normal response by season
     const wm = state.infra && state.infra.waterMaterials;
     if (wm) {
+      const rShift = s.waterRoughShift || 0;
       const syncWater = (mat, targetCol, spec) => {
         if (!mat) return;
+        const targetR = Math.max(0.22, Math.min(0.42, spec.roughness + rShift));
         mat.color.lerp(targetCol, t);
-        mat.roughness = isSnap ? spec.roughness : lerpVal(mat.roughness, spec.roughness, t);
+        mat.roughness = isSnap ? targetR : lerpVal(mat.roughness, targetR, t);
         if (typeof spec.metalness === "number") {
           mat.metalness = isSnap ? spec.metalness : lerpVal(mat.metalness, spec.metalness, t);
         }
@@ -795,7 +952,8 @@ window.SCU_LIGHTING = (function () {
           mat.envMapIntensity = isSnap ? spec.envMapIntensity : lerpVal(mat.envMapIntensity, spec.envMapIntensity, t);
         }
         if (mat.normalScale && typeof spec.normalScale === "number") {
-          const ns = isSnap ? spec.normalScale : lerpVal(mat.normalScale.x, spec.normalScale, t);
+          const goalNS = spec.normalScale * (0.85 + 0.15 * s.waterSpeedMult);
+          const ns = isSnap ? goalNS : lerpVal(mat.normalScale.x, goalNS, t);
           mat.normalScale.set(ns, ns);
         }
       };
@@ -806,7 +964,20 @@ window.SCU_LIGHTING = (function () {
       syncWater(wm.poolMat, targets.poolColor, p.water.pool);
     }
 
-    // Seasonal ground, park, hill, foliage, lotus, fallen leaves, and particle styling
+    // Physical rooftop snow accumulation on OSM buildings (osmBuildingsGroup.userData.seasonalRoofMats)
+    const roofMats = state.osmBuildingsGroup && state.osmBuildingsGroup.userData && state.osmBuildingsGroup.userData.seasonalRoofMats;
+    if (roofMats && roofMats.length) {
+      state.curSnowAmount = isSnap ? s.snowAmount : lerpVal(state.curSnowAmount, s.snowAmount, t);
+      const sn = state.curSnowAmount;
+      for (let i = 0; i < roofMats.length; i++) {
+        const rm = roofMats[i];
+        if (!rm || !rm.userData || !rm.userData.baseColor) continue;
+        rm.color.copy(rm.userData.baseColor).lerp(targets.snowColor, sn * 0.88);
+        const baseR = typeof rm.userData.baseRoughness === "number" ? rm.userData.baseRoughness : 0.82;
+        rm.roughness = lerpVal(baseR, 0.94, sn);
+      }
+    }
+
     const sa = state.infra && state.infra.seasonalAssets;
     if (sa) {
       if (sa.groundMat) sa.groundMat.color.lerp(targets.groundColor, t);
@@ -818,6 +989,20 @@ window.SCU_LIGHTING = (function () {
           if (lm && lm.mat && targets.leafTargets[lm.idx]) {
             lm.mat.color.lerp(targets.leafTargets[lm.idx], t);
           }
+        }
+      }
+      // Winter deciduous canopy thinning (evergreen cedars stay 1.0!)
+      if (sa.canopyIms) {
+        const cs = s.canopyScale;
+        const needScale =
+          Math.abs(state.curCanopyScale.foliage - cs.foliage) > 0.008 ||
+          Math.abs(state.curCanopyScale.ginkgo - cs.ginkgo) > 0.008 ||
+          Math.abs(state.curCanopyScale.cherry - cs.cherry) > 0.008;
+        if (needScale || isSnap) {
+          state.curCanopyScale.foliage = isSnap ? cs.foliage : lerpVal(state.curCanopyScale.foliage, cs.foliage, t);
+          state.curCanopyScale.ginkgo = isSnap ? cs.ginkgo : lerpVal(state.curCanopyScale.ginkgo, cs.ginkgo, t);
+          state.curCanopyScale.cherry = isSnap ? cs.cherry : lerpVal(state.curCanopyScale.cherry, cs.cherry, t);
+          updateCanopyScales(sa.canopyIms, state.curCanopyScale);
         }
       }
       if (sa.lotus) {
@@ -845,10 +1030,11 @@ window.SCU_LIGHTING = (function () {
         sa.fallenLeaves.mat.opacity = nextOp;
         if (isSnap && s.fallenOpacity <= 0.01) sa.fallenLeaves.mesh.visible = false;
       }
-      if (sa.particles) {
-        sa.particles.mat.color.lerp(targets.particleColor, t);
-        sa.particles.mat.size = isSnap ? s.particles.size : lerpVal(sa.particles.mat.size, s.particles.size, t);
-        sa.particles.mat.opacity = isSnap ? state.targetParticleOpacity : lerpVal(sa.particles.mat.opacity, state.targetParticleOpacity, t);
+      if (sa.particles3D && sa.particles3D.mat) {
+        const pm = sa.particles3D.mat;
+        pm.color.lerp(targets.particleColor, t);
+        pm.emissive.lerp(targets.particleEmissive, t);
+        pm.emissiveIntensity = isSnap ? state.targetParticleEmissive : lerpVal(pm.emissiveIntensity, state.targetParticleEmissive, t);
       }
     }
 
@@ -881,6 +1067,7 @@ window.SCU_LIGHTING = (function () {
     if (!state.scene) return;
     const safeDt = dt > 0 && dt < 0.2 ? dt : 0.016;
     const safeElapsed = elapsed || 0;
+    const s = state.targetSeason;
 
     if (state.skyMat) state.skyMat.uniforms.uTime.value = safeElapsed;
 
@@ -890,33 +1077,37 @@ window.SCU_LIGHTING = (function () {
       const distSq = state.sun.position.distanceToSquared(targets.sunPos);
       const expDiff = state.renderer ? Math.abs(state.renderer.toneMappingExposure - state.targetExposure) : 0;
       const ambDiff = Math.abs(state.ambient.intensity - state.targetPreset.ambientIntensity);
-      const padDiff = Math.abs(state.curPadScale - state.targetSeason.lotus.padScale);
-      if (distSq < 1.0 && expDiff < 0.002 && ambDiff < 0.002 && padDiff < 0.01) {
+      const padDiff = Math.abs(state.curPadScale - s.lotus.padScale);
+      const snowDiff = Math.abs(state.curSnowAmount - s.snowAmount);
+      if (distSq < 1.0 && expDiff < 0.002 && ambDiff < 0.002 && padDiff < 0.01 && snowDiff < 0.01) {
         stepTransition(1.0);
         state.transitioning = false;
       }
     }
 
-    // Calm water ripple drift (zero allocations)
+    // Seasonal physical water ripple drift (zero allocations)
     const wm = state.infra && state.infra.waterMaterials;
+    const wMult = s.waterSpeedMult || 1.0;
     if (wm) {
       if (wm.lakeMat && wm.lakeMat.normalMap) {
-        wm.lakeMat.normalMap.offset.x = (safeElapsed * 0.008) % 1;
-        wm.lakeMat.normalMap.offset.y = (safeElapsed * 0.005) % 1;
+        wm.lakeMat.normalMap.offset.x = (safeElapsed * 0.008 * wMult) % 1;
+        wm.lakeMat.normalMap.offset.y = (safeElapsed * 0.005 * wMult) % 1;
       }
       if (wm.riverMat && wm.riverMat.normalMap) {
-        wm.riverMat.normalMap.offset.x = (safeElapsed * 0.012) % 1;
-        wm.riverMat.normalMap.offset.y = (-safeElapsed * 0.009) % 1;
+        wm.riverMat.normalMap.offset.x = (safeElapsed * 0.012 * wMult) % 1;
+        wm.riverMat.normalMap.offset.y = (-safeElapsed * 0.009 * wMult) % 1;
       }
       if (wm.canalMat && wm.canalMat.normalMap) {
-        wm.canalMat.normalMap.offset.x = (-safeElapsed * 0.007) % 1;
-        wm.canalMat.normalMap.offset.y = (safeElapsed * 0.008) % 1;
+        wm.canalMat.normalMap.offset.x = (-safeElapsed * 0.007 * wMult) % 1;
+        wm.canalMat.normalMap.offset.y = (safeElapsed * 0.008 * wMult) % 1;
       }
     }
 
     const sa = state.infra && state.infra.seasonalAssets;
     if (sa) {
-      // Soaring egrets circling smoothly above Mingyuan Lake & 不高山
+      const windAmp = s.windSpeed || 1.0;
+
+      // 14 soaring egrets circling smoothly above Mingyuan Lake, Long Bridge, 不高山 & Canal
       const egrets = sa.egrets;
       if (egrets) {
         for (let i = 0; i < egrets.length; i++) {
@@ -928,14 +1119,13 @@ window.SCU_LIGHTING = (function () {
           const dz = Math.cos(ang) * e.rz;
           e.group.position.set(x, e.baseY + Math.sin(safeElapsed * 0.9 + e.phase) * 2.2, z);
           e.group.rotation.y = Math.atan2(dx, dz);
-          e.group.rotation.z = -0.14; // gentle inward bank
+          e.group.rotation.z = -0.14;
           const flap = Math.sin(safeElapsed * e.flapSpeed + e.phase * 2.0) * 0.42;
           e.leftWing.rotation.z = flap;
           e.rightWing.rotation.z = -flap;
         }
       }
 
-      // Standing lakeside egrets gentle breathing / head poise
       const stand = sa.standingEgrets;
       if (stand) {
         for (let i = 0; i < stand.length; i++) {
@@ -945,7 +1135,6 @@ window.SCU_LIGHTING = (function () {
         }
       }
 
-      // 8 swimming ducks with gently pulsing concentric ripple rings
       const ducks = sa.ducks;
       if (ducks) {
         for (let i = 0; i < ducks.length; i++) {
@@ -957,57 +1146,76 @@ window.SCU_LIGHTING = (function () {
           const dz = Math.cos(ang) * d.rz;
           d.group.position.set(x, 0.12, z);
           d.group.rotation.y = Math.atan2(dx, dz);
-          const pulse = 0.85 + ((safeElapsed * 0.65 + d.idx * 0.37) % 1.0) * 1.15;
+          const pulse = 0.85 + ((safeElapsed * 0.65 * wMult + d.idx * 0.37) % 1.0) * 1.15;
           d.ripple.scale.set(pulse, 1, pulse);
         }
       }
 
-      // Long Bridge pier concentric water ripple rings
       const pr = sa.pierRipples;
       if (pr) {
         for (let i = 0; i < pr.length; i++) {
           const r = pr[i];
-          const sPulse = 0.90 + ((safeElapsed * 0.42 + r.phase) % 1.0) * 0.95;
+          const sPulse = 0.90 + ((safeElapsed * 0.42 * wMult + r.phase) % 1.0) * 0.95;
           r.mesh.scale.set(sPulse, 1, sPulse);
         }
       }
 
-      // Gentle lakeside willow frond breeze sway
+      // Wind-coupled lakeside willow frond sway
       const willows = sa.willows;
       if (willows) {
+        const wFreq = 0.85 + 0.35 * windAmp;
         for (let i = 0; i < willows.length; i++) {
           const w = willows[i];
-          w.crown.rotation.z = Math.sin(safeElapsed * 1.05 + w.phase) * 0.045;
-          w.crown.rotation.x = Math.cos(safeElapsed * 0.85 + w.phase * 1.2) * 0.032;
+          const gust = Math.sin(safeElapsed * wFreq + w.phase);
+          w.crown.rotation.z = gust * 0.042 * windAmp;
+          w.crown.rotation.x = Math.cos(safeElapsed * (wFreq * 0.82) + w.phase * 1.2) * 0.030 * windAmp;
         }
       }
 
-      // Ambient falling seasonal particles (in-place Float32Array update, zero allocations)
-      const pt = sa.particles;
-      if (pt && pt.points && pt.positions) {
-        const sp = state.targetSeason.particles;
-        const pos = pt.positions;
+      // 600 3D Aerodynamic Tumbling Particles driven by shared 3D wind field (zero allocations)
+      const pt = sa.particles3D;
+      if (pt && pt.im) {
+        const p3 = s.p3d;
+        const pos = pt.pos;
+        const rot = pt.rot;
+        const rs = pt.rotSpeed;
         const seeds = pt.seeds;
+        const sc = state.targetParticleScale;
         const count = pt.count;
+        const isFireflyNight = state.currentSeason === "summer" && state.currentPreset === "night";
         for (let i = 0; i < count; i++) {
           const i3 = i * 3;
           const spd = seeds[i3];
           const ph = seeds[i3 + 1];
-          const sw = seeds[i3 + 2];
-          let x = pos[i3] + (sp.driftX * spd + Math.sin(safeElapsed * 0.8 + ph) * sw * 2.2) * safeDt;
-          let y = pos[i3 + 1] + (sp.speedY * spd) * safeDt;
-          let z = pos[i3 + 2] + (sp.driftZ * spd + Math.cos(safeElapsed * 0.7 + ph) * sw * 2.2) * safeDt;
+          const amp = seeds[i3 + 2];
+          let x = pos[i3], y = pos[i3 + 1], z = pos[i3 + 2];
+          // Spatially coherent 3D gust field
+          const gustX = Math.sin(z * 0.012 + safeElapsed * 0.75 + ph) * amp * 2.8 * windAmp;
+          const gustZ = Math.cos(x * 0.011 + safeElapsed * 0.62 + ph) * amp * 2.4 * windAmp;
+          const flutterY = Math.sin(safeElapsed * 1.8 + ph) * amp * 0.65;
+          x += (p3.driftX * spd + gustX) * safeDt;
+          y += (p3.speedY * spd + flutterY) * safeDt;
+          z += (p3.driftZ * spd + gustZ) * safeDt;
           if (y < 1.5) y = 86.0;
           else if (y > 88.0) y = 2.0;
-          if (x < -760) x += 1320;
-          else if (x > 560) x -= 1320;
-          if (z < -480) z += 860;
-          else if (z > 380) z -= 860;
-          pos[i3] = x;
-          pos[i3 + 1] = y;
-          pos[i3 + 2] = z;
+          if (x < -820) x += 1440;
+          else if (x > 620) x -= 1440;
+          if (z < -500) z += 920;
+          else if (z > 420) z -= 920;
+          pos[i3] = x; pos[i3 + 1] = y; pos[i3 + 2] = z;
+
+          const rx = (rot[i3] += rs[i3] * p3.spinMult * safeDt);
+          const ry = (rot[i3 + 1] += rs[i3 + 1] * p3.spinMult * safeDt);
+          const rz = (rot[i3 + 2] += rs[i3 + 2] * p3.spinMult * safeDt);
+
+          instDummy.position.set(x, y, z);
+          instDummy.rotation.set(rx, ry, rz);
+          const pulse = isFireflyNight ? (0.55 + 0.55 * Math.sin(safeElapsed * 3.1 + ph * 2.0)) : 1.0;
+          instDummy.scale.set(sc[0] * pulse, sc[1] * pulse, sc[2] * pulse);
+          instDummy.updateMatrix();
+          pt.im.setMatrixAt(i, instDummy.matrix);
         }
-        pt.points.geometry.attributes.position.needsUpdate = true;
+        pt.im.instanceMatrix.needsUpdate = true;
       }
     }
   }

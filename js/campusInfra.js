@@ -461,6 +461,79 @@ function buildCampusInfra() {
     if (mesh) roadsGroup.add(mesh);
   }
 
+  // Round 7: Rounded road junction caps eliminating polyline corner gaps in dorm zones
+  const junctionMat = new THREE.MeshStandardMaterial({ color: 0x52585f, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const juncGeo = new THREE.CircleGeometry(1, 16);
+  juncGeo.rotateX(-Math.PI / 2);
+  const juncMap = new Map();
+  for (const r of D.roads) {
+    if (r.bridge) continue;
+    if (r.cls !== "primary" && r.cls !== "secondary" && r.cls !== "tertiary" && r.cls !== "residential") continue;
+    [r.pts[0], r.pts[r.pts.length - 1]].forEach(p => {
+      const k = `${Math.round(p[0] / 12) * 12},${Math.round(p[1] / 12) * 12}`;
+      if (!juncMap.has(k)) juncMap.set(k, { x: p[0], z: p[1], r: r.width * 0.5 + 1.8, n: 0 });
+      const e = juncMap.get(k);
+      e.n++;
+      e.r = Math.max(e.r, r.width * 0.5 + 1.8);
+    });
+  }
+  const juncList = [...juncMap.values()].filter(e => e.n >= 2);
+  if (juncList.length) {
+    const jDummy = new THREE.Object3D();
+    const jIm = new THREE.InstancedMesh(juncGeo, junctionMat, juncList.length);
+    jIm.receiveShadow = true;
+    juncList.forEach((it, i) => {
+      jDummy.position.set(it.x, 0.255, it.z);
+      jDummy.rotation.set(0, 0, 0);
+      jDummy.scale.set(it.r, 1, it.r);
+      jDummy.updateMatrix();
+      jIm.setMatrixAt(i, jDummy.matrix);
+    });
+    jIm.instanceMatrix.needsUpdate = true;
+    roadsGroup.add(jIm);
+  }
+
+  // Round 7: Continuous 14m warm-stone pedestrian avenue 「i创街 / 西园商业街」 linking dorms to 青春广场
+  const iChuangPts = [[-915, 380], [-740, 310], [-570, 239], [-505, 192]];
+  const iChuangMat = new THREE.MeshStandardMaterial({
+    color: 0xcfc2ae, roughness: 0.78, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+  });
+  const iCurbMat = new THREE.MeshStandardMaterial({
+    color: 0x9c8e7a, roughness: 0.84, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+  });
+  function buildPavedRibbon(pts, halfW, y, mat) {
+    const pos = [], idx = [];
+    for (let i = 0; i < pts.length; i++) {
+      const pP = pts[Math.max(0, i - 1)];
+      const pN = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = pN[0] - pP[0], dz = pN[1] - pP[1];
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      pos.push(
+        pts[i][0] + nx * halfW, y, pts[i][1] + nz * halfW,
+        pts[i][0] - nx * halfW, y, pts[i][1] - nz * halfW
+      );
+      if (i < pts.length - 1) {
+        const b = i * 2;
+        idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat);
+    m.receiveShadow = true;
+    return m;
+  }
+  const icMain = buildPavedRibbon(iChuangPts, 7.0, 0.27, iChuangMat);
+  icMain.userData = { info: U.makeInfo("i创街 · 西园商业步行街", "贯通西园 1–9 舍与 10–22 舍的 14m 宽暖石商业大道，直抵青春广场。", -720, 300, 0.3) };
+  roadsGroup.add(icMain);
+  const icCurb = buildPavedRibbon(iChuangPts, 7.6, 0.258, iCurbMat);
+  roadsGroup.add(icCurb);
+
   // ---------------------------------------------------------------------------
   // 5. Sculpted 3D Hills (不高山 +15.0m / 495m ASL & 北明远湖土丘 +3.6m)
   // Water- & Road-aware clearance mask ensures ZERO spillover into river/lake/roads.
@@ -860,11 +933,13 @@ function buildCampusInfra() {
 
   const paletteHex = leafColors.concat(ginkgoColors);
   const leafMats = [];
+  const canopyIms = [];
   const sphGeo = new THREE.SphereGeometry(1, 9, 7);
   paletteHex.forEach((hex, cIdx) => {
     const sub = canopies.filter(c => c.cIdx === cIdx);
+    const kind = cIdx >= 4 ? "ginkgo" : (cIdx === 3 ? "cherry" : "foliage");
     const lMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86 });
-    leafMats.push({ mat: lMat, kind: cIdx >= 4 ? "ginkgo" : (cIdx === 3 ? "cherry" : "foliage"), idx: cIdx });
+    leafMats.push({ mat: lMat, kind, idx: cIdx });
     if (!sub.length) return;
     const im = new THREE.InstancedMesh(sphGeo, lMat, sub.length);
     im.castShadow = true;
@@ -878,6 +953,7 @@ function buildCampusInfra() {
     });
     im.instanceMatrix.needsUpdate = true;
     treesGroup.add(im);
+    canopyIms.push({ im, items: sub, kind });
   });
 
   // ---------------------------------------------------------------------------
@@ -1944,54 +2020,66 @@ function buildCampusInfra() {
   fallenIm.instanceMatrix.needsUpdate = true;
   cGroup.add(fallenIm);
 
-  // Ambient seasonal particle system (450 soft-disc particles, zero per-frame allocations)
-  const particleCount = 450;
-  const pPositions = new Float32Array(particleCount * 3);
+  // Round 7: 3D Aerodynamic Tumbling Particles (600 InstancedMesh curved petals/leaves/snowflakes)
+  const particleCount = 600;
+  const pPos = new Float32Array(particleCount * 3);
+  const pRot = new Float32Array(particleCount * 3);
+  const pRotSpeed = new Float32Array(particleCount * 3);
   const pSeeds = new Float32Array(particleCount * 3);
   for (let i = 0; i < particleCount; i++) {
-    pPositions[i * 3] = -760 + rand() * 1320;
-    pPositions[i * 3 + 1] = 2 + rand() * 84;
-    pPositions[i * 3 + 2] = -480 + rand() * 860;
-    pSeeds[i * 3] = 0.65 + rand() * 0.75; // speed factor
+    pPos[i * 3] = -820 + rand() * 1440;
+    pPos[i * 3 + 1] = 2 + rand() * 88;
+    pPos[i * 3 + 2] = -500 + rand() * 920;
+    pRot[i * 3] = rand() * Math.PI * 2;
+    pRot[i * 3 + 1] = rand() * Math.PI * 2;
+    pRot[i * 3 + 2] = rand() * Math.PI * 2;
+    pRotSpeed[i * 3] = (rand() - 0.5) * 3.8;
+    pRotSpeed[i * 3 + 1] = (rand() - 0.5) * 2.6;
+    pRotSpeed[i * 3 + 2] = (rand() - 0.5) * 3.4;
+    pSeeds[i * 3] = 0.65 + rand() * 0.78;     // speed factor
     pSeeds[i * 3 + 1] = rand() * Math.PI * 2; // phase
-    pSeeds[i * 3 + 2] = 0.5 + rand() * 1.1; // sway amplitude
+    pSeeds[i * 3 + 2] = 0.55 + rand() * 1.15; // flutter amplitude
   }
-  const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute("position", new THREE.BufferAttribute(pPositions, 3));
-  const softDiscTex = (() => {
-    const sz = 64;
-    const c = document.createElement("canvas");
-    c.width = sz; c.height = sz;
-    const ctx = c.getContext("2d");
-    const g = ctx.createRadialGradient(sz * 0.5, sz * 0.5, 2, sz * 0.5, sz * 0.5, sz * 0.48);
-    g.addColorStop(0.0, "rgba(255,255,255,1.0)");
-    g.addColorStop(0.45, "rgba(255,255,255,0.82)");
-    g.addColorStop(1.0, "rgba(255,255,255,0.0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, sz, sz);
-    const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
-    return t;
-  })();
-  const pMat = new THREE.PointsMaterial({
-    color: 0xf5d98a,
-    map: softDiscTex,
-    size: 2.2,
-    transparent: true,
-    opacity: 0.52,
-    depthWrite: false,
-    sizeAttenuation: true
+  // Gently cupped 3D petal / leaf / snowflake blade (2 arched triangles)
+  const petalGeo = new THREE.BufferGeometry();
+  petalGeo.setAttribute("position", new THREE.Float32BufferAttribute([
+    0.0, 0.0, -0.58,
+    0.44, 0.14, 0.0,
+    -0.44, 0.14, 0.0,
+    -0.44, 0.14, 0.0,
+    0.44, 0.14, 0.0,
+    0.0, -0.06, 0.58
+  ], 3));
+  petalGeo.computeVertexNormals();
+  const pMat = new THREE.MeshStandardMaterial({
+    color: 0xf6de90,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+    roughness: 0.56,
+    metalness: 0.0,
+    side: THREE.DoubleSide
   });
-  const particlePoints = new THREE.Points(pGeo, pMat);
-  particlePoints.frustumCulled = false;
-  particlePoints.name = "Seasonal_Particles";
-  treesGroup.add(particlePoints);
+  const particleIm = new THREE.InstancedMesh(petalGeo, pMat, particleCount);
+  particleIm.frustumCulled = false;
+  particleIm.castShadow = false;
+  particleIm.receiveShadow = false;
+  particleIm.name = "Seasonal_3D_Particles";
+  for (let i = 0; i < particleCount; i++) {
+    dummy.position.set(pPos[i * 3], pPos[i * 3 + 1], pPos[i * 3 + 2]);
+    dummy.rotation.set(pRot[i * 3], pRot[i * 3 + 1], pRot[i * 3 + 2]);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    particleIm.setMatrixAt(i, dummy.matrix);
+  }
+  particleIm.instanceMatrix.needsUpdate = true;
+  treesGroup.add(particleIm);
 
   const seasonalAssets = {
     groundMat,
     parkMat,
     hillMat,
     leafMats,
+    canopyIms,
     lotus: {
       group: lotusGroup,
       padIm, padItems, padMat,
@@ -2022,10 +2110,12 @@ function buildCampusInfra() {
       mesh: fallenIm,
       mat: fallenMat
     },
-    particles: {
-      points: particlePoints,
+    particles3D: {
+      im: particleIm,
       mat: pMat,
-      positions: pPositions,
+      pos: pPos,
+      rot: pRot,
+      rotSpeed: pRotSpeed,
       seeds: pSeeds,
       count: particleCount
     }

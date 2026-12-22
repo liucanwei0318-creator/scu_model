@@ -259,6 +259,24 @@ function buildOSMBuildings() {
   };
   mats.gymWall.userData.isWindowEmissive = true;
 
+  // Aliases matching Round 7 seasonal snow contract & pre-recording base colors/roughness
+  mats.roofWarm = mats.roofT1;
+  mats.roofDarkFlat = mats.roofLabSlate;
+  mats.roofLiberalArts = mats.wenkeRoof;
+  const seasonalRoofMats = [
+    mats.roofParapet,
+    mats.roofWarm,
+    mats.roofDarkFlat,
+    mats.roofLiberalArts,
+    mats.roofSolar,
+    mats.roofBlueSteel,
+    mats.roofRedFan
+  ];
+  for (const rm of seasonalRoofMats) {
+    rm.userData.baseColor = rm.color.clone();
+    rm.userData.baseRoughness = rm.roughness;
+  }
+
   const edgeLineMat = new THREE.LineBasicMaterial({ color: 0x262d35, transparent: true, opacity: 0.24 });
 
   function makeShape(outer, holes) {
@@ -509,14 +527,141 @@ function buildOSMBuildings() {
     return { mapTex, emTex };
   }
 
+  // === Round 7: Dorm Group Normalization (West 1–22, East 1–8) & Street-Facing Edge Selection ===
+  const I_CHUANG_STREET = [[-915, 380], [-740, 310], [-570, 239], [-505, 192]];
+  const CN_NUM = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8 };
+
+  function getDormGroupInfo(b) {
+    if (b.id === 956998276) {
+      return { key: "east_6", isEast: true, num: 6, label: "东园6舍", normalizedName: "东园六舍" };
+    }
+    const raw = (b.name || "").trim();
+    if (/东园|东校园/.test(raw) && b.category === "dorm") {
+      let num = 0;
+      const dm = raw.match(/(\d+)/);
+      if (dm) num = Number(dm[1]);
+      else {
+        for (const [ch, val] of Object.entries(CN_NUM)) {
+          if (raw.includes(ch)) { num = val; break; }
+        }
+      }
+      return { key: `east_${num || b.id}`, isEast: true, num: num || 1, label: num ? `东园${num}舍` : raw, normalizedName: num ? `东园${num}舍` : raw };
+    }
+    const wm = raw.match(/学生宿舍(\d+)舍/);
+    if (wm && b.category === "dorm") {
+      const num = Number(wm[1]);
+      const label = num === 7 ? "西园7舍 · 一站式学生社区" : `西园${num}舍`;
+      return { key: `west_${num}`, isEast: false, num, label, normalizedName: `西园${num}舍` };
+    }
+    return null;
+  }
+
+  function closestPointOnPolyline(px, pz, pts) {
+    let bestD = Infinity, bestX = px, bestZ = pz;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i][0], az = pts[i][1], bx = pts[i + 1][0], bz = pts[i + 1][1];
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+      const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+      const qx = ax + dx * t, qz = az + dz * t;
+      const d = Math.hypot(px - qx, pz - qz);
+      if (d < bestD) { bestD = d; bestX = qx; bestZ = qz; }
+    }
+    return { d: bestD, x: bestX, z: bestZ };
+  }
+
+  function nearestRoadPoint(px, pz, isEast) {
+    // West dorms prioritize i创街 / main campus roads; East dorms prioritize nearby campus roads
+    let best = isEast ? { d: Infinity, x: px, z: pz } : closestPointOnPolyline(px, pz, I_CHUANG_STREET);
+    if (D.roads && D.roads.length) {
+      for (const r of D.roads) {
+        if (!r.pts || r.pts.length < 2) continue;
+        const c = closestPointOnPolyline(px, pz, r.pts);
+        if (c.d < best.d) best = c;
+      }
+    }
+    return best;
+  }
+
+  // Group all active dorm polygons so twin wings share palette and receive EXACTLY ONE street-facing plaque
+  const dormGroups = new Map();
+  for (const b of D.buildings) {
+    if (b.replacedByHero || REPLACED_BY_HERO_IDS.has(b.id)) continue;
+    if (!b.outer || b.outer.length < 3) continue;
+    const dg = getDormGroupInfo(b);
+    if (!dg) continue;
+    if (!dormGroups.has(dg.key)) dormGroups.set(dg.key, { info: dg, wings: [], plaqueTarget: null });
+    dormGroups.get(dg.key).wings.push(b);
+  }
+
+  // Select the single best outward, non-courtyard, road/i创街-facing exterior edge per dorm group
+  for (const grp of dormGroups.values()) {
+    const wings = grp.wings;
+    let bestScore = -1e9;
+    let bestChoice = null;
+    for (const b of wings) {
+      const outer = b.outer;
+      const n = outer.length;
+      const areaSign = polySignedAreaXZ(outer) >= 0 ? 1 : -1;
+      for (let i = 0; i < n; i++) {
+        const a = outer[i], c = outer[(i + 1) % n];
+        const dx = c[0] - a[0], dz = c[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 10.0) continue;
+        const ux = dx / len, uz = dz / len;
+        let nx = areaSign * uz, nz = -areaSign * ux;
+        const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
+        if (pointInPolyXZ(mx + nx * 0.65, mz + nz * 0.65, outer)) {
+          if (!pointInPolyXZ(mx - nx * 0.65, mz - nz * 0.65, outer)) { nx = -nx; nz = -nz; }
+          else continue;
+        }
+        // Reject edges pointing across the inner courtyard into a sibling wing!
+        let facesSibling = false;
+        for (const sib of wings) {
+          if (sib === b) continue;
+          for (const dist of [4, 12, 22, 34]) {
+            if (pointInPolyXZ(mx + nx * dist, mz + nz * dist, sib.outer)) { facesSibling = true; break; }
+          }
+          if (facesSibling) break;
+        }
+        if (facesSibling) continue;
+
+        const road = nearestRoadPoint(mx, mz, grp.info.isEast);
+        const rdx = road.x - mx, rdz = road.z - mz;
+        const rLen = Math.hypot(rdx, rdz) || 1;
+        const dotRoad = (nx * rdx + nz * rdz) / rLen;
+        let bonusIC = 0;
+        if (!grp.info.isEast) {
+          const ic = closestPointOnPolyline(mx, mz, I_CHUANG_STREET);
+          const icdx = ic.x - mx, icdz = ic.z - mz;
+          const icLen = Math.hypot(icdx, icdz) || 1;
+          const dotIC = (nx * icdx + nz * icdz) / icLen;
+          if (ic.d < 150) bonusIC = dotIC * 24 - ic.d * 0.08;
+        }
+        const score = dotRoad * 52 - Math.min(road.d, 140) * 0.25 + Math.min(len, 60) * 0.45 + bonusIC;
+        if (score > bestScore) {
+          bestScore = score;
+          bestChoice = { b, edge: { mx, mz, len, nx, nz } };
+        }
+      }
+    }
+    // Fallback if every long edge was penalized
+    if (!bestChoice) {
+      const b = wings[0];
+      const edge = findLongestExteriorEdge(b.outer);
+      if (edge) bestChoice = { b, edge };
+    }
+    grp.plaqueTarget = bestChoice;
+  }
+
   let mountedSignCount = 0;
   let labIdx = 0;
-  let eastIdx = 0;
   for (const b of D.buildings) {
     if (b.replacedByHero || REPLACED_BY_HERO_IDS.has(b.id)) continue;
     if (!b.outer || b.outer.length < 3) continue;
 
-    const name = b.name || "";
+    const dormInfo = getDormGroupInfo(b);
+    const name = dormInfo ? dormInfo.normalizedName : (b.name || "");
+    const bHeight = (b.id === 12871433) ? Math.max(b.height, 21.5) : b.height;
     const isWenke = /文科/.test(name);
     const isT1 = /^一教/.test(name);
     const isGym = b.category === "gym";
@@ -524,8 +669,8 @@ function buildOSMBuildings() {
     const isDining = b.category === "dining";
     const isInd = b.category === "industrial";
     const isHospital = b.category === "hospital";
-    const isEastDorm = /东园|东校园/.test(name);
-    const isDorm = b.category === "dorm";
+    const isEastDorm = dormInfo ? dormInfo.isEast : false;
+    const isDorm = b.category === "dorm" || Boolean(dormInfo);
 
     let wallMat = mats.academic;
     let roofMat = mats.roofParapet;
@@ -559,18 +704,19 @@ function buildOSMBuildings() {
       wallMat = pair[0];
       roofMat = pair[1];
     } else if (isEastDorm) {
-      const pair = eastDormMats[eastIdx++ % eastDormMats.length];
+      // Consistent palette by East dorm number (1–8)
+      const pair = eastDormMats[(dormInfo ? dormInfo.num : 0) % eastDormMats.length];
       wallMat = pair[0];
       roofMat = pair[1];
     } else if (isDorm) {
-      // Group West dorms by building number name (e.g. 学生宿舍21舍) so twin wings match nicely
-      const pair = westDormMats[hashStr(name || String(b.id)) % westDormMats.length];
+      // Consistent palette across both wings of the same West dorm number (1–22)
+      const pair = westDormMats[(dormInfo ? dormInfo.num : hashStr(name || String(b.id))) % westDormMats.length];
       wallMat = pair[0];
       roofMat = pair[1];
     }
 
     const sh = makeShape(b.outer, b.holes);
-    const bodyGeo = new THREE.ExtrudeGeometry(sh, { depth: b.height, bevelEnabled: false });
+    const bodyGeo = new THREE.ExtrudeGeometry(sh, { depth: bHeight, bevelEnabled: false });
     bodyGeo.rotateX(-Math.PI / 2);
     applyMetricUV(bodyGeo, 1 / 16, 1 / 14.4);
 
@@ -580,9 +726,10 @@ function buildOSMBuildings() {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
 
-    const label = b.name ? `【OSM 实测建筑】${b.name}` : `【OSM 实测建筑】#${b.id}`;
-    const detail = `类型: ${b.category} | 估算层数: ${b.levels}F | 高度: ${b.height}m | 实测包络: ${b.w}m × ${b.d}m`;
-    mesh.userData = { info: U.makeInfo(label, detail, b.cx, b.cz, b.height) };
+    const label = name ? `【OSM 实测建筑】${name}` : `【OSM 实测建筑】#${b.id}`;
+    const levels = (b.id === 12871433) ? Math.max(b.levels || 6, 6) : b.levels;
+    const detail = `类型: ${b.category} | 估算层数: ${levels}F | 高度: ${bHeight}m | 实测包络: ${b.w}m × ${b.d}m`;
+    mesh.userData = { info: U.makeInfo(label, detail, b.cx, b.cz, bHeight) };
     group.add(mesh);
 
     // Grounded dark stone plinth collar on prominent buildings for maquette weight
@@ -601,11 +748,11 @@ function buildOSMBuildings() {
     group.add(edges);
 
     // Iconic Wenke crimson top colonnade frieze band below Sichuan grey tile parapet
-    if (isWenke && b.height >= 10) {
+    if (isWenke && bHeight >= 10) {
       const friezeGeo = new THREE.ExtrudeGeometry(sh, { depth: 2.9, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.18, bevelSegments: 1 });
       friezeGeo.rotateX(-Math.PI / 2);
       const frieze = new THREE.Mesh(friezeGeo, mats.wenkeCrimsonBand);
-      frieze.position.y = b.height - 3.0;
+      frieze.position.y = bHeight - 3.0;
       frieze.castShadow = true;
       frieze.receiveShadow = true;
       group.add(frieze);
@@ -616,7 +763,7 @@ function buildOSMBuildings() {
       const capGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.45, bevelSegments: 1 });
       capGeo.rotateX(-Math.PI / 2);
       const cap = new THREE.Mesh(capGeo, roofMat);
-      cap.position.y = b.height - 0.1;
+      cap.position.y = bHeight - 0.1;
       cap.castShadow = true;
       cap.receiveShadow = true;
       group.add(cap);
@@ -676,47 +823,68 @@ function buildOSMBuildings() {
       }
     }
 
-    // Round 5: Mount crisp facade signage / college plaque on longest outward-facing exterior wall
-    const signSpec = resolveSignSpec(b);
-    if (signSpec && b.height >= 4.2) {
-      const edge = findLongestExteriorEdge(b.outer);
-      if (edge) {
-        const sW = Math.min(signSpec.maxW, edge.len * 0.72);
-        const sH = Math.min(sW * 0.25, Math.max(1.4, b.height * 0.28));
-        if (sW >= 4.0) {
-          const { mapTex, emTex } = makeSignTextures(signSpec);
-          const signMat = new THREE.MeshStandardMaterial({
-            map: mapTex,
-            emissiveMap: emTex,
-            emissive: new THREE.Color(signSpec.emColor || 0x6e5534),
-            emissiveIntensity: 0.0,
-            transparent: !signSpec.bg,
-            alphaTest: signSpec.bg ? 0.0 : 0.08,
-            roughness: 0.42,
-            metalness: signSpec.bg ? 0.14 : 0.35,
-            polygonOffset: true,
-            polygonOffsetFactor: -2,
-            polygonOffsetUnits: -2
-          });
-          signMat.userData.isWindowEmissive = true;
+    // Round 5 + Round 7: Mount crisp facade signage / college plaque
+    // Dorms: EXACTLY ONE plaque per normalized dorm group (West 1–22, East 1–8), street/i创街-facing, never inner courtyard!
+    let signSpec = null;
+    let edge = null;
+    if (dormInfo) {
+      const grp = dormGroups.get(dormInfo.key);
+      if (grp && grp.plaqueTarget && grp.plaqueTarget.b === b) {
+        edge = grp.plaqueTarget.edge;
+        const isRed = !dormInfo.isEast && (dormInfo.num % 2 === 1);
+        signSpec = {
+          text: dormInfo.label,
+          bg: dormInfo.num === 7 && !dormInfo.isEast ? "#8b2226" : (isRed ? "#8b2226" : "#343940"),
+          fg: dormInfo.num === 7 && !dormInfo.isEast ? "#ffffff" : (isRed ? "#ffffff" : "#e6bc5c"),
+          border: isRed ? "#e0c8a8" : "#9c8248",
+          seal: false,
+          emColor: 0x7d623c,
+          font: "sans",
+          maxW: dormInfo.num === 7 && !dormInfo.isEast ? 18 : 15
+        };
+      }
+    } else {
+      signSpec = resolveSignSpec(b);
+      if (signSpec && bHeight >= 4.2) edge = findLongestExteriorEdge(b.outer);
+    }
 
-          const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(sW, sH), signMat);
-          // Avoid overhanging parapet (top) and Wenke crimson frieze (top 3m); keep above plinth
-          const yTopLimit = isWenke ? (b.height - 3.35) : (b.height - 1.35);
-          const signY = Math.max(2.0 + sH * 0.5, Math.min(yTopLimit - sH * 0.5, b.height * 0.74));
-          signMesh.position.set(edge.mx + edge.nx * 0.24, signY, edge.mz + edge.nz * 0.24);
-          // PlaneGeometry normal +Z -> (sin(rotY), 0, cos(rotY)) matches outward (nx, nz), never mirrored
-          signMesh.rotation.y = Math.atan2(edge.nx, edge.nz);
-          signMesh.castShadow = true;
-          signMesh.receiveShadow = true;
-          signMesh.userData = { info: U.makeInfo(`【立面铭牌】${signSpec.text}`, `所属建筑: ${b.name || b.id} | 朝向法线: (${edge.nx.toFixed(2)}, ${edge.nz.toFixed(2)})`, edge.mx, edge.mz, signY) };
-          group.add(signMesh);
-          mountedSignCount++;
-        }
+    if (signSpec && edge && bHeight >= 4.2) {
+      const sW = Math.min(signSpec.maxW, edge.len * 0.72);
+      const sH = Math.min(sW * 0.25, Math.max(1.4, bHeight * 0.28));
+      if (sW >= 4.0) {
+        const { mapTex, emTex } = makeSignTextures(signSpec);
+        const signMat = new THREE.MeshStandardMaterial({
+          map: mapTex,
+          emissiveMap: emTex,
+          emissive: new THREE.Color(signSpec.emColor || 0x6e5534),
+          emissiveIntensity: 0.0,
+          transparent: !signSpec.bg,
+          alphaTest: signSpec.bg ? 0.0 : 0.08,
+          roughness: 0.42,
+          metalness: signSpec.bg ? 0.14 : 0.35,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
+        });
+        signMat.userData.isWindowEmissive = true;
+
+        const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(sW, sH), signMat);
+        // Avoid overhanging parapet (top) and Wenke crimson frieze (top 3m); keep above plinth
+        const yTopLimit = isWenke ? (bHeight - 3.35) : (bHeight - 1.35);
+        const signY = Math.max(2.0 + sH * 0.5, Math.min(yTopLimit - sH * 0.5, bHeight * 0.74));
+        signMesh.position.set(edge.mx + edge.nx * 0.24, signY, edge.mz + edge.nz * 0.24);
+        // PlaneGeometry normal +Z -> (sin(rotY), 0, cos(rotY)) matches outward (nx, nz), never mirrored
+        signMesh.rotation.y = Math.atan2(edge.nx, edge.nz);
+        signMesh.castShadow = true;
+        signMesh.receiveShadow = true;
+        signMesh.userData = { info: U.makeInfo(`【立面铭牌】${signSpec.text}`, `所属建筑: ${name || b.id} | 朝向法线: (${edge.nx.toFixed(2)}, ${edge.nz.toFixed(2)})`, edge.mx, edge.mz, signY) };
+        group.add(signMesh);
+        mountedSignCount++;
       }
     }
   }
 
   group.userData.mountedSignCount = mountedSignCount;
+  group.userData.seasonalRoofMats = seasonalRoofMats;
   return group;
 }
