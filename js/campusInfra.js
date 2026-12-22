@@ -225,26 +225,111 @@ function buildCampusInfra() {
   const cGroup = new THREE.Group();
   cGroup.position.set(cMidX, 0, cMidZ);
   cGroup.rotation.y = THREE.MathUtils.degToRad(ac.angleDeg);
-  const monolithMat = new THREE.MeshStandardMaterial({ color: 0xb66d52, roughness: 0.68 });
+  // Upgraded History & Culture Corridor: 36 sculpted open-calendar granite monoliths (5 chapters)
+  const monolithMat = new THREE.MeshStandardMaterial({ color: 0xcfc8be, roughness: 0.72, metalness: 0.05 });
+  const monolithCapMat = new THREE.MeshStandardMaterial({ color: 0x6c2c24, roughness: 0.62, metalness: 0.12 });
   const walkwayMat = new THREE.MeshStandardMaterial({ color: 0xd4cdc3, roughness: 0.80 });
-  const mItems = [];
-  for (let u = -255; u <= 255; u += 36) {
-    if (u > -36 && u < 36) continue; // Gap between SW and NE canal pools
-    mItems.push({ x: u, z: -15.5 });
-    mItems.push({ x: u + 12, z: 15.5 });
+  const chapters = [
+    { no: "01", title: "源头活水", sub: "1896 — 1949", note: "锦江书院 · 四川大学溯源" },
+    { no: "02", title: "治校方略", sub: "1950 — 1977", note: "院系调整 · 学科奠基" },
+    { no: "03", title: "群贤毕至", sub: "先贤名家", note: "大师云集 · 学术薪传" },
+    { no: "04", title: "勇立潮头", sub: "1978 — 1999", note: "改革开放 · 合并振兴" },
+    { no: "05", title: "春华秋实", sub: "2000 — 今", note: "海纳百川 · 建设一流" }
+  ];
+  function makeCalendarChapterTex(ch) {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 320;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#2b2f35";
+    ctx.fillRect(0, 0, 256, 320);
+    ctx.fillStyle = "#8c1d24";
+    ctx.fillRect(0, 0, 256, 48);
+    ctx.fillStyle = "#f2ece1";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`第 ${ch.no} 篇`, 20, 33);
+    ctx.fillStyle = "#e8d29d";
+    ctx.font = "bold 40px serif";
+    ctx.textAlign = "center";
+    ctx.fillText(ch.title, 128, 128);
+    ctx.fillStyle = "#cbd0d6";
+    ctx.font = "20px sans-serif";
+    ctx.fillText(ch.sub, 128, 174);
+    ctx.strokeStyle = "rgba(232,210,157,0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(42, 198); ctx.lineTo(214, 198); ctx.stroke();
+    ctx.fillStyle = "#d9d4cb";
+    ctx.font = "18px sans-serif";
+    ctx.fillText(ch.note, 128, 240);
+    // Subtle decorative horizontal text lines evoking engraved chronicle text
+    ctx.fillStyle = "rgba(217,212,203,0.35)";
+    ctx.fillRect(36, 266, 184, 5);
+    ctx.fillRect(36, 280, 152, 5);
+    ctx.fillRect(36, 294, 170, 5);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    return t;
   }
+  const chapterMats = chapters.map(ch => new THREE.MeshStandardMaterial({
+    map: makeCalendarChapterTex(ch), roughness: 0.52, metalness: 0.14,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  }));
+
+  const mItems = [];
+  for (let u = -252; u <= 252; u += 28) {
+    if (u > -34 && u < 34) continue;
+    if (Math.abs(u + 155) < 6 || Math.abs(u + 75) < 6 || Math.abs(u - 85) < 6 || Math.abs(u - 185) < 6) continue;
+    mItems.push({ x: u, z: -15.5, side: -1, chIdx: Math.floor(Math.abs(u + 252) / 28) % 5 });
+    mItems.push({ x: u + 8, z: 15.5, side: 1, chIdx: (Math.floor(Math.abs(u + 252) / 28) + 2) % 5 });
+  }
+  // Keep 36 exact monuments max
+  const calItems = mItems.slice(0, 36);
   const mDummy = new THREE.Object3D();
-  const mIm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 3.8, 0.9), monolithMat, mItems.length);
-  mIm.castShadow = true; mIm.receiveShadow = true;
-  mItems.forEach((it, i) => {
-    mDummy.position.set(it.x, 2.0, it.z);
-    mDummy.rotation.set(0, 0.28, 0);
+  const calBodyIm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.7, 3.5, 0.92), monolithMat, calItems.length);
+  const calCapIm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.86, 0.28, 1.06), monolithCapMat, calItems.length);
+  calBodyIm.castShadow = true; calBodyIm.receiveShadow = true;
+  calCapIm.castShadow = true; calCapIm.receiveShadow = true;
+  const faceGeo = new THREE.PlaneGeometry(2.26, 2.75);
+  const chapterBuckets = chapters.map(() => []);
+  calItems.forEach((it, i) => {
+    const yaw = it.side < 0 ? 0.24 : Math.PI - 0.24;
+    const tilt = -0.14;
+    mDummy.position.set(it.x, 1.72, it.z);
+    mDummy.rotation.set(tilt, yaw, 0);
+    mDummy.scale.set(1, 1, 1);
     mDummy.updateMatrix();
-    mIm.setMatrixAt(i, mDummy.matrix);
+    calBodyIm.setMatrixAt(i, mDummy.matrix);
+    // Angled red-brown top spine cap
+    mDummy.position.set(it.x + Math.sin(yaw) * (-0.25), 3.48, it.z + Math.cos(yaw) * (-0.25));
+    mDummy.updateMatrix();
+    calCapIm.setMatrixAt(i, mDummy.matrix);
+    // Sloped engraved chapter face offset proud of stone surface (zero Z-fighting)
+    const fx = it.x + Math.sin(yaw) * 0.49;
+    const fz = it.z + Math.cos(yaw) * 0.49;
+    chapterBuckets[it.chIdx].push({ x: fx, y: 1.76, z: fz, tilt, yaw });
   });
-  mIm.instanceMatrix.needsUpdate = true;
-  mIm.userData = { info: U.makeInfo("【文化景观】四川大学历史文化长廊", "沿景观水道双侧布设日历造型雕塑群，呈现学校百年办学历史与先贤名家。", cMidX, cMidZ, 2.0) };
-  cGroup.add(mIm);
+  calBodyIm.instanceMatrix.needsUpdate = true;
+  calCapIm.instanceMatrix.needsUpdate = true;
+  const calInfo = U.makeInfo("【文化景观】四川大学历史文化长廊", "沿景观水道双侧布设 36 座翻开台历造型花岗岩校史碑，分「源头活水、治校方略、群贤毕至、勇立潮头、春华秋实」五篇章。", cMidX, cMidZ, 2.0);
+  calBodyIm.userData = { info: calInfo };
+  calCapIm.userData = { info: calInfo };
+  cGroup.add(calBodyIm, calCapIm);
+  chapterBuckets.forEach((list, chIdx) => {
+    if (!list.length) return;
+    const fIm = new THREE.InstancedMesh(faceGeo, chapterMats[chIdx], list.length);
+    fIm.castShadow = false; fIm.receiveShadow = true;
+    fIm.userData = { info: calInfo };
+    list.forEach((it, i) => {
+      mDummy.position.set(it.x, it.y, it.z);
+      mDummy.rotation.set(it.tilt, it.yaw, 0);
+      mDummy.scale.set(1, 1, 1);
+      mDummy.updateMatrix();
+      fIm.setMatrixAt(i, mDummy.matrix);
+    });
+    fIm.instanceMatrix.needsUpdate = true;
+    cGroup.add(fIm);
+  });
 
   // Subtle paved promenades flanking the canal
   [-16.5, 16.5].forEach(zSide => {
@@ -520,10 +605,10 @@ function buildCampusInfra() {
   let seed = 20261221;
   const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-  function pushOrganicTree(x, y, z, height, crownR, isGinkgo) {
-    trunks.push({ x, y, z, h: height * 0.58, r: Math.max(0.22, crownR * 0.09) });
+  function pushOrganicTree(x, y, z, height, crownR, isGinkgo, forcedIdx) {
+    trunks.push({ x, y, z, h: height * 0.58, r: Math.max(0.22, crownR * 0.09), whitewash: !!isGinkgo });
     // 3 overlapping soft organic canopy spheres per tree
-    const baseC = isGinkgo ? 4 + Math.floor(rand() * 2) : Math.floor(rand() * 4);
+    const baseC = typeof forcedIdx === "number" ? forcedIdx : (isGinkgo ? 4 + Math.floor(rand() * 2) : Math.floor(rand() * 4));
     canopies.push({ x, y: y + height * 0.68, z, r: crownR, sy: 0.78 + rand() * 0.2, cIdx: baseC });
     canopies.push({ x: x + (rand() - 0.5) * crownR * 0.75, y: y + height * 0.56, z: z + (rand() - 0.5) * crownR * 0.75, r: crownR * 0.72, sy: 0.76, cIdx: baseC });
     canopies.push({ x: x + (rand() - 0.5) * crownR * 0.65, y: y + height * 0.80, z: z + (rand() - 0.5) * crownR * 0.65, r: crownR * 0.68, sy: 0.72, cIdx: baseC });
@@ -606,6 +691,49 @@ function buildCampusInfra() {
     pushOrganicTree(px, 0.05, pz, 8.2 + rand() * 5.6, 3.6 + rand() * 2.5, rand() > 0.80);
   }
 
+  // (e) Signature weeping crabapple / late cherry clusters (cIdx=3 -> pink in spring!)
+  const crabappleZones = [
+    { cx: -6, cz: -75, rx: 22, rz: 28, n: 8 },      // Mingyuan Lake east bank
+    { cx: -815, cz: 165, rx: 32, rz: 24, n: 6 },    // West Dorm 15 舍
+    { cx: -610, cz: 338, rx: 30, rz: 22, n: 6 }     // West Dorm 9 舍
+  ];
+  crabappleZones.forEach(z => {
+    let added = 0, tries = 0;
+    while (added < z.n && tries < z.n * 10) {
+      tries++;
+      const px = z.cx + (rand() - 0.5) * z.rx * 2;
+      const pz = z.cz + (rand() - 0.5) * z.rz * 2;
+      if (inAnyWater(px, pz)) continue;
+      if (bBoxes.some(bb => px > bb[0] && px < bb[1] && pz > bb[2] && pz < bb[3])) continue;
+      pushOrganicTree(px, 0.05, pz, 7.6 + rand() * 3.0, 3.6 + rand() * 1.4, false, 3);
+      added++;
+    }
+  });
+
+  // (f) Purple-leaf plum (紫叶李) accents around Admin & Lab buildings
+  const plumCanopies = [];
+  const plumZones = [
+    { cx: 182.7, cz: 236.0, rx: 40, rz: 36, n: 5 },   // 行政楼
+    { cx: 81.9, cz: -166.3, rx: 112, rz: 96, n: 5 },  // 第二基础教学实验楼 perimeter
+    { cx: 373.3, cz: 55.2, rx: 132, rz: 112, n: 5 }   // 实验大楼 perimeter
+  ];
+  plumZones.forEach(z => {
+    let added = 0, tries = 0;
+    while (added < z.n && tries < z.n * 18) {
+      tries++;
+      const ang = rand() * Math.PI * 2;
+      const px = z.cx + Math.cos(ang) * z.rx;
+      const pz = z.cz + Math.sin(ang) * z.rz;
+      if (inAnyWater(px, pz)) continue;
+      if (bBoxes.some(bb => px > bb[0] && px < bb[1] && pz > bb[2] && pz < bb[3])) continue;
+      const h = 6.8 + rand() * 2.4, cr = 2.9 + rand() * 1.0;
+      trunks.push({ x: px, y: 0.05, z: pz, h: h * 0.56, r: Math.max(0.20, cr * 0.09), whitewash: false });
+      plumCanopies.push({ x: px, y: 0.05 + h * 0.68, z: pz, r: cr, sy: 0.80 });
+      plumCanopies.push({ x: px + (rand() - 0.5) * cr * 0.65, y: 0.05 + h * 0.58, z: pz + (rand() - 0.5) * cr * 0.65, r: cr * 0.72, sy: 0.78 });
+      added++;
+    }
+  });
+
   const dummy = new THREE.Object3D();
   const trunkIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 1.0, 1, 6), new THREE.MeshStandardMaterial({ color: 0x5d4a38, roughness: 0.92 }), trunks.length);
   trunkIm.castShadow = true;
@@ -618,6 +746,39 @@ function buildCampusInfra() {
   });
   trunkIm.instanceMatrix.needsUpdate = true;
   treesGroup.add(trunkIm);
+
+  // Iconic SCU ginkgo trunk anti-pest whitewash sleeves (0..1.35m)
+  const wwTrunks = trunks.filter(t => t.whitewash);
+  if (wwTrunks.length) {
+    const wwMat = new THREE.MeshStandardMaterial({ color: 0xeae8e2, roughness: 0.92, metalness: 0.0 });
+    const wwIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.95, 1.06, 1.35, 7), wwMat, wwTrunks.length);
+    wwIm.castShadow = true; wwIm.receiveShadow = true;
+    wwTrunks.forEach((t, i) => {
+      dummy.position.set(t.x, t.y + 0.675, t.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(t.r * 1.06, 1, t.r * 1.06);
+      dummy.updateMatrix();
+      wwIm.setMatrixAt(i, dummy.matrix);
+    });
+    wwIm.instanceMatrix.needsUpdate = true;
+    treesGroup.add(wwIm);
+  }
+
+  // Dedicated purple-leaf plum canopy InstancedMesh
+  const plumMat = new THREE.MeshStandardMaterial({ color: 0x6b2f3d, roughness: 0.84 });
+  if (plumCanopies.length) {
+    const plumIm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 7), plumMat, plumCanopies.length);
+    plumIm.castShadow = true; plumIm.receiveShadow = true;
+    plumCanopies.forEach((it, i) => {
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(0, i * 0.6, 0);
+      dummy.scale.set(it.r, it.r * it.sy, it.r);
+      dummy.updateMatrix();
+      plumIm.setMatrixAt(i, dummy.matrix);
+    });
+    plumIm.instanceMatrix.needsUpdate = true;
+    treesGroup.add(plumIm);
+  }
 
   const paletteHex = leafColors.concat(ginkgoColors);
   const leafMats = [];
@@ -1394,6 +1555,261 @@ function buildCampusInfra() {
     treesGroup.add(g);
   });
 
+  // ---------------------------------------------------------------------------
+  // 9. Round 5 Cultural Details: 3-Tier Shrub Borders & Flower Beds, East Gate
+  //    Motto Stone, Bugao Hill Inscribed Boulder & 9 SCU VIS Wayfinding Signs
+  // ---------------------------------------------------------------------------
+  // (a) 3-tier trimmed shrubs (红继木 / 金叶女贞 / 冬青球) & seasonal flower clusters
+  const loropetalumMat = new THREE.MeshStandardMaterial({ color: 0x742a32, roughness: 0.88 });
+  const privetMat = new THREE.MeshStandardMaterial({ color: 0x9eb242, roughness: 0.86 });
+  const boxwoodMat = new THREE.MeshStandardMaterial({ color: 0x2f5a2b, roughness: 0.86 });
+  const flowerMats = [
+    new THREE.MeshStandardMaterial({ color: 0xc93b4b, roughness: 0.72 }), // crimson rose/cosmos
+    new THREE.MeshStandardMaterial({ color: 0xe68aa8, roughness: 0.72 }), // soft pink
+    new THREE.MeshStandardMaterial({ color: 0xebb938, roughness: 0.72 })  // golden marigold
+  ];
+  const shrubRed = [], shrubGold = [], shrubGreen = [], flowerBuckets = [[], [], []];
+  function scatterShrubPatch(cx, cz, rx, rz, count, withFlowers) {
+    let placed = 0, guard = 0;
+    while (placed < count && guard < count * 8) {
+      guard++;
+      const px = cx + (rand() - 0.5) * rx * 2;
+      const pz = cz + (rand() - 0.5) * rz * 2;
+      if (inAnyWater(px, pz)) continue;
+      if (bBoxes.some(bb => px > bb[0] - 2 && px < bb[1] + 2 && pz > bb[2] - 2 && pz < bb[3] + 2)) continue;
+      const r = rand();
+      const s = 0.95 + rand() * 0.75;
+      if (r < 0.34) shrubRed.push({ x: px, z: pz, s });
+      else if (r < 0.66) shrubGold.push({ x: px, z: pz, s });
+      else shrubGreen.push({ x: px, z: pz, s: s * 0.92 });
+      if (withFlowers && rand() < 0.58) {
+        const fi = Math.floor(rand() * 3);
+        flowerBuckets[fi].push({ x: px + (rand() - 0.5) * 2.2, z: pz + (rand() - 0.5) * 2.2, s: 0.55 + rand() * 0.45 });
+      }
+      placed++;
+    }
+  }
+  scatterShrubPatch(565, -420, 26, 20, 26, true);   // East Gate inner plaza
+  scatterShrubPatch(218, 266, 24, 14, 22, true);    // South Gate welcome plaza
+  scatterShrubPatch(-96, -12, 34, 10, 20, true);    // Library south promenade
+  scatterShrubPatch(-168, -22, 10, 18, 12, true);   // Library west boardwalk entry
+  // Youth Plaza outer landscaped ring
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const px = -505 + Math.cos(a) * 35.5;
+    const pz = 192 + Math.sin(a) * 35.5;
+    if (inAnyWater(px, pz)) continue;
+    if (i % 3 === 0) shrubRed.push({ x: px, z: pz, s: 1.15 });
+    else if (i % 3 === 1) shrubGold.push({ x: px, z: pz, s: 1.08 });
+    else shrubGreen.push({ x: px, z: pz, s: 1.05 });
+    if (i % 2 === 0) flowerBuckets[i % 3].push({ x: px + Math.cos(a) * 1.8, z: pz + Math.sin(a) * 1.8, s: 0.72 });
+  }
+  // Axial Canal greenbelt accents
+  for (let s = -220; s <= 220; s += 38) {
+    if (s > -36 && s < 36) continue;
+    [-24.2, 24.2].forEach((off, idx) => {
+      const px = cMidX + cUx * s + cPx * off;
+      const pz = cMidZ + cUz * s + cPz * off;
+      if (!inAnyWater(px, pz)) {
+        if ((Math.abs(s) + idx) % 2 === 0) shrubRed.push({ x: px, z: pz, s: 1.05 });
+        else shrubPrivOrGold(px, pz);
+        flowerBuckets[Math.abs(s + idx) % 3].push({ x: px + cPx * (off > 0 ? 1.5 : -1.5), z: pz + cPz * (off > 0 ? 1.5 : -1.5), s: 0.65 });
+      }
+    });
+  }
+  function shrubPrivOrGold(px, pz) { shrubGold.push({ x: px, z: pz, s: 1.0 }); }
+
+  const shrubGeo = new THREE.SphereGeometry(1.0, 8, 6);
+  const bedFlowerGeo = new THREE.DodecahedronGeometry(0.62, 0);
+  const flowerImList = [];
+  [
+    { list: shrubRed, mat: loropetalumMat, sy: 0.58 },
+    { list: shrubGold, mat: privetMat, sy: 0.56 },
+    { list: shrubGreen, mat: boxwoodMat, sy: 0.78 }
+  ].forEach(b => {
+    if (!b.list.length) return;
+    const im = new THREE.InstancedMesh(shrubGeo, b.mat, b.list.length);
+    im.castShadow = true; im.receiveShadow = true;
+    b.list.forEach((it, i) => {
+      dummy.position.set(it.x, it.s * b.sy * 0.55, it.z);
+      dummy.rotation.set(0, i * 0.7, 0);
+      dummy.scale.set(it.s * 1.15, it.s * b.sy, it.s * 1.15);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    treesGroup.add(im);
+  });
+  flowerBuckets.forEach((list, fi) => {
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(bedFlowerGeo, flowerMats[fi], list.length);
+    im.castShadow = false; im.receiveShadow = true;
+    list.forEach((it, i) => {
+      dummy.position.set(it.x, 0.34, it.z);
+      dummy.rotation.set(0, i * 1.1, 0);
+      dummy.scale.set(it.s * 1.25, it.s * 0.55, it.s * 1.25);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    treesGroup.add(im);
+    flowerImList.push(im);
+  });
+
+  // (b) East Gate 「海纳百川 有容乃大」校训石 (axial canal NE plaza at 569.2, -431.0)
+  function makeStoneTextTex(bg, line1, line2, textCol, accentCol) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = "rgba(80,74,66,0.28)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, 492, 236);
+    ctx.fillStyle = textCol;
+    ctx.textAlign = "center";
+    ctx.font = "bold 68px serif";
+    ctx.fillText(line1, 256, line2 ? 112 : 148);
+    if (line2) {
+      ctx.font = "bold 64px serif";
+      ctx.fillText(line2, 256, 198);
+    }
+    if (accentCol) {
+      ctx.fillStyle = accentCol;
+      ctx.fillRect(430, 178, 34, 34);
+      ctx.fillStyle = "#f4efe6";
+      ctx.font = "bold 18px serif";
+      ctx.fillText("川大", 447, 202);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    return t;
+  }
+  const mottoGroup = new THREE.Group();
+  mottoGroup.position.set(569.2, 0.0, -431.0);
+  mottoGroup.rotation.y = THREE.MathUtils.degToRad(-52);
+  const mottoBaseMat = new THREE.MeshStandardMaterial({ color: 0x67635c, roughness: 0.84 });
+  const mottoRockMat = new THREE.MeshStandardMaterial({ color: 0xbcb6ac, roughness: 0.80 });
+  const mottoInfo = U.makeInfo("四川大学校训石", "东门中轴迎宾广场花岗岩校训石，正面镌刻「海纳百川 有容乃大」，背面镌刻校风「严谨 勤奋 求是 创新」。", 569.2, -431.0, 2.5);
+  const mPlinth = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.85, 3.2), mottoBaseMat);
+  mPlinth.position.y = 0.25; mPlinth.castShadow = true; mPlinth.receiveShadow = true; mPlinth.userData = { info: mottoInfo };
+  const mSlab = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 1.45), mottoRockMat);
+  mSlab.position.y = 2.65; mSlab.castShadow = true; mSlab.receiveShadow = true; mSlab.userData = { info: mottoInfo };
+  const mShoulderL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.1, 1.32), mottoRockMat);
+  mShoulderL.position.set(-3.9, 2.05, 0.04); mShoulderL.rotation.z = 0.12; mShoulderL.castShadow = true; mShoulderL.receiveShadow = true;
+  const mShoulderR = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.8, 1.28), mottoRockMat);
+  mShoulderR.position.set(3.85, 1.9, -0.04); mShoulderR.rotation.z = -0.10; mShoulderR.castShadow = true; mShoulderR.receiveShadow = true;
+  const mottoFrontMat = new THREE.MeshStandardMaterial({
+    map: makeStoneTextTex("#c2bcb2", "海纳百川", "有容乃大", "#8c1d24", "#8c1d24"),
+    roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  const mottoBackMat = new THREE.MeshStandardMaterial({
+    map: makeStoneTextTex("#c2bcb2", "严谨 勤奋", "求是 创新", "#8a682a", "#8c1d24"),
+    roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  const mFront = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 3.4), mottoFrontMat);
+  mFront.position.set(0, 2.68, 0.76); mFront.receiveShadow = true; mFront.userData = { info: mottoInfo };
+  const mBack = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 3.4), mottoBackMat);
+  mBack.position.set(0, 2.68, -0.76); mBack.rotation.y = Math.PI; mBack.receiveShadow = true; mBack.userData = { info: mottoInfo };
+  // Flanking low warm washlights (isLampGlobe)
+  [-3.4, 3.4].forEach(lx => {
+    const wlBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.42), lampPoleMat);
+    wlBase.position.set(lx, 0.90, 1.25); wlBase.castShadow = true;
+    const wlGlow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lampGlobeMat);
+    wlGlow.position.set(lx, 1.26, 1.25);
+    mottoGroup.add(wlBase, wlGlow);
+  });
+  mottoGroup.add(mPlinth, mSlab, mShoulderL, mShoulderR, mFront, mBack);
+  roadsGroup.add(mottoGroup);
+
+  // (c) 不高山 「不高山」红字景石碑 at approach trail (-635, -295) grounded to terrain
+  const bgStoneX = -635, bgStoneZ = -295;
+  const bgLocalX = (bgStoneX - bh.cx) * bugao.cosR - (bgStoneZ - bh.cz) * bugao.sinR;
+  const bgLocalZ = (bgStoneX - bh.cx) * bugao.sinR + (bgStoneZ - bh.cz) * bugao.cosR;
+  const bgGroundY = Math.max(0.0, bugao.heightFn(bgLocalX, bgLocalZ));
+  const bugaoStoneGroup = new THREE.Group();
+  bugaoStoneGroup.position.set(bgStoneX, bgGroundY - 0.15, bgStoneZ);
+  bugaoStoneGroup.rotation.y = THREE.MathUtils.degToRad(58);
+  const bgInfo = U.makeInfo("不高山景石碑", "不高山步道入口青灰自然景石，正面朱红阴刻「不高山」三字。", bgStoneX, bgStoneZ, bgGroundY + 2);
+  const bgRockMat = new THREE.MeshStandardMaterial({ color: 0x7c8082, roughness: 0.88 });
+  const bgRock = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.3, 1.7), bgRockMat);
+  bgRock.position.y = 1.45; bgRock.castShadow = true; bgRock.receiveShadow = true; bgRock.userData = { info: bgInfo };
+  const bgFace = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.3), new THREE.MeshStandardMaterial({
+    map: makeStoneTextTex("#828688", "不 高 山", "", "#a82424", null),
+    roughness: 0.78, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  }));
+  bgFace.position.set(0, 1.55, 0.88); bgFace.receiveShadow = true; bgFace.userData = { info: bgInfo };
+  bugaoStoneGroup.add(bgRock, bgFace);
+  hillsGroup.add(bugaoStoneGroup);
+
+  // (d) 9 SCU VIS Campus Wayfinding Signs (gray metal pillar + crimson top bar + bilingual white text)
+  function makeVisSignTex(titleZh, titleEn, dirLine) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#484e56";
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = "#8c1d24";
+    ctx.fillRect(0, 0, 512, 52);
+    ctx.fillStyle = "#f7f4ef";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("四川大学  SICHUAN UNIVERSITY", 24, 34);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 46px sans-serif";
+    ctx.fillText(titleZh, 28, 128);
+    ctx.fillStyle = "#d5dae0";
+    ctx.font = "22px sans-serif";
+    ctx.fillText(titleEn, 28, 166);
+    ctx.fillStyle = "#e5c886";
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText(dirLine, 28, 218);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    return t;
+  }
+  const visPostMat = new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.56, metalness: 0.48 });
+  const visCapMat = new THREE.MeshStandardMaterial({ color: 0x8c1d24, roughness: 0.48, metalness: 0.22 });
+  const visSigns = [
+    { x: 574, z: -418, yaw: -0.88, zh: "东门广场", en: "East Gate Plaza", dir: "↑ 校训石 · 交叉学科大楼" },
+    { x: 232, z: 266, yaw: 0.15, zh: "南门迎宾广场", en: "South Gate Plaza", dir: "↑ 综合楼 · 知识广场" },
+    { x: -32, z: -26, yaw: -0.55, zh: "江安图书馆", en: "Jiangan Library", dir: "← 赏荷栈桥 · 明远湖" },
+    { x: -482, z: 224, yaw: 0.65, zh: "青春广场", en: "Youth Plaza", dir: "← 西园一餐厅 · 宿舍区" },
+    { x: -32, z: 62, yaw: -0.30, zh: "第一教学楼", en: "No.1 Teaching Bldg", dir: "← 水上报告厅 · 长桥" },
+    { x: 432, z: -398, yaw: -0.78, zh: "文科楼群", en: "Liberal Arts Complex", dir: "→ 东门 · 景观水道" },
+    { x: 142, z: 248, yaw: 0.35, zh: "明远楼 · 行政楼", en: "Admin Building", dir: "→ 南门 · 综合楼" },
+    { x: 612, z: -305, yaw: -1.10, zh: "交叉学科大楼", en: "Interdisciplinary Bldg", dir: "↑ 体育馆 · 东门" },
+    { x: 118, z: -72, yaw: 0.85, zh: "历史文化长廊", en: "History Corridor", dir: "→ 景观水道 · 五球灯" }
+  ];
+  visSigns.forEach(vs => {
+    const sg = new THREE.Group();
+    sg.position.set(vs.x, 0.0, vs.z);
+    sg.rotation.y = vs.yaw;
+    const sInfo = U.makeInfo(`【VIS 导视】${vs.zh}`, `${vs.en} · ${vs.dir}`, vs.x, vs.z, 2.2);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.24, 0.55), mottoBaseMat);
+    base.position.y = 0.12; base.castShadow = true; base.receiveShadow = true;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, 0.22), visPostMat);
+    post.position.set(-1.05, 1.8, 0); post.castShadow = true; post.receiveShadow = true;
+    const postR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, 0.22), visPostMat);
+    postR.position.set(1.05, 1.8, 0); postR.castShadow = true; postR.receiveShadow = true;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.35, 0.18), visPostMat);
+    board.position.set(0, 2.85, 0); board.castShadow = true; board.receiveShadow = true; board.userData = { info: sInfo };
+    const topStrip = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.16, 0.21), visCapMat);
+    topStrip.position.set(0, 3.58, 0); topStrip.castShadow = true;
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: makeVisSignTex(vs.zh, vs.en, vs.dir), roughness: 0.45, metalness: 0.12,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    });
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(2.56, 1.28), faceMat);
+    f1.position.set(0, 2.85, 0.105); f1.receiveShadow = true; f1.userData = { info: sInfo };
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(2.56, 1.28), faceMat);
+    f2.position.set(0, 2.85, -0.105); f2.rotation.y = Math.PI; f2.receiveShadow = true; f2.userData = { info: sInfo };
+    sg.add(base, post, postR, board, topStrip, f1, f2);
+    roadsGroup.add(sg);
+  });
+
   // Autumn fallen golden ginkgo leaves flanking the axial canal promenades
   const fallenItems = [];
   for (let i = 0; i < 260; i++) {
@@ -1492,6 +1908,10 @@ function buildCampusInfra() {
     willows,
     willowMat,
     cedarMat,
+    plumMat,
+    shrubMats: { loropetalumMat, privetMat, boxwoodMat },
+    flowerMats,
+    flowerImList,
     lampGlobeMats,
     fallenLeaves: {
       mesh: fallenIm,

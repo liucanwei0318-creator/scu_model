@@ -322,6 +322,194 @@ function buildOSMBuildings() {
   // Skip OSM buildings replaced by dedicated migrated LOD3 hero modules (一教A/B/C/D & 西园一餐厅、小吃城)
   const REPLACED_BY_HERO_IDS = new Set([604436540, 604436541, 604436542, 604436543, 599571305]);
 
+  // === Round 5: Procedural HD Architectural Facade Signage & College Plaques ===
+  function pointInPolyXZ(x, z, poly) {
+    let ins = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+      if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi + 1e-12) + xi)) ins = !ins;
+    }
+    return ins;
+  }
+
+  function polySignedAreaXZ(poly) {
+    let a = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return a * 0.5;
+  }
+
+  // Pick the longest exterior-facing wall edge, mathematically verified outward normal
+  function findLongestExteriorEdge(outer) {
+    const n = outer.length;
+    const areaSign = polySignedAreaXZ(outer) >= 0 ? 1 : -1;
+    let best = null;
+    for (let i = 0; i < n; i++) {
+      const a = outer[i], c = outer[(i + 1) % n];
+      const dx = c[0] - a[0], dz = c[1] - a[1];
+      const len = Math.hypot(dx, dz);
+      if (len < 8.0) continue;
+      const ux = dx / len, uz = dz / len;
+      let nx = areaSign * uz, nz = -areaSign * ux;
+      const mx = (a[0] + c[0]) * 0.5, mz = (a[1] + c[1]) * 0.5;
+      // Verify outward against polygon interior; flip if concave edge faced inward
+      if (pointInPolyXZ(mx + nx * 0.65, mz + nz * 0.65, outer)) {
+        if (!pointInPolyXZ(mx - nx * 0.65, mz - nz * 0.65, outer)) {
+          nx = -nx; nz = -nz;
+        } else {
+          continue; // Deep internal notch edge — skip
+        }
+      }
+      if (!best || len > best.len) {
+        best = { mx, mz, len, nx, nz };
+      }
+    }
+    return best;
+  }
+
+  // Classify OSM building -> display text & SCU VIS visual style
+  function resolveSignSpec(b) {
+    const raw = (b.name || "").trim();
+    if (!raw && b.category !== "pool") return null;
+
+    if (/文科楼一区/.test(raw)) {
+      return { text: "文科楼一区", bg: null, fg: "#dce2e8", border: null, seal: true, emColor: 0x8a95a0, font: "serif", maxW: 19 };
+    }
+    if (/文科楼二区/.test(raw)) {
+      return { text: "文科楼二区", bg: null, fg: "#dce2e8", border: null, seal: true, emColor: 0x8a95a0, font: "serif", maxW: 19 };
+    }
+    if (/文科楼三区/.test(raw)) {
+      return { text: "文科楼三区", bg: null, fg: "#dce2e8", border: null, seal: true, emColor: 0x8a95a0, font: "serif", maxW: 19 };
+    }
+    if (/外国语学院/.test(raw)) {
+      return { text: "文科楼四区 · 外国语学院", bg: null, fg: "#dce2e8", border: null, seal: true, emColor: 0x8a95a0, font: "serif", maxW: 22 };
+    }
+    if (/法学院/.test(raw)) {
+      return { text: "四川大学法学院", bg: "rgba(38,40,44,0.92)", fg: "#e0b352", border: "#b88a34", seal: true, emColor: 0xa67c32, font: "serif", maxW: 21 };
+    }
+    if (/建筑与环境/.test(raw)) {
+      return { text: "建筑与环境学院 · 筑景楼", bg: "rgba(42,48,54,0.90)", fg: "#e4e8ec", border: "#9aa4ae", seal: false, emColor: 0x7c8690, font: "sans", maxW: 22 };
+    }
+    if (b.category === "admin" || /行政/.test(raw)) {
+      return { text: "明远楼 · 行政楼", bg: "rgba(40,38,34,0.92)", fg: "#e0b352", border: "#b88a34", seal: true, emColor: 0xa67c32, font: "serif", maxW: 18 };
+    }
+    if (b.category === "gym") {
+      return { text: "四川大学江安体育馆", bg: null, fg: "#f5f4f0", border: null, seal: false, emColor: 0x9c8e78, font: "sans", maxW: 24 };
+    }
+    if (b.category === "pool" || /游泳馆/.test(raw)) {
+      return { text: "未来游泳馆", sub: "FUTURE AQUATICS", bg: null, fg: "#f2f5f8", border: null, seal: false, emColor: 0x8094a6, font: "sans", maxW: 20 };
+    }
+    if (b.category === "lab" || /实验|研究院/.test(raw)) {
+      return { text: raw, bg: "rgba(38,44,52,0.88)", fg: "#f0eee8", border: "#a8b0b8", seal: false, emColor: 0x786852, font: "sans", maxW: 20 };
+    }
+    if (/东园|东校园/.test(raw) && b.category === "dorm") {
+      const label = raw.replace("东校园学生宿舍", "东校园").replace("东园学生宿舍", "东园");
+      return { text: label, bg: "#343940", fg: "#e6bc5c", border: "#9c8248", seal: false, emColor: 0x7d623c, font: "sans", maxW: 15 };
+    }
+    if (/学生宿舍7舍|西园7舍|西园七舍/.test(raw)) {
+      const label = (b.id === 599579629) ? "西园7舍 · 一站式学生社区" : "西园7舍";
+      return { text: label, bg: "#8b2226", fg: "#ffffff", border: "#e0b65c", seal: false, emColor: 0x8a6c44, font: "sans", maxW: 18 };
+    }
+    const westDormM = raw.match(/学生宿舍(\d+)舍/);
+    if (westDormM) {
+      const num = Number(westDormM[1]);
+      const isRed = (num % 2 === 1);
+      return {
+        text: `西园${num}舍`,
+        bg: isRed ? "#8b2226" : "#343940",
+        fg: isRed ? "#ffffff" : "#e6bc5c",
+        border: isRed ? "#e0c8a8" : "#9c8248",
+        seal: false,
+        emColor: 0x7d623c,
+        font: "sans",
+        maxW: 14
+      };
+    }
+    if (b.category === "dining") {
+      return { text: raw, bg: "#8b2226", fg: "#fff8ec", border: "#e0b65c", seal: false, emColor: 0x8f6b3e, font: "serif", maxW: 18 };
+    }
+    if (b.category === "hospital") {
+      return { text: raw, bg: "rgba(38,68,62,0.92)", fg: "#f4f6f4", border: "#9ec2b8", seal: false, emColor: 0x6e857e, font: "sans", maxW: 19 };
+    }
+    if (b.category === "service") {
+      return { text: raw, bg: "#4a4e54", fg: "#f0eee8", border: "#b4b8bc", seal: false, emColor: 0x6e6250, font: "sans", maxW: 12 };
+    }
+    return { text: raw, bg: "rgba(42,46,52,0.88)", fg: "#ece6da", border: "#bfa472", seal: false, emColor: 0x7a6544, font: "serif", maxW: 18 };
+  }
+
+  function makeSignTextures(spec) {
+    const W = 512, H = 128;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+    const ec = document.createElement("canvas"); ec.width = W; ec.height = H;
+    const ectx = ec.getContext("2d");
+
+    ctx.clearRect(0, 0, W, H);
+    ectx.fillStyle = "#000000"; ectx.fillRect(0, 0, W, H);
+
+    if (spec.bg) {
+      ctx.fillStyle = spec.bg;
+      ctx.fillRect(4, 8, W - 8, H - 16);
+      if (spec.border) {
+        ctx.strokeStyle = spec.border;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(10, 14, W - 20, H - 28);
+      }
+    }
+
+    const padL = spec.seal ? 86 : 26;
+    const availW = W - padL - 24;
+    if (spec.seal) {
+      ctx.fillStyle = "#8f1f24";
+      ctx.fillRect(24, 34, 50, 58);
+      ctx.strokeStyle = "#e4c278";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(27, 37, 44, 52);
+      ctx.fillStyle = "#fff6e6";
+      ctx.font = 'bold 20px "Songti SC","KaiTi","SimSun",serif';
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("川大", 49, 63);
+    }
+
+    const fontFam = spec.font === "serif"
+      ? '"Songti SC","KaiTi","STKaiti","Microsoft YaHei",serif'
+      : '"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif';
+    let fSize = spec.sub ? 46 : (spec.text.length <= 5 ? 58 : (spec.text.length <= 8 ? 46 : 36));
+    const drawText = (target, color, yOff) => {
+      target.font = `bold ${fSize}px ${fontFam}`;
+      while (fSize > 22 && target.measureText(spec.text).width > availW) {
+        fSize -= 2;
+        target.font = `bold ${fSize}px ${fontFam}`;
+      }
+      target.textAlign = spec.seal ? "left" : "center";
+      target.textBaseline = "middle";
+      const tx = spec.seal ? padL : W * 0.5;
+      const ty = spec.sub ? 50 : 65 + (yOff || 0);
+      if (target === ctx) {
+        target.fillStyle = "rgba(0,0,0,0.45)";
+        target.fillText(spec.text, tx + 2, ty + 2);
+      }
+      target.fillStyle = color;
+      target.fillText(spec.text, tx, ty);
+      if (spec.sub) {
+        target.font = 'bold 18px "Segoe UI","Microsoft YaHei",sans-serif';
+        target.fillStyle = target === ctx ? "rgba(235,240,245,0.88)" : "#b0b8c0";
+        target.fillText(spec.sub, tx, 94);
+      }
+    };
+    drawText(ctx, spec.fg, 0);
+    drawText(ectx, "#e8d2a6", 0);
+
+    const mapTex = new THREE.CanvasTexture(c);
+    mapTex.anisotropy = 4; mapTex.encoding = THREE.sRGBEncoding;
+    const emTex = new THREE.CanvasTexture(ec);
+    emTex.anisotropy = 4; emTex.encoding = THREE.sRGBEncoding;
+    return { mapTex, emTex };
+  }
+
+  let mountedSignCount = 0;
   let labIdx = 0;
   let eastIdx = 0;
   for (const b of D.buildings) {
@@ -487,7 +675,48 @@ function buildOSMBuildings() {
         group.add(hMesh);
       }
     }
+
+    // Round 5: Mount crisp facade signage / college plaque on longest outward-facing exterior wall
+    const signSpec = resolveSignSpec(b);
+    if (signSpec && b.height >= 4.2) {
+      const edge = findLongestExteriorEdge(b.outer);
+      if (edge) {
+        const sW = Math.min(signSpec.maxW, edge.len * 0.72);
+        const sH = Math.min(sW * 0.25, Math.max(1.4, b.height * 0.28));
+        if (sW >= 4.0) {
+          const { mapTex, emTex } = makeSignTextures(signSpec);
+          const signMat = new THREE.MeshStandardMaterial({
+            map: mapTex,
+            emissiveMap: emTex,
+            emissive: new THREE.Color(signSpec.emColor || 0x6e5534),
+            emissiveIntensity: 0.0,
+            transparent: !signSpec.bg,
+            alphaTest: signSpec.bg ? 0.0 : 0.08,
+            roughness: 0.42,
+            metalness: signSpec.bg ? 0.14 : 0.35,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2
+          });
+          signMat.userData.isWindowEmissive = true;
+
+          const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(sW, sH), signMat);
+          // Avoid overhanging parapet (top) and Wenke crimson frieze (top 3m); keep above plinth
+          const yTopLimit = isWenke ? (b.height - 3.35) : (b.height - 1.35);
+          const signY = Math.max(2.0 + sH * 0.5, Math.min(yTopLimit - sH * 0.5, b.height * 0.74));
+          signMesh.position.set(edge.mx + edge.nx * 0.24, signY, edge.mz + edge.nz * 0.24);
+          // PlaneGeometry normal +Z -> (sin(rotY), 0, cos(rotY)) matches outward (nx, nz), never mirrored
+          signMesh.rotation.y = Math.atan2(edge.nx, edge.nz);
+          signMesh.castShadow = true;
+          signMesh.receiveShadow = true;
+          signMesh.userData = { info: U.makeInfo(`【立面铭牌】${signSpec.text}`, `所属建筑: ${b.name || b.id} | 朝向法线: (${edge.nx.toFixed(2)}, ${edge.nz.toFixed(2)})`, edge.mx, edge.mz, signY) };
+          group.add(signMesh);
+          mountedSignCount++;
+        }
+      }
+    }
   }
 
+  group.userData.mountedSignCount = mountedSignCount;
   return group;
 }

@@ -128,6 +128,11 @@ window.SCU_LIGHTING = (function () {
       ginkgo: [0x7eb050, 0x8fc05b],
       willowColor: 0x7ab858,
       cedarColor: 0x2d5a35,
+      plumColor: 0x733242,
+      shrubRed: 0x7e2e36,
+      shrubGold: 0xaac046,
+      shrubGreen: 0x356430,
+      flowersVisible: true,
       fallenOpacity: 0.0,
       lotus: {
         padVisible: true, padScale: 0.64, padColor: 0x9cd486,
@@ -154,6 +159,11 @@ window.SCU_LIGHTING = (function () {
       ginkgo: [0xc9a82b, 0xdfb834],
       willowColor: 0x679a4e,
       cedarColor: 0x264d2f,
+      plumColor: 0x6b2f3d,
+      shrubRed: 0x742a32,
+      shrubGold: 0x9eb242,
+      shrubGreen: 0x2f5a2b,
+      flowersVisible: true,
       fallenOpacity: 0.0,
       lotus: {
         padVisible: true, padScale: 1.0, padColor: 0xffffff,
@@ -180,6 +190,11 @@ window.SCU_LIGHTING = (function () {
       ginkgo: [0xe0b228, 0xefc63c],
       willowColor: 0xa89b44,
       cedarColor: 0x2e4a2f,
+      plumColor: 0x6d3330,
+      shrubRed: 0x7c332d,
+      shrubGold: 0xb59c38,
+      shrubGreen: 0x3d552c,
+      flowersVisible: true,
       fallenOpacity: 0.90,
       lotus: {
         padVisible: true, padScale: 0.88, padColor: 0xc2b06a,
@@ -206,6 +221,11 @@ window.SCU_LIGHTING = (function () {
       ginkgo: [0xadb6be, 0xbcc4cc],
       willowColor: 0x8d9c96,
       cedarColor: 0x516866,
+      plumColor: 0x7d6b74,
+      shrubRed: 0x826f73,
+      shrubGold: 0xa2a594,
+      shrubGreen: 0x5a6e65,
+      flowersVisible: false,
       fallenOpacity: 0.0,
       lotus: {
         padVisible: false, padScale: 0.5, padColor: 0x6f685a,
@@ -251,6 +271,10 @@ window.SCU_LIGHTING = (function () {
     reedPlume: new THREE.Color(),
     willowColor: new THREE.Color(),
     cedarColor: new THREE.Color(),
+    plumColor: new THREE.Color(),
+    shrubRed: new THREE.Color(),
+    shrubGold: new THREE.Color(),
+    shrubGreen: new THREE.Color(),
     particleColor: new THREE.Color(),
     leafTargets: [
       new THREE.Color(), new THREE.Color(), new THREE.Color(),
@@ -631,6 +655,10 @@ window.SCU_LIGHTING = (function () {
     targets.reedPlume.setHex(s.lotus.reedPlume);
     targets.willowColor.setHex(s.willowColor);
     targets.cedarColor.setHex(s.cedarColor);
+    targets.plumColor.setHex(s.plumColor);
+    targets.shrubRed.setHex(s.shrubRed);
+    targets.shrubGold.setHex(s.shrubGold);
+    targets.shrubGreen.setHex(s.shrubGreen);
     targets.particleColor.setHex(s.particles.color);
     state.targetParticleOpacity = state.currentPreset === "night" ? s.particles.nightOpacity : s.particles.opacity;
     for (let i = 0; i < 4; i++) targets.leafTargets[i].setHex(s.foliage[i]);
@@ -654,6 +682,11 @@ window.SCU_LIGHTING = (function () {
     }
     if (sa && sa.fallenLeaves && s.fallenOpacity > 0.01) {
       sa.fallenLeaves.mesh.visible = true;
+    }
+    if (sa && sa.flowerImList) {
+      for (let i = 0; i < sa.flowerImList.length; i++) {
+        sa.flowerImList[i].visible = !!s.flowersVisible;
+      }
     }
 
     applyWaterEnvMap(state.currentPreset);
@@ -795,6 +828,12 @@ window.SCU_LIGHTING = (function () {
       }
       if (sa.willowMat) sa.willowMat.color.lerp(targets.willowColor, t);
       if (sa.cedarMat) sa.cedarMat.color.lerp(targets.cedarColor, t);
+      if (sa.plumMat) sa.plumMat.color.lerp(targets.plumColor, t);
+      if (sa.shrubMats) {
+        if (sa.shrubMats.loropetalumMat) sa.shrubMats.loropetalumMat.color.lerp(targets.shrubRed, t);
+        if (sa.shrubMats.privetMat) sa.shrubMats.privetMat.color.lerp(targets.shrubGold, t);
+        if (sa.shrubMats.boxwoodMat) sa.shrubMats.boxwoodMat.color.lerp(targets.shrubGreen, t);
+      }
       if (sa.fallenLeaves) {
         const nextOp = isSnap ? s.fallenOpacity : lerpVal(sa.fallenLeaves.mat.opacity, s.fallenOpacity, t);
         sa.fallenLeaves.mat.opacity = nextOp;
