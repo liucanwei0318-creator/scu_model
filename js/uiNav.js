@@ -1,5 +1,6 @@
-// HUD, lighting preset switcher, landmark search with smooth fly-to,
-// layer toggles, camera presets, keyboard free-roam, and click-to-inspect.
+// HUD, season & sky preset switchers, landmark search with smooth fly-to,
+// campus flight tour, Long Bridge stroll, auto orbit, keyboard free-roam,
+// layer toggles, camera presets, and minimalist click-to-inspect.
 // Exposes window.SCU_UI_NAV = { init, update }.
 window.SCU_UI_NAV = (function () {
   const MIN_CAM_Y = 2.0;
@@ -10,14 +11,54 @@ window.SCU_UI_NAV = (function () {
   let mapsOpen = false;
   let syncTimer = null;
 
-  // Smooth fly-to state (pre-allocated vectors, zero per-frame allocations)
-  const flyState = {
-    active: false,
-    camGoal: new THREE.Vector3(),
-    tgtGoal: new THREE.Vector3()
-  };
+  // Active camera motion state: null | "fly" | "flight" | "stroll" | "orbit"
+  let activeMode = null;
+  let modeButtons = [];
 
-  // Keyboard free-roam state & scratch vectors
+  // Smooth fly-to state (pre-allocated vectors, zero per-frame allocations)
+  const flyCamGoal = new THREE.Vector3();
+  const flyTgtGoal = new THREE.Vector3();
+
+  // Campus Flight Tour curves (closed CatmullRomCurve3 around key campus landmarks)
+  const flightPosCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-225, 48, 22),
+    new THREE.Vector3(24, 42, 44),
+    new THREE.Vector3(-255, 34, 192),
+    new THREE.Vector3(-425, 50, 92),
+    new THREE.Vector3(-625, 58, -248),
+    new THREE.Vector3(185, 48, -172),
+    new THREE.Vector3(690, 52, -455),
+    new THREE.Vector3(285, 54, 342)
+  ], true, "catmullrom", 0.5);
+
+  const flightLookCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-135, 8, -45),
+    new THREE.Vector3(-95.8, 13, -56.6),
+    new THREE.Vector3(-252, 6, 127),
+    new THREE.Vector3(-514, 10, 24.6),
+    new THREE.Vector3(-645, 10, -255),
+    new THREE.Vector3(304.6, 6, -223.9),
+    new THREE.Vector3(625, 12, -395),
+    new THREE.Vector3(218, 12, 234)
+  ], true, "catmullrom", 0.5);
+
+  const FLIGHT_PERIOD_SEC = 88;
+  let flightT = 0;
+
+  // Long Bridge Stroll parameters (exact OSM endpoints & scaled deck elevation)
+  let bridgeStartX = -71.74, bridgeStartZ = 81.33;
+  let bridgeEndX = -432.32, bridgeEndZ = 172.31;
+  let bridgeNormX = 0, bridgeNormZ = 0;
+  let strollU = 0.04;
+  let strollDir = 1;
+  const STROLL_DECK_OFFSET = 5.6; // On the paved twin walkway clear of central trees
+  const STROLL_EYE_HEIGHT = 4.5;  // ~4.5m above bridge deck
+  const STROLL_BASE_SPEED = 0.022;
+
+  // Pre-allocated scratch vectors for tours, orbit, and keyboard free-roam
+  const tourCamGoal = new THREE.Vector3();
+  const tourLookGoal = new THREE.Vector3();
+  const orbitOffset = new THREE.Vector3();
   const pressedKeys = new Set();
   const moveForward = new THREE.Vector3();
   const moveRight = new THREE.Vector3();
@@ -67,8 +108,64 @@ window.SCU_UI_NAV = (function () {
     return 0;
   }
 
-  function cancelFly() {
-    flyState.active = false;
+  // Extract strictly clean title + single concise sentence from mesh userData.info HTML
+  function extractMinimalInfo(rawHtml) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = String(rawHtml || "");
+
+    const strongEl = tmp.querySelector("strong");
+    let title = strongEl ? strongEl.textContent.trim() : "";
+    title = title.replace(/^【[^】]*】\s*/, "").trim();
+
+    if (strongEl) strongEl.remove();
+
+    // Remove secondary metadata spans (coords, WGS-84, elevation)
+    tmp.querySelectorAll("span").forEach(sp => {
+      const t = sp.textContent || "";
+      if (/米制|WGS-84|高程|海拔/.test(t)) sp.remove();
+    });
+
+    const rawText = (tmp.innerHTML || "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, " ");
+    const lines = rawText
+      .split(/\n+/)
+      .map(s => s.replace(/\s+/g, " ").trim())
+      .filter(s => s && !/^(米制|WGS-84|起点|子构件|高程|海拔)/.test(s));
+
+    let summary = lines.length > 0 ? lines[0] : "";
+    // Keep only first sentence if multi-sentence
+    const pipeIdx = summary.indexOf("|");
+    if (pipeIdx > 0 && /起点|米制|WGS/.test(summary)) {
+      summary = summary.slice(0, pipeIdx).trim();
+    }
+    const periodIdx = summary.indexOf("。");
+    if (periodIdx >= 0 && periodIdx < summary.length - 1) {
+      summary = summary.slice(0, periodIdx + 1).trim();
+    }
+    if (!title && summary) {
+      title = summary;
+      summary = "";
+    }
+    if (!summary) {
+      summary = "四川大学江安校区实测建筑与景观构件。";
+    }
+    return { title: title || "校园地标", summary };
+  }
+
+  function updateModeButtonsUI() {
+    modeButtons.forEach(btn => {
+      const active = btn.dataset.mode === activeMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function cancelCameraMotion() {
+    if (activeMode !== null) {
+      activeMode = null;
+      updateModeButtonsUI();
+    }
   }
 
   function scheduleMapsSync() {
@@ -77,6 +174,28 @@ window.SCU_UI_NAV = (function () {
     syncTimer = setTimeout(() => {
       window.SCU_MAPS_SYNC.syncFromThreeTarget(controlsRef.target.x, controlsRef.target.z);
     }, 220);
+  }
+
+  function computeBridgeBasis() {
+    const lb = window.SCU_OSM_DATA && window.SCU_OSM_DATA.anchors && window.SCU_OSM_DATA.anchors.longBridge;
+    if (lb && Array.isArray(lb.start) && Array.isArray(lb.end)) {
+      bridgeStartX = lb.start[0];
+      bridgeStartZ = lb.start[1];
+      bridgeEndX = lb.end[0];
+      bridgeEndZ = lb.end[1];
+    }
+    const dx = bridgeEndX - bridgeStartX;
+    const dz = bridgeEndZ - bridgeStartZ;
+    const len = Math.hypot(dx, dz) || 1;
+    // Perpendicular unit vector pointing toward the lake/north-east paved lane
+    bridgeNormX = dz / len;
+    bridgeNormZ = -dx / len;
+  }
+
+  function bridgeDeckY(u) {
+    // Matches heroAdapter.js: scale 1.65, bankY 0.72, camberPeak 0.55
+    const t = Math.min(1, Math.max(0, u));
+    return (0.72 + 0.55 * Math.sin(t * Math.PI)) * 1.65;
   }
 
   function init(ctx) {
@@ -94,6 +213,7 @@ window.SCU_UI_NAV = (function () {
 
     cameraRef = camera;
     controlsRef = controls;
+    computeBridgeBasis();
 
     // Register pickables for click-to-inspect
     const pickables = [];
@@ -112,23 +232,26 @@ window.SCU_UI_NAV = (function () {
       hudCollapseBtn.textContent = hidden ? "收起" : "展开";
     });
 
-    // Enhance info card with close button and content container
+    // Minimalist Info Card: strictly 3 elements (title, 1-line summary, ×)
     const infoCard = document.getElementById("info-card");
-    const initialHtml = infoCard.innerHTML;
     infoCard.innerHTML = "";
-    const infoContent = document.createElement("div");
-    infoContent.className = "info-card-content";
-    infoContent.innerHTML = initialHtml;
+    const infoTitleEl = document.createElement("div");
+    infoTitleEl.className = "info-card-title";
+    const infoSummaryEl = document.createElement("div");
+    infoSummaryEl.className = "info-card-summary";
     const infoCloseBtn = document.createElement("button");
     infoCloseBtn.type = "button";
     infoCloseBtn.className = "info-card-close";
     infoCloseBtn.setAttribute("aria-label", "关闭信息卡");
     infoCloseBtn.textContent = "×";
-    infoCard.appendChild(infoContent);
+    infoCard.appendChild(infoTitleEl);
+    infoCard.appendChild(infoSummaryEl);
     infoCard.appendChild(infoCloseBtn);
 
-    function showInfoHtml(html) {
-      infoContent.innerHTML = html;
+    function showMinimalCard(title, summary) {
+      infoTitleEl.textContent = title || "校园地标";
+      infoSummaryEl.textContent = summary || "";
+      infoSummaryEl.style.display = summary ? "" : "none";
       infoCard.classList.remove("is-hidden");
     }
 
@@ -137,54 +260,12 @@ window.SCU_UI_NAV = (function () {
     }
 
     infoCloseBtn.addEventListener("click", hideInfoCard);
+    showMinimalCard("四川大学江安校区", "点击建筑查看简介，或使用左侧搜索与漫游模式。");
 
-    let ledgerDatum = {
-      originLat: 30.559,
-      originLng: 103.9985,
-      datumASL: 480
-    };
-
-    function getLatLng(x, z) {
-      if (window.SCU_UTILS && typeof window.SCU_UTILS.xzToLatLng === "function") {
-        return window.SCU_UTILS.xzToLatLng(x, z);
-      }
-      const M = (window.SCU_OSM_DATA && window.SCU_OSM_DATA.meta) || {};
-      const mLat = M.metersPerDegLat || 110860;
-      const mLng = M.metersPerDegLng || 95860;
-      return {
-        lat: ledgerDatum.originLat - z / mLat,
-        lng: ledgerDatum.originLng + x / mLng
-      };
-    }
-
-    function showLedgerInfo(entry) {
-      const x = Number(entry.x) || 0;
-      const z = Number(entry.z) || 0;
-      const baseY = Number(entry.baseY) || 0;
-      const ll = getLatLng(x, z);
-      const aslBase = (ledgerDatum.datumASL + baseY).toFixed(1);
-      const heightText = typeof entry.height === "number"
-        ? ` · 峰高 ≈${(ledgerDatum.datumASL + entry.height).toFixed(1)}m`
-        : ` · 基准高程 ≈${aslBase}m`;
-
-      const html = [
-        `<div class="info-card-head">`,
-        `<span class="info-card-title">${escapeHtml(entry.name)}</span>`,
-        entry.category ? `<span class="info-card-cat">${escapeHtml(entry.category)}</span>` : "",
-        `</div>`,
-        entry.summary ? `<div class="info-card-summary">${escapeHtml(entry.summary)}</div>` : "",
-        `<div class="info-card-meta">`,
-        `米制: (${x.toFixed(1)}m, ${z.toFixed(1)}m) · 基底 Y = ${baseY}m${heightText}<br>`,
-        `WGS-84: ${ll.lat.toFixed(5)}°N, ${ll.lng.toFixed(5)}°E`,
-        `</div>`
-      ].join("");
-      showInfoHtml(html);
-    }
-
-    // Build injected controls in #hud-body (no index.html changes)
+    // Anchor insertion point in #hud-body (no index.html edits)
     const toggleMapsBtn = document.getElementById("btn-toggle-maps");
 
-    // 1. Landmark Search UI (inserted near top of #hud-body, right below .hud-sub)
+    // 1. Minimal Search Bar
     const searchWrap = document.createElement("div");
     searchWrap.className = "search-wrap";
 
@@ -218,26 +299,68 @@ window.SCU_UI_NAV = (function () {
     searchWrap.appendChild(searchInputRow);
     searchWrap.appendChild(searchDropdown);
 
-    // 2. Lighting Preset Switcher (白昼 / 黄昏 / 夜晚)
+    // 2. Seasons Switcher (春樱 / 夏荷 / 秋杏 / 冬雪)
+    const seasonLabel = document.createElement("div");
+    seasonLabel.className = "section-label";
+    seasonLabel.textContent = "四季风物";
+
+    const seasonSeg = document.createElement("div");
+    seasonSeg.className = "seg-group seg-4";
+    seasonSeg.setAttribute("role", "group");
+    seasonSeg.setAttribute("aria-label", "四季切换");
+
+    const SEASONS = [
+      { id: "spring", label: "春樱" },
+      { id: "summer", label: "夏荷" },
+      { id: "autumn", label: "秋杏" },
+      { id: "winter", label: "冬雪" }
+    ];
+    const seasonBtns = [];
+
+    function applySeason(season, skipControllerCall) {
+      const target = (season === "spring" || season === "autumn" || season === "winter") ? season : "summer";
+      if (!skipControllerCall && lightingController && typeof lightingController.setSeason === "function") {
+        lightingController.setSeason(target);
+      }
+      document.body.setAttribute("data-season", target);
+      seasonBtns.forEach(b => {
+        const active = b.dataset.season === target;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+
+    SEASONS.forEach(s => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.season = s.id;
+      btn.textContent = s.label;
+      btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", () => applySeason(s.id, false));
+      seasonSeg.appendChild(btn);
+      seasonBtns.push(btn);
+    });
+
+    // 3. Sky / Lighting Preset Switcher (晴白 / 暮瓷 / 月夜)
     const lightingLabel = document.createElement("div");
     lightingLabel.className = "section-label";
-    lightingLabel.textContent = "光影预设 (Lighting)";
+    lightingLabel.textContent = "天光氛围";
 
     const lightingSeg = document.createElement("div");
-    lightingSeg.className = "lighting-seg";
+    lightingSeg.className = "seg-group seg-3";
     lightingSeg.setAttribute("role", "group");
-    lightingSeg.setAttribute("aria-label", "光影预设");
+    lightingSeg.setAttribute("aria-label", "天光预设");
 
     const LIGHTING_MODES = [
-      { id: "day", label: "白昼" },
-      { id: "dusk", label: "黄昏" },
-      { id: "night", label: "夜晚" }
+      { id: "day", label: "晴白" },
+      { id: "dusk", label: "暮瓷" },
+      { id: "night", label: "月夜" }
     ];
     const lightingBtns = [];
 
-    function applyLightingPreset(preset) {
+    function applyLightingPreset(preset, skipControllerCall) {
       const target = preset === "dusk" || preset === "night" ? preset : "day";
-      if (lightingController && typeof lightingController.setPreset === "function") {
+      if (!skipControllerCall && lightingController && typeof lightingController.setPreset === "function") {
         lightingController.setPreset(target);
       }
       document.body.setAttribute("data-lighting-preset", target);
@@ -254,29 +377,86 @@ window.SCU_UI_NAV = (function () {
       btn.dataset.preset = mode.id;
       btn.textContent = mode.label;
       btn.setAttribute("aria-pressed", "false");
-      btn.addEventListener("click", () => applyLightingPreset(mode.id));
+      btn.addEventListener("click", () => applyLightingPreset(mode.id, false));
       lightingSeg.appendChild(btn);
       lightingBtns.push(btn);
     });
 
-    // Insert Search + Lighting controls before Google Maps sync button
+    // 4. Tour & Camera Modes (飞行巡航 / 长桥漫步 / 自动环绕)
+    const modeLabel = document.createElement("div");
+    modeLabel.className = "section-label";
+    modeLabel.textContent = "漫游模式";
+
+    const modeSeg = document.createElement("div");
+    modeSeg.className = "seg-group seg-3";
+    modeSeg.setAttribute("role", "group");
+    modeSeg.setAttribute("aria-label", "漫游模式");
+
+    const CAMERA_MODES = [
+      { id: "flight", label: "飞行巡航" },
+      { id: "stroll", label: "长桥漫步" },
+      { id: "orbit", label: "自动环绕" }
+    ];
+    modeButtons = [];
+
+    function toggleCameraMode(modeId) {
+      if (activeMode === modeId) {
+        cancelCameraMotion();
+        return;
+      }
+      if (modeId === "flight") {
+        activeMode = "flight";
+        flightT = 0;
+        showMinimalCard("飞行巡航", "沿明远湖、图书馆、长桥、艺术学院与中轴水道低空循环巡航。");
+      } else if (modeId === "stroll") {
+        activeMode = "stroll";
+        strollU = 0.05;
+        strollDir = 1;
+        showMinimalCard("长桥漫步", "沿长桥桥面人眼视角穿行中央天井与绿岛之间。");
+      } else if (modeId === "orbit") {
+        activeMode = "orbit";
+      }
+      updateModeButtonsUI();
+    }
+
+    CAMERA_MODES.forEach(m => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.mode = m.id;
+      btn.textContent = m.label;
+      btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", () => toggleCameraMode(m.id));
+      modeSeg.appendChild(btn);
+      modeButtons.push(btn);
+    });
+
+    // Inject controls into #hud-body before Maps sync button
     hudBody.insertBefore(searchWrap, toggleMapsBtn);
+    hudBody.insertBefore(seasonLabel, toggleMapsBtn);
+    hudBody.insertBefore(seasonSeg, toggleMapsBtn);
     hudBody.insertBefore(lightingLabel, toggleMapsBtn);
     hudBody.insertBefore(lightingSeg, toggleMapsBtn);
+    hudBody.insertBefore(modeLabel, toggleMapsBtn);
+    hudBody.insertBefore(modeSeg, toggleMapsBtn);
 
-    // Sync initial lighting preset state
-    const initialPreset = lightingController && typeof lightingController.getPreset === "function"
+    // Sync initial season & sky state (default summer + day)
+    const initSeason = lightingController && typeof lightingController.getSeason === "function"
+      ? lightingController.getSeason()
+      : "summer";
+    applySeason(initSeason, true);
+
+    const initPreset = lightingController && typeof lightingController.getPreset === "function"
       ? lightingController.getPreset()
       : "day";
-    applyLightingPreset(initialPreset);
+    applyLightingPreset(initPreset, true);
 
-    // 3. Minimalist free-roam hint at bottom of #hud-body
+    // Footer hint
     const roamHint = document.createElement("div");
     roamHint.className = "roam-hint";
     roamHint.textContent = "WASD/方向键 漫游 · Q/E 升降 · Shift 加速 · 拖拽/滚轮 环视";
     hudBody.appendChild(roamHint);
 
-    // Load read-only ledger for landmark search & fly-to
+    // Load read-only campus ledger for search & fly-to
     let ledgerEntries = [];
     let ledgerStatus = "loading";
     let filteredEntries = [];
@@ -289,9 +469,6 @@ window.SCU_UI_NAV = (function () {
         return res.json();
       })
       .then(data => {
-        if (data && data.datum) {
-          ledgerDatum = Object.assign({}, ledgerDatum, data.datum);
-        }
         const raw = [
           ...(Array.isArray(data.landmarks) ? data.landmarks : []),
           ...(Array.isArray(data.bridges) ? data.bridges : []),
@@ -338,25 +515,23 @@ window.SCU_UI_NAV = (function () {
       });
     }
 
-    function flyToEntry(entry) {
-      if (
-        Array.isArray(entry.focusCam) && entry.focusCam.length === 3 &&
-        Array.isArray(entry.focusTarget) && entry.focusTarget.length === 3
-      ) {
-        flyState.camGoal.set(entry.focusCam[0], entry.focusCam[1], entry.focusCam[2]);
-        flyState.tgtGoal.set(entry.focusTarget[0], entry.focusTarget[1], entry.focusTarget[2]);
-        flyState.active = true;
-      }
-    }
-
     function selectEntry(entry) {
       if (!entry) return;
       searchInput.value = entry.name || "";
       updateClearVisibility();
       setDropdownOpen(false);
       searchInput.blur();
-      flyToEntry(entry);
-      showLedgerInfo(entry);
+
+      cancelCameraMotion();
+      if (
+        Array.isArray(entry.focusCam) && entry.focusCam.length === 3 &&
+        Array.isArray(entry.focusTarget) && entry.focusTarget.length === 3
+      ) {
+        flyCamGoal.set(entry.focusCam[0], entry.focusCam[1], entry.focusCam[2]);
+        flyTgtGoal.set(entry.focusTarget[0], entry.focusTarget[1], entry.focusTarget[2]);
+        activeMode = "fly";
+      }
+      showMinimalCard(entry.name, entry.summary || "");
     }
 
     function renderDropdown(queryText) {
@@ -398,7 +573,6 @@ window.SCU_UI_NAV = (function () {
         row.dataset.index = String(idx);
         row.innerHTML = `<span class="search-option-name">${escapeHtml(entry.name)}</span><span class="search-option-cat">${escapeHtml(entry.category || "")}</span>`;
         row.addEventListener("mousedown", e => {
-          // Use mousedown so selection fires before input blur
           e.preventDefault();
           selectEntry(entry);
         });
@@ -493,10 +667,7 @@ window.SCU_UI_NAV = (function () {
       }
     });
 
-    window.addEventListener("keyup", e => {
-      pressedKeys.delete(e.code);
-    });
-
+    window.addEventListener("keyup", e => pressedKeys.delete(e.code));
     window.addEventListener("blur", () => pressedKeys.clear());
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) pressedKeys.clear();
@@ -532,7 +703,7 @@ window.SCU_UI_NAV = (function () {
     ];
 
     window.setCam = (cx, cy, cz, tx, ty, tz) => {
-      cancelFly();
+      cancelCameraMotion();
       camera.position.set(cx, cy, cz);
       controls.target.set(tx, ty, tz);
       controls.update();
@@ -552,11 +723,11 @@ window.SCU_UI_NAV = (function () {
       presetEl.appendChild(btn);
     });
 
-    // Cancel fly-to immediately on user mouse drag or wheel zoom
-    controls.addEventListener("start", cancelFly);
-    renderer.domElement.addEventListener("wheel", cancelFly, { passive: true });
+    // Any mouse drag or wheel zoom immediately cancels flight/stroll/orbit/fly-to
+    controls.addEventListener("start", cancelCameraMotion);
+    renderer.domElement.addEventListener("wheel", cancelCameraMotion, { passive: true });
 
-    // Click-to-inspect
+    // Click-to-inspect (formatted cleanly into 3-element minimalist card)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downPos = { x: 0, y: 0 };
@@ -571,7 +742,8 @@ window.SCU_UI_NAV = (function () {
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(pickables, false);
       if (hits.length > 0 && hits[0].object.userData.info) {
-        showInfoHtml(hits[0].object.userData.info);
+        const parsed = extractMinimalInfo(hits[0].object.userData.info);
+        showMinimalCard(parsed.title, parsed.summary);
       }
     });
 
@@ -599,7 +771,7 @@ window.SCU_UI_NAV = (function () {
           document.getElementById("google-map"),
           mapsStatus,
           (nx, nz) => {
-            cancelFly();
+            cancelCameraMotion();
             const dx = nx - controls.target.x;
             const dz = nz - controls.target.z;
             controls.target.set(nx, 0, nz);
@@ -612,10 +784,7 @@ window.SCU_UI_NAV = (function () {
       }
     });
 
-    controls.addEventListener("change", () => {
-      scheduleMapsSync();
-    });
-
+    controls.addEventListener("change", () => scheduleMapsSync());
     window.addEventListener("resize", handleResize);
     return api;
   }
@@ -623,7 +792,7 @@ window.SCU_UI_NAV = (function () {
   function update(dt) {
     if (!cameraRef || !controlsRef || dt <= 0) return;
 
-    // 1. Check keyboard free-roam input (ignored when typing in form fields)
+    // 1. Keyboard free-roam (always ignored when typing inside form fields)
     let fwd = 0;
     let strafe = 0;
     let elev = 0;
@@ -638,14 +807,12 @@ window.SCU_UI_NAV = (function () {
 
     const moving = fwd !== 0 || strafe !== 0 || elev !== 0;
     if (moving) {
-      // Any keyboard roaming immediately cancels smooth fly-to
-      flyState.active = false;
+      cancelCameraMotion();
 
       const sprint = pressedKeys.has("ShiftLeft") || pressedKeys.has("ShiftRight") ? 2.4 : 1.0;
       const baseSpeed = Math.min(Math.max(cameraRef.position.y * 0.4, 22), 180);
       const speed = baseSpeed * sprint;
 
-      // Compute horizontal yaw basis from camera -> target
       moveForward.subVectors(controlsRef.target, cameraRef.position);
       moveForward.y = 0;
       if (moveForward.lengthSq() < 1e-6) {
@@ -653,7 +820,7 @@ window.SCU_UI_NAV = (function () {
         moveForward.y = 0;
       }
       if (moveForward.lengthSq() < 1e-6) {
-        moveForward.set(0, 0, -1); // Fallback north (-Z)
+        moveForward.set(0, 0, -1); // North (-Z) fallback
       }
       moveForward.normalize();
       moveRight.crossVectors(moveForward, UP_VEC).normalize();
@@ -683,26 +850,75 @@ window.SCU_UI_NAV = (function () {
       scheduleMapsSync();
     }
 
-    // 2. Smooth damped fly-to interpolation
-    if (flyState.active) {
+    // 2. Search smooth damped fly-to
+    if (activeMode === "fly") {
       const alpha = 1 - Math.exp(-5.0 * dt);
-      cameraRef.position.lerp(flyState.camGoal, alpha);
-      controlsRef.target.lerp(flyState.tgtGoal, alpha);
-
-      if (cameraRef.position.y < MIN_CAM_Y) {
-        cameraRef.position.y = MIN_CAM_Y;
-      }
+      cameraRef.position.lerp(flyCamGoal, alpha);
+      controlsRef.target.lerp(flyTgtGoal, alpha);
+      if (cameraRef.position.y < MIN_CAM_Y) cameraRef.position.y = MIN_CAM_Y;
 
       if (
-        cameraRef.position.distanceTo(flyState.camGoal) < 0.35 &&
-        controlsRef.target.distanceTo(flyState.tgtGoal) < 0.25
+        cameraRef.position.distanceTo(flyCamGoal) < 0.35 &&
+        controlsRef.target.distanceTo(flyTgtGoal) < 0.25
       ) {
-        cameraRef.position.copy(flyState.camGoal);
-        controlsRef.target.copy(flyState.tgtGoal);
-        flyState.active = false;
+        cameraRef.position.copy(flyCamGoal);
+        controlsRef.target.copy(flyTgtGoal);
+        activeMode = null;
         controlsRef.update();
         scheduleMapsSync();
       }
+      return;
+    }
+
+    // 3. Campus Flight Tour (smooth closed CatmullRomCurve3 loop)
+    if (activeMode === "flight") {
+      flightT = (flightT + dt / FLIGHT_PERIOD_SEC) % 1;
+      flightPosCurve.getPointAt(flightT, tourCamGoal);
+      flightLookCurve.getPointAt(flightT, tourLookGoal);
+      const alpha = 1 - Math.exp(-3.0 * dt);
+      cameraRef.position.lerp(tourCamGoal, alpha);
+      controlsRef.target.lerp(tourLookGoal, alpha);
+      if (cameraRef.position.y < MIN_CAM_Y) cameraRef.position.y = MIN_CAM_Y;
+      return;
+    }
+
+    // 4. Long Bridge Stroll (eye-level ~4.5m above paved twin walkway)
+    if (activeMode === "stroll") {
+      // Gentle slowdown near both bridge ends for smooth turnaround
+      const edgeDist = Math.min(strollU - 0.04, 0.96 - strollU);
+      const easeFactor = edgeDist < 0.08 ? Math.max(0.32, edgeDist / 0.08) : 1.0;
+      strollU += strollDir * STROLL_BASE_SPEED * easeFactor * dt;
+      if (strollU >= 0.96) {
+        strollU = 0.96;
+        strollDir = -1;
+      } else if (strollU <= 0.04) {
+        strollU = 0.04;
+        strollDir = 1;
+      }
+
+      const cx = bridgeStartX + (bridgeEndX - bridgeStartX) * strollU;
+      const cz = bridgeStartZ + (bridgeEndZ - bridgeStartZ) * strollU;
+      const camY = bridgeDeckY(strollU) + STROLL_EYE_HEIGHT;
+
+      const lookU = Math.min(1, Math.max(0, strollU + strollDir * 0.11));
+      const lx = bridgeStartX + (bridgeEndX - bridgeStartX) * lookU;
+      const lz = bridgeStartZ + (bridgeEndZ - bridgeStartZ) * lookU;
+      const lookY = bridgeDeckY(lookU) + 2.4;
+
+      tourCamGoal.set(cx + bridgeNormX * STROLL_DECK_OFFSET, camY, cz + bridgeNormZ * STROLL_DECK_OFFSET);
+      tourLookGoal.set(lx + bridgeNormX * (STROLL_DECK_OFFSET * 0.35), lookY, lz + bridgeNormZ * (STROLL_DECK_OFFSET * 0.35));
+
+      const alpha = 1 - Math.exp(-3.8 * dt);
+      cameraRef.position.lerp(tourCamGoal, alpha);
+      controlsRef.target.lerp(tourLookGoal, alpha);
+      return;
+    }
+
+    // 5. Auto Orbit around current target (zero allocations)
+    if (activeMode === "orbit") {
+      orbitOffset.subVectors(cameraRef.position, controlsRef.target);
+      orbitOffset.applyAxisAngle(UP_VEC, 0.14 * dt);
+      cameraRef.position.copy(controlsRef.target).add(orbitOffset);
     }
   }
 

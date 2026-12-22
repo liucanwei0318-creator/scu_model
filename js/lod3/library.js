@@ -80,20 +80,20 @@ function buildLibraryLOD2(anchorConfig) {
   })();
 
   const mats = {
-    plinth: new THREE.MeshStandardMaterial({ map: makeGridTex('#5f574e','rgba(32,27,22,0.55)',10,4,24,256), roughness: 0.90, metalness: 0.05 }),
-    granite: new THREE.MeshStandardMaterial({ map: makeGridTex('#9b8a7a','rgba(60,52,44,0.42)',6,8,18,256), roughness: 0.74, metalness: 0.06 }),
-    terracotta: new THREE.MeshStandardMaterial({ map: makeGridTex('#bd8762','rgba(104,60,38,0.38)',8,8,22,256), roughness: 0.70, metalness: 0.05 }),
-    crown: new THREE.MeshStandardMaterial({ map: makeGridTex('#b09470','rgba(84,68,46,0.35)',12,6,16,256), roughness: 0.56, metalness: 0.12 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x807970, roughness: 0.88, metalness: 0.05 }),
-    glass: new THREE.MeshStandardMaterial({ map: glassTex, color: 0x9ec0d6, emissive: 0x5c3f1c, emissiveIntensity: 0.18, roughness: 0.13, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.32 }),
-    hopperGlass: new THREE.MeshStandardMaterial({ color: 0xc2dfef, emissive: 0x423018, emissiveIntensity: 0.12, roughness: 0.09, metalness: 0.84, envMap: SHARED_SKY_ENV, envMapIntensity: 1.55 }),
-    doorGlass: new THREE.MeshStandardMaterial({ color: 0x22323d, emissive: 0x5a3e1a, emissiveIntensity: 0.42, roughness: 0.16, metalness: 0.68, envMap: SHARED_SKY_ENV, envMapIntensity: 0.95 }),
-    mullion: new THREE.MeshStandardMaterial({ color: 0x333e47, roughness: 0.36, metalness: 0.74 }),
-    spandrelBand: new THREE.MeshStandardMaterial({ color: 0xc3cbd2, roughness: 0.38, metalness: 0.48 }),
-    railing: new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.34, metalness: 0.72 }),
+    plinth: new THREE.MeshStandardMaterial({ map: makeGridTex('#5c554d','rgba(30,26,22,0.52)',10,4,22,256), roughness: 0.90, metalness: 0.05 }),
+    granite: new THREE.MeshStandardMaterial({ map: makeGridTex('#a29485','rgba(62,54,46,0.38)',6,8,16,256), roughness: 0.76, metalness: 0.05 }),
+    terracotta: new THREE.MeshStandardMaterial({ map: makeGridTex('#be815a','rgba(102,56,34,0.36)',8,8,20,256), roughness: 0.72, metalness: 0.04 }),
+    crown: new THREE.MeshStandardMaterial({ map: makeGridTex('#b4946c','rgba(82,66,44,0.32)',12,6,14,256), roughness: 0.60, metalness: 0.10 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x7c756c, roughness: 0.88, metalness: 0.05 }),
+    glass: new THREE.MeshStandardMaterial({ map: glassTex, color: 0x93b6cc, emissive: 0x6b4b22, emissiveIntensity: 0.18, roughness: 0.16, metalness: 0.64, envMap: SHARED_SKY_ENV, envMapIntensity: 0.98 }),
+    hopperGlass: new THREE.MeshStandardMaterial({ color: 0xb6d3e2, emissive: 0x563d1e, emissiveIntensity: 0.14, roughness: 0.13, metalness: 0.74, envMap: SHARED_SKY_ENV, envMapIntensity: 1.12 }),
+    doorGlass: new THREE.MeshStandardMaterial({ color: 0x24333d, emissive: 0x6e4a1e, emissiveIntensity: 0.38, roughness: 0.18, metalness: 0.62, envMap: SHARED_SKY_ENV, envMapIntensity: 0.86 }),
+    mullion: new THREE.MeshStandardMaterial({ color: 0x343940, roughness: 0.38, metalness: 0.74 }),
+    spandrelBand: new THREE.MeshStandardMaterial({ color: 0xc2bcb2, roughness: 0.42, metalness: 0.42 }),
+    railing: new THREE.MeshStandardMaterial({ color: 0x989ea3, roughness: 0.36, metalness: 0.68 }),
     darkRecess: new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: 0.9, metalness: 0.1 }),
-    sconceWarm: new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xffb85c, emissiveIntensity: 0.55, roughness: 0.35 }),
-    signage: new THREE.MeshStandardMaterial({ map: signTex, transparent: true, alphaTest: 0.05, emissive: 0x5a3e14, emissiveIntensity: 0.18, roughness: 0.24, metalness: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25, polygonOffset: true, polygonOffsetFactor: -2 })
+    sconceWarm: new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xffc668, emissiveIntensity: 0.52, roughness: 0.34 }),
+    signage: new THREE.MeshStandardMaterial({ map: signTex, transparent: true, alphaTest: 0.05, emissive: 0x6b4a16, emissiveIntensity: 0.22, roughness: 0.26, metalness: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.08, polygonOffset: true, polygonOffsetFactor: -2 })
   };
 
   function pushQuad(pos, uvs, idx, p0, p1, p2, p3, uv0, uv1, uv2, uv3, expN) {

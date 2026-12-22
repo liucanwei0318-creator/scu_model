@@ -62,9 +62,10 @@ function buildCampusInfra() {
     return t;
   })();
 
+  const groundMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96, metalness: 0.0 });
   const groundMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(3400, 2900),
-    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96, metalness: 0.0 })
+    groundMat
   );
   groundMesh.rotation.x = -Math.PI / 2;
   groundMesh.position.set(-120, 0.0, -100);
@@ -429,6 +430,8 @@ function buildCampusInfra() {
     return smoothStep(0, 12, minClear);
   }
 
+  const hillMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.0 });
+
   function buildSculptedHill(cx, cz, rx, rz, peakH, rotDeg, label, detail) {
     const seg = 64;
     const geo = new THREE.PlaneGeometry(rx * 2.4, rz * 2.4, seg, seg);
@@ -465,7 +468,7 @@ function buildCampusInfra() {
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.0 }));
+    const mesh = new THREE.Mesh(geo, hillMat);
     mesh.position.set(cx, 0, cz);
     mesh.rotation.y = rad;
     mesh.receiveShadow = true;
@@ -607,11 +610,14 @@ function buildCampusInfra() {
   treesGroup.add(trunkIm);
 
   const paletteHex = leafColors.concat(ginkgoColors);
+  const leafMats = [];
   const sphGeo = new THREE.SphereGeometry(1, 9, 7);
   paletteHex.forEach((hex, cIdx) => {
     const sub = canopies.filter(c => c.cIdx === cIdx);
+    const lMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86 });
+    leafMats.push({ mat: lMat, kind: cIdx >= 4 ? "ginkgo" : (cIdx === 3 ? "cherry" : "foliage"), idx: cIdx });
     if (!sub.length) return;
-    const im = new THREE.InstancedMesh(sphGeo, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86 }), sub.length);
+    const im = new THREE.InstancedMesh(sphGeo, lMat, sub.length);
     im.castShadow = true;
     im.receiveShadow = true;
     sub.forEach((it, i) => {
@@ -625,7 +631,440 @@ function buildCampusInfra() {
     treesGroup.add(im);
   });
 
+  // ---------------------------------------------------------------------------
+  // 7. Round 2 Seasonal Ecosystem (pure-water lotus ponds, reeds, soaring egrets,
+  //    autumn canal ginkgo leaves, and 450-particle ambient atmosphere system)
+  // ---------------------------------------------------------------------------
+  const lakePoly = D.waterPolygons.find(w => w.kind === "lake");
+  function lakeWaterClearance(wx, wz) {
+    if (!lakePoly) return -1;
+    if (!ptInPoly2D(wx, wz, lakePoly.outer)) return -1;
+    for (const h of lakePoly.holes || []) {
+      if (ptInPoly2D(wx, wz, h)) return -1;
+    }
+    let d = polyEdgeDist2D(wx, wz, lakePoly.outer);
+    for (const h of lakePoly.holes || []) d = Math.min(d, polyEdgeDist2D(wx, wz, h));
+    // Clear Long Bridge corridor ([-71.74, 81.33] -> [-432.32, 172.31])
+    d = Math.min(d, segDist2D(wx, wz, -71.74, 81.33, -432.32, 172.31) - 18);
+    // Clear Waterfront Auditorium (-158, 146)
+    d = Math.min(d, Math.hypot(wx + 158, wz - 146) - 34);
+    // Clear Library footprint (-95.81, -56.61)
+    d = Math.min(d, Math.hypot(wx + 95.81, wz + 56.61) - 66);
+    return d;
+  }
+
+  // Procedural lotus leaf texture with radial veins
+  function makeLotusPadTex() {
+    const sz = 128;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    const cx = sz * 0.5, cy = sz * 0.5, r = sz * 0.48;
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    g.addColorStop(0.0, "#75a664");
+    g.addColorStop(0.18, "#4b8248");
+    g.addColorStop(0.85, "#3a6b38");
+    g.addColorStop(1.0, "#2c532c");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, sz, sz);
+    ctx.strokeStyle = "rgba(182, 214, 152, 0.38)";
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * r * 0.96, cy + Math.sin(ang) * r * 0.96);
+      ctx.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  // Build sculpted multi-whorl lotus flower BufferGeometry (1 draw call per color)
+  function makeLotusFlowerGeo() {
+    const pos = [];
+    const norm = [];
+    const addPetal = (angle, tilt, len, width, yOff) => {
+      const segs = 1;
+      const ca = Math.cos(angle), sa = Math.sin(angle);
+      const tx = -sa, tz = ca;
+      const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+      const rMid = len * 0.52 * cosT, yMid = yOff + len * 0.46 * sinT;
+      const rTip = len * cosT, yTip = yOff + len * sinT;
+      const p0 = [0, yOff, 0];
+      const pL = [ca * rMid + tx * width * 0.5, yMid + 0.04, sa * rMid + tz * width * 0.5];
+      const pR = [ca * rMid - tx * width * 0.5, yMid + 0.04, sa * rMid - tz * width * 0.5];
+      const pT = [ca * rTip, yTip, sa * rTip];
+      pos.push(...p0, ...pL, ...pT, ...p0, ...pT, ...pR);
+      for (let k = 0; k < 6; k++) norm.push(ca * 0.3, 0.92, sa * 0.3);
+    };
+    for (let i = 0; i < 6; i++) addPetal((i / 6) * Math.PI * 2, 0.46, 0.72, 0.36, 0.0);
+    for (let i = 0; i < 6; i++) addPetal(((i + 0.5) / 6) * Math.PI * 2, 0.92, 0.58, 0.30, 0.05);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Deterministic lotus clusters strictly inside pure Mingyuan Lake water
+  const lotusGroup = new THREE.Group();
+  lotusGroup.name = "Mingyuan_Lotus_Ponds";
+  const clusterDefs = [
+    { cx: -252, cz: -18, rx: 28, rz: 20, count: 56, minClear: 8.0 },
+    { cx: -282, cz: -145, rx: 32, rz: 23, count: 60, minClear: 8.0 },
+    { cx: -348, cz: -212, rx: 25, rz: 18, count: 44, minClear: 8.0 }
+  ];
+  const padItems = [];
+  const stemItems = [];
+  const pinkItems = [];
+  const whiteItems = [];
+  const budItems = [];
+  const podItems = [];
+
+  for (const cl of clusterDefs) {
+    let placed = 0;
+    let guard = 0;
+    while (placed < cl.count && guard < cl.count * 8) {
+      guard++;
+      const a = rand() * Math.PI * 2;
+      const rr = Math.pow(rand(), 0.65);
+      const px = cl.cx + Math.cos(a) * cl.rx * rr;
+      const pz = cl.cz + Math.sin(a) * cl.rz * rr;
+      if (lakeWaterClearance(px, pz) < cl.minClear) continue;
+      placed++;
+      const padR = 1.15 + rand() * 1.15;
+      const yaw = rand() * Math.PI * 2;
+      padItems.push({ x: px, y: 0.20 + (placed % 4) * 0.010, z: pz, r: padR, yaw });
+
+      // Flowers / buds / seedpods rising organically among pads
+      const roll = rand();
+      if (roll < 0.24) {
+        const sh = 0.72 + rand() * 0.55;
+        stemItems.push({ x: px + (rand() - 0.5) * 0.6, z: pz + (rand() - 0.5) * 0.6, h: sh, r: 0.095 });
+        const last = stemItems[stemItems.length - 1];
+        if (rand() < 0.62) pinkItems.push({ x: last.x, y: 0.08 + sh, z: last.z, s: 0.85 + rand() * 0.45, yaw: rand() * Math.PI * 2 });
+        else whiteItems.push({ x: last.x, y: 0.08 + sh, z: last.z, s: 0.82 + rand() * 0.42, yaw: rand() * Math.PI * 2 });
+      } else if (roll < 0.36) {
+        const sh = 0.68 + rand() * 0.48;
+        const sx = px + (rand() - 0.5) * 0.6, sz = pz + (rand() - 0.5) * 0.6;
+        stemItems.push({ x: sx, z: sz, h: sh, r: 0.085 });
+        budItems.push({ x: sx, y: 0.08 + sh + 0.16, z: sz, s: 0.9 + rand() * 0.35, yaw: rand() * Math.PI * 2 });
+      } else if (roll < 0.45) {
+        const sh = 0.64 + rand() * 0.44;
+        const sx = px + (rand() - 0.5) * 0.6, sz = pz + (rand() - 0.5) * 0.6;
+        stemItems.push({ x: sx, z: sz, h: sh, r: 0.085 });
+        podItems.push({ x: sx, y: 0.08 + sh + 0.10, z: sz, s: 0.85 + rand() * 0.35, yaw: rand() * Math.PI * 2 });
+      }
+    }
+  }
+
+  const padMat = new THREE.MeshStandardMaterial({
+    map: makeLotusPadTex(), color: 0xffffff, roughness: 0.62, metalness: 0.0, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+  });
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x45733e, roughness: 0.78 });
+  const pinkMat = new THREE.MeshStandardMaterial({
+    color: 0xea8eac, roughness: 0.46, emissive: 0x260c14, emissiveIntensity: 0.14, side: THREE.DoubleSide
+  });
+  const whiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf4efe8, roughness: 0.44, emissive: 0x1c1810, emissiveIntensity: 0.10, side: THREE.DoubleSide
+  });
+  const budMat = new THREE.MeshStandardMaterial({
+    color: 0xee9fb9, roughness: 0.46, emissive: 0x240b14, emissiveIntensity: 0.12
+  });
+  const podMat = new THREE.MeshStandardMaterial({ color: 0x7e8a42, roughness: 0.72 });
+
+  const padGeo = new THREE.CircleGeometry(1, 14, 0.16, Math.PI * 2 - 0.32);
+  padGeo.rotateX(-Math.PI / 2);
+  const padIm = new THREE.InstancedMesh(padGeo, padMat, Math.max(1, padItems.length));
+  padIm.receiveShadow = true;
+  padIm.renderOrder = 2;
+  padItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.r, 1, it.r);
+    dummy.updateMatrix();
+    padIm.setMatrixAt(i, dummy.matrix);
+  });
+  padIm.instanceMatrix.needsUpdate = true;
+  lotusGroup.add(padIm);
+
+  const stemIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.85, 1.0, 1, 5), stemMat, Math.max(1, stemItems.length));
+  stemIm.castShadow = true; stemIm.receiveShadow = true;
+  stemItems.forEach((it, i) => {
+    const extH = it.h + 0.08;
+    dummy.position.set(it.x, 0.08 + it.h - extH * 0.5, it.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(it.r, extH, it.r);
+    dummy.updateMatrix();
+    stemIm.setMatrixAt(i, dummy.matrix);
+  });
+  stemIm.instanceMatrix.needsUpdate = true;
+  lotusGroup.add(stemIm);
+
+  const flowerGeo = makeLotusFlowerGeo();
+  const pinkIm = new THREE.InstancedMesh(flowerGeo, pinkMat, Math.max(1, pinkItems.length));
+  pinkIm.castShadow = true; pinkIm.receiveShadow = true;
+  pinkItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.s, it.s, it.s);
+    dummy.updateMatrix();
+    pinkIm.setMatrixAt(i, dummy.matrix);
+  });
+  pinkIm.instanceMatrix.needsUpdate = true;
+  lotusGroup.add(pinkIm);
+
+  const whiteIm = new THREE.InstancedMesh(flowerGeo, whiteMat, Math.max(1, whiteItems.length));
+  whiteIm.castShadow = true; whiteIm.receiveShadow = true;
+  whiteItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.s, it.s, it.s);
+    dummy.updateMatrix();
+    whiteIm.setMatrixAt(i, dummy.matrix);
+  });
+  whiteIm.instanceMatrix.needsUpdate = true;
+  lotusGroup.add(whiteIm);
+
+  const budGeo = new THREE.ConeGeometry(0.28, 0.72, 7);
+  const budIm = new THREE.InstancedMesh(budGeo, budMat, Math.max(1, budItems.length));
+  budIm.castShadow = true; budIm.receiveShadow = true;
+  budItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.s, it.s, it.s);
+    dummy.updateMatrix();
+    budIm.setMatrixAt(i, dummy.matrix);
+  });
+  budIm.instanceMatrix.needsUpdate = true;
+  lotusGroup.add(budIm);
+
+  const podGeo = new THREE.CylinderGeometry(0.36, 0.14, 0.34, 8);
+  const podIm = new THREE.InstancedMesh(podGeo, podMat, Math.max(1, podItems.length));
+  podIm.castShadow = true; podIm.receiveShadow = true;
+  podItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.s, it.s, it.s);
+    dummy.updateMatrix();
+    podIm.setMatrixAt(i, dummy.matrix);
+  });
+  podIm.instanceMatrix.needsUpdate = true;
+  lotusGroup.add(podIm);
+
+  waterGroup.add(lotusGroup);
+
+  // Shoreline reeds anchored neatly along the island holes & sheltered Mingyuan Lake margins
+  const reedGroup = new THREE.Group();
+  const reedItems = [];
+  if (lakePoly) {
+    for (const h of lakePoly.holes || []) {
+      for (let i = 0; i < h.length; i++) {
+        const pt = h[i];
+        for (let k = 0; k < 2; k++) {
+          const rx = pt[0] + (rand() - 0.5) * 4.5;
+          const rz = pt[1] + (rand() - 0.5) * 4.5;
+          if (lakeWaterClearance(rx, rz) > 0.4 && segDist2D(rx, rz, -71.74, 81.33, -432.32, 172.31) > 14) {
+            reedItems.push({ x: rx, z: rz, h: 1.5 + rand() * 1.1, yaw: rand() * Math.PI * 2, tilt: (rand() - 0.5) * 0.22 });
+          }
+        }
+      }
+    }
+  }
+  const reedStalkMat = new THREE.MeshStandardMaterial({ color: 0x5c7f43, roughness: 0.85 });
+  const reedPlumeMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb0, roughness: 0.90 });
+  if (reedItems.length) {
+    const rStalkIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.08, 1, 4), reedStalkMat, reedItems.length);
+    const rPlumeIm = new THREE.InstancedMesh(new THREE.ConeGeometry(0.14, 0.52, 5), reedPlumeMat, reedItems.length);
+    rStalkIm.castShadow = true; rStalkIm.receiveShadow = true;
+    rPlumeIm.receiveShadow = true;
+    reedItems.forEach((it, i) => {
+      dummy.position.set(it.x, 0.08 + it.h * 0.45, it.z);
+      dummy.rotation.set(it.tilt, it.yaw, 0);
+      dummy.scale.set(1, it.h, 1);
+      dummy.updateMatrix();
+      rStalkIm.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(it.x, 0.08 + it.h * 0.92, it.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      rPlumeIm.setMatrixAt(i, dummy.matrix);
+    });
+    rStalkIm.instanceMatrix.needsUpdate = true;
+    rPlumeIm.instanceMatrix.needsUpdate = true;
+    reedGroup.add(rStalkIm, rPlumeIm);
+    waterGroup.add(reedGroup);
+  }
+
+  // Soaring low-poly white egrets circling above Mingyuan Lake & 不高山
+  const egretsGroup = new THREE.Group();
+  egretsGroup.name = "Campus_Egrets";
+  const egretBodyMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.58, side: THREE.DoubleSide });
+  const egretBeakMat = new THREE.MeshStandardMaterial({ color: 0xd98a38, roughness: 0.62 });
+  const wingLeftGeo = new THREE.BufferGeometry();
+  wingLeftGeo.setAttribute("position", new THREE.Float32BufferAttribute([
+    0.0, 0.0, 0.55,
+    -2.6, 0.12, -0.35,
+    0.0, 0.0, -0.55,
+    -2.6, 0.12, -0.35,
+    -1.6, 0.05, -1.05,
+    0.0, 0.0, -0.55
+  ], 3));
+  wingLeftGeo.computeVertexNormals();
+  const wingRightGeo = new THREE.BufferGeometry();
+  wingRightGeo.setAttribute("position", new THREE.Float32BufferAttribute([
+    0.0, 0.0, 0.55,
+    0.0, 0.0, -0.55,
+    2.6, 0.12, -0.35,
+    2.6, 0.12, -0.35,
+    0.0, 0.0, -0.55,
+    1.6, 0.05, -1.05
+  ], 3));
+  wingRightGeo.computeVertexNormals();
+  const egretBodyGeo = new THREE.ConeGeometry(0.32, 2.2, 6);
+  egretBodyGeo.rotateX(Math.PI / 2);
+  const egretBeakGeo = new THREE.ConeGeometry(0.08, 0.65, 5);
+  egretBeakGeo.rotateX(Math.PI / 2);
+
+  const egretConfigs = [
+    { cx: -240, cz: -70, rx: 95, rz: 70, y: 36, speed: 0.22, phase: 0.0, flap: 4.8 },
+    { cx: -255, cz: -95, rx: 112, rz: 82, y: 42, speed: 0.19, phase: 1.8, flap: 4.3 },
+    { cx: -220, cz: -45, rx: 78, rz: 58, y: 31, speed: 0.26, phase: 3.4, flap: 5.2 },
+    { cx: -275, cz: -120, rx: 88, rz: 66, y: 46, speed: 0.17, phase: 5.1, flap: 4.0 },
+    { cx: bh.cx, cz: bh.cz, rx: 105, rz: 78, y: 44, speed: 0.20, phase: 0.9, flap: 4.5 },
+    { cx: bh.cx + 15, cz: bh.cz - 10, rx: 84, rz: 62, y: 50, speed: 0.23, phase: 2.9, flap: 4.9 },
+    { cx: bh.cx - 20, cz: bh.cz + 15, rx: 122, rz: 88, y: 40, speed: 0.16, phase: 4.6, flap: 3.9 }
+  ];
+  const egrets = egretConfigs.map(cfg => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(egretBodyGeo, egretBodyMat);
+    body.castShadow = true;
+    const beak = new THREE.Mesh(egretBeakGeo, egretBeakMat);
+    beak.position.set(0, 0.02, 1.32);
+    const lw = new THREE.Mesh(wingLeftGeo, egretBodyMat);
+    lw.castShadow = true;
+    const rw = new THREE.Mesh(wingRightGeo, egretBodyMat);
+    rw.castShadow = true;
+    g.add(body, beak, lw, rw);
+    g.scale.setScalar(1.15);
+    g.position.set(cfg.cx + cfg.rx, cfg.y, cfg.cz);
+    egretsGroup.add(g);
+    return {
+      group: g, leftWing: lw, rightWing: rw,
+      cx: cfg.cx, cz: cfg.cz, rx: cfg.rx, rz: cfg.rz,
+      baseY: cfg.y, speed: cfg.speed, phase: cfg.phase, flapSpeed: cfg.flap
+    };
+  });
+  treesGroup.add(egretsGroup);
+
+  // Autumn fallen golden ginkgo leaves flanking the axial canal promenades
+  const fallenItems = [];
+  for (let i = 0; i < 260; i++) {
+    let u = -265 + rand() * 530;
+    if (u > -38 && u < 38) continue;
+    // Avoid pedestrian canal bridges
+    if (Math.abs(u + 155) < 5 || Math.abs(u + 75) < 5 || Math.abs(u - 85) < 5 || Math.abs(u - 185) < 5) continue;
+    const side = rand() < 0.5 ? -1 : 1;
+    const zLocal = side * (12.6 + rand() * 8.2);
+    fallenItems.push({ x: u, z: zLocal, s: 0.45 + rand() * 0.55, yaw: rand() * Math.PI * 2 });
+  }
+  const fallenMat = new THREE.MeshStandardMaterial({
+    color: 0xe3b530, roughness: 0.72, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+  });
+  const fallenGeo = new THREE.CircleGeometry(0.65, 5);
+  fallenGeo.rotateX(-Math.PI / 2);
+  const fallenIm = new THREE.InstancedMesh(fallenGeo, fallenMat, Math.max(1, fallenItems.length));
+  fallenIm.receiveShadow = true;
+  fallenIm.visible = false;
+  fallenItems.forEach((it, i) => {
+    dummy.position.set(it.x, 0.21, it.z);
+    dummy.rotation.set(0, it.yaw, 0);
+    dummy.scale.set(it.s, 1, it.s);
+    dummy.updateMatrix();
+    fallenIm.setMatrixAt(i, dummy.matrix);
+  });
+  fallenIm.instanceMatrix.needsUpdate = true;
+  cGroup.add(fallenIm);
+
+  // Ambient seasonal particle system (450 soft-disc particles, zero per-frame allocations)
+  const particleCount = 450;
+  const pPositions = new Float32Array(particleCount * 3);
+  const pSeeds = new Float32Array(particleCount * 3);
+  for (let i = 0; i < particleCount; i++) {
+    pPositions[i * 3] = -760 + rand() * 1320;
+    pPositions[i * 3 + 1] = 2 + rand() * 84;
+    pPositions[i * 3 + 2] = -480 + rand() * 860;
+    pSeeds[i * 3] = 0.65 + rand() * 0.75; // speed factor
+    pSeeds[i * 3 + 1] = rand() * Math.PI * 2; // phase
+    pSeeds[i * 3 + 2] = 0.5 + rand() * 1.1; // sway amplitude
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute("position", new THREE.BufferAttribute(pPositions, 3));
+  const softDiscTex = (() => {
+    const sz = 64;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(sz * 0.5, sz * 0.5, 2, sz * 0.5, sz * 0.5, sz * 0.48);
+    g.addColorStop(0.0, "rgba(255,255,255,1.0)");
+    g.addColorStop(0.45, "rgba(255,255,255,0.82)");
+    g.addColorStop(1.0, "rgba(255,255,255,0.0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, sz, sz);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  })();
+  const pMat = new THREE.PointsMaterial({
+    color: 0xf5d98a,
+    map: softDiscTex,
+    size: 2.2,
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false,
+    sizeAttenuation: true
+  });
+  const particlePoints = new THREE.Points(pGeo, pMat);
+  particlePoints.frustumCulled = false;
+  particlePoints.name = "Seasonal_Particles";
+  treesGroup.add(particlePoints);
+
+  const seasonalAssets = {
+    groundMat,
+    parkMat,
+    hillMat,
+    leafMats,
+    lotus: {
+      group: lotusGroup,
+      padIm, padItems, padMat,
+      stemIm, stemItems, stemMat,
+      pinkIm, pinkItems, pinkMat,
+      whiteIm, whiteItems, whiteMat,
+      budIm, budItems, budMat,
+      podIm, podItems, podMat
+    },
+    reeds: {
+      group: reedGroup,
+      stalkMat: reedStalkMat,
+      plumeMat: reedPlumeMat
+    },
+    egrets,
+    fallenLeaves: {
+      mesh: fallenIm,
+      mat: fallenMat
+    },
+    particles: {
+      points: particlePoints,
+      mat: pMat,
+      positions: pPositions,
+      seeds: pSeeds,
+      count: particleCount
+    }
+  };
+
   const waterMaterials = { lakeMat, riverMat, canalMat, rimMat, poolMat };
 
-  return { groundGroup, waterGroup, roadsGroup, sportsGroup, hillsGroup, treesGroup, waterMaterials };
+  return { groundGroup, waterGroup, roadsGroup, sportsGroup, hillsGroup, treesGroup, waterMaterials, seasonalAssets };
 }

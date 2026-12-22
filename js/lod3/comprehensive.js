@@ -68,19 +68,19 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   })();
 
   const mats = {
-    brickWall: new THREE.MeshStandardMaterial({ map: fineTileTex, color: 0xf4f3ef, roughness: 0.80, metalness: 0.04 }),
-    concreteSlab: new THREE.MeshStandardMaterial({ color: 0xbac0c5, roughness: 0.74, metalness: 0.06 }),
-    concreteDark: new THREE.MeshStandardMaterial({ color: 0x626970, roughness: 0.84, metalness: 0.05 }),
-    spandrelGrey: new THREE.MeshStandardMaterial({ color: 0x9099a2, roughness: 0.66, metalness: 0.10 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x7e848a, roughness: 0.88, metalness: 0.04 }),
-    winGlass: new THREE.MeshStandardMaterial({ color: 0x2a4052, emissive: 0x4b381e, emissiveIntensity: 0.16, roughness: 0.13, metalness: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.40 }),
-    boxGlass: new THREE.MeshStandardMaterial({ color: 0x456b82, emissive: 0x5c4424, emissiveIntensity: 0.22, roughness: 0.11, metalness: 0.76, transparent: true, opacity: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.50 }),
-    atriumGlass: new THREE.MeshStandardMaterial({ color: 0x4f84b0, emissive: 0x3b5368, emissiveIntensity: 0.22, roughness: 0.10, metalness: 0.80, envMap: SHARED_SKY_ENV, envMapIntensity: 1.62 }),
-    canopyGlass: new THREE.MeshStandardMaterial({ color: 0x9ec2d8, roughness: 0.16, metalness: 0.45, transparent: true, opacity: 0.62, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25 }),
-    mullionDark: new THREE.MeshStandardMaterial({ color: 0x343d46, roughness: 0.38, metalness: 0.76 }),
-    louverDark: new THREE.MeshStandardMaterial({ color: 0x3b434b, roughness: 0.42, metalness: 0.72 }),
-    steelBlueGrey: new THREE.MeshStandardMaterial({ color: 0x435466, roughness: 0.42, metalness: 0.72 }),
-    railWhite: new THREE.MeshStandardMaterial({ color: 0xdce2e8, roughness: 0.34, metalness: 0.58 }),
+    brickWall: new THREE.MeshStandardMaterial({ map: fineTileTex, color: 0xf4efe5, roughness: 0.80, metalness: 0.04 }),
+    concreteSlab: new THREE.MeshStandardMaterial({ color: 0xbcb7ae, roughness: 0.76, metalness: 0.05 }),
+    concreteDark: new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 0.86, metalness: 0.04 }),
+    spandrelGrey: new THREE.MeshStandardMaterial({ color: 0x908e88, roughness: 0.68, metalness: 0.08 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x7a7772, roughness: 0.88, metalness: 0.04 }),
+    winGlass: new THREE.MeshStandardMaterial({ color: 0x2f4352, emissive: 0x5e4522, emissiveIntensity: 0.16, roughness: 0.16, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 0.96 }),
+    boxGlass: new THREE.MeshStandardMaterial({ color: 0x45677b, emissive: 0x684b26, emissiveIntensity: 0.22, roughness: 0.15, metalness: 0.66, transparent: true, opacity: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.05 }),
+    atriumGlass: new THREE.MeshStandardMaterial({ color: 0x4a7898, emissive: 0x475e72, emissiveIntensity: 0.20, roughness: 0.14, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.12 }),
+    canopyGlass: new THREE.MeshStandardMaterial({ color: 0x96b8cc, roughness: 0.18, metalness: 0.42, transparent: true, opacity: 0.62, envMap: SHARED_SKY_ENV, envMapIntensity: 0.92 }),
+    mullionDark: new THREE.MeshStandardMaterial({ color: 0x343940, roughness: 0.38, metalness: 0.74 }),
+    louverDark: new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.42, metalness: 0.70 }),
+    steelBlueGrey: new THREE.MeshStandardMaterial({ color: 0x445261, roughness: 0.42, metalness: 0.70 }),
+    railWhite: new THREE.MeshStandardMaterial({ color: 0xd8d5ce, roughness: 0.36, metalness: 0.56 }),
     plazaPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#c5c6c4', 'rgba(92,94,96,0.28)', 8, 8, 10, 256), roughness: 0.84, metalness: 0.03 }),
     pathPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#d6d5d0', 'rgba(105,105,102,0.24)', 6, 6, 8, 256), roughness: 0.82, metalness: 0.03 }),
     lawn: new THREE.MeshStandardMaterial({ color: 0x538c34, roughness: 0.94 }),
@@ -366,6 +366,7 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   // 左侧实墙竖向「逸夫教学楼」阴刻/立体标识位 + 顶部细长竖窗（严格还原图2左上）
   const yifuPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 5.4), mats.yifuSign);
   yifuPlane.position.set(atrX0 - 1.15, elevY + 7.2, cZ1 + 0.04);
+  yifuPlane.receiveShadow = true;
   yifuPlane.userData = { info: `${infoBase}<br>子构件: 综合楼C座「逸夫教学楼」竖向建筑标识` };
   group.add(yifuPlane);
   windowPanes.push({ x: atrX0 - 1.15, y: elevY + 11.4, z: cZ1 + 0.02, w: 0.34, h: 1.55, d: 0.12 });

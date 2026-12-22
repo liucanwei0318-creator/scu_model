@@ -95,28 +95,28 @@ function buildArtCollegeLOD2(artConfig) {
   })();
 
   const mats = {
-    concrete: new THREE.MeshStandardMaterial({ map: makeGridTex('#dad9d3', 'rgba(122,120,112,0.26)', 8, 8, 8, 256), roughness: 0.76, metalness: 0.04 }),
-    concreteLight: new THREE.MeshStandardMaterial({ color: 0xcfcfc9, roughness: 0.78, metalness: 0.04 }),
-    plinthDark: new THREE.MeshStandardMaterial({ color: 0x5c6064, roughness: 0.86, metalness: 0.05 }),
+    concrete: new THREE.MeshStandardMaterial({ map: makeGridTex('#d9d4ca', 'rgba(116,110,100,0.26)', 8, 8, 8, 256), roughness: 0.78, metalness: 0.04 }),
+    concreteLight: new THREE.MeshStandardMaterial({ color: 0xccc6bb, roughness: 0.80, metalness: 0.04 }),
+    plinthDark: new THREE.MeshStandardMaterial({ color: 0x5a5650, roughness: 0.88, metalness: 0.04 }),
     rubbleStone: new THREE.MeshStandardMaterial({ map: rubbleStoneTex, roughness: 0.88, metalness: 0.03 }),
     greenRoof: new THREE.MeshStandardMaterial({ map: makeGridTex('#4b8c32', 'rgba(42,88,26,0.16)', 12, 12, 18, 256), roughness: 0.94 }),
-    roofPath: new THREE.MeshStandardMaterial({ map: makeGridTex('#cfd2d5', 'rgba(110,116,122,0.34)', 8, 8, 12, 256), roughness: 0.82 }),
-    courtPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#c4beb2', 'rgba(92,88,80,0.30)', 8, 8, 14, 256), roughness: 0.84 }),
-    darkGlass: new THREE.MeshStandardMaterial({ color: 0x223642, emissive: 0x3f2f1c, emissiveIntensity: 0.16, roughness: 0.14, metalness: 0.76, envMap: SHARED_SKY_ENV, envMapIntensity: 1.4 }),
-    museumGlass: new THREE.MeshStandardMaterial({ color: 0x4b707d, emissive: 0x4e3a20, emissiveIntensity: 0.22, roughness: 0.12, metalness: 0.72, transparent: true, opacity: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.45 }),
-    wellGlass: new THREE.MeshStandardMaterial({ color: 0x9ec6d4, emissive: 0x403524, emissiveIntensity: 0.16, roughness: 0.14, metalness: 0.62, transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 1.3 }),
-    steelDark: new THREE.MeshStandardMaterial({ color: 0x343c44, roughness: 0.38, metalness: 0.76 }),
-    railMetal: new THREE.MeshStandardMaterial({ color: 0x7e8891, roughness: 0.34, metalness: 0.72 }),
+    roofPath: new THREE.MeshStandardMaterial({ map: makeGridTex('#ccc8c0', 'rgba(104,102,98,0.34)', 8, 8, 12, 256), roughness: 0.82 }),
+    courtPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#c2bbb0', 'rgba(88,82,74,0.30)', 8, 8, 14, 256), roughness: 0.84 }),
+    darkGlass: new THREE.MeshStandardMaterial({ color: 0x2a3b47, emissive: 0x5c4222, emissiveIntensity: 0.16, roughness: 0.16, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 0.96 }),
+    museumGlass: new THREE.MeshStandardMaterial({ color: 0x4b6a76, emissive: 0x624624, emissiveIntensity: 0.22, roughness: 0.16, metalness: 0.62, transparent: true, opacity: 0.84, envMap: SHARED_SKY_ENV, envMapIntensity: 1.02 }),
+    wellGlass: new THREE.MeshStandardMaterial({ color: 0x90b5c2, emissive: 0x4e3b24, emissiveIntensity: 0.16, roughness: 0.18, metalness: 0.56, transparent: true, opacity: 0.74, envMap: SHARED_SKY_ENV, envMapIntensity: 0.92 }),
+    steelDark: new THREE.MeshStandardMaterial({ color: 0x343940, roughness: 0.38, metalness: 0.74 }),
+    railMetal: new THREE.MeshStandardMaterial({ color: 0x7c8288, roughness: 0.36, metalness: 0.70 }),
     woodDoor: new THREE.MeshStandardMaterial({ color: 0x8b4c24, roughness: 0.72 }),
-    boardArt: new THREE.MeshStandardMaterial({ color: 0xe2e7eb, roughness: 0.65 }),
+    boardArt: new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.68 }),
     vineGreen: new THREE.MeshStandardMaterial({ color: 0x336524, roughness: 0.92 }),
-    flowerRed: new THREE.MeshStandardMaterial({ color: 0x912832, roughness: 0.88 }),
-    flowerYellow: new THREE.MeshStandardMaterial({ color: 0xd9c236, roughness: 0.88 }),
-    curbRed: new THREE.MeshStandardMaterial({ color: 0x9c5a44, roughness: 0.82 }),
+    flowerRed: new THREE.MeshStandardMaterial({ color: 0x8f3432, roughness: 0.88 }),
+    flowerYellow: new THREE.MeshStandardMaterial({ color: 0xd4b93a, roughness: 0.88 }),
+    curbRed: new THREE.MeshStandardMaterial({ color: 0x94523e, roughness: 0.82 }),
     sculptureStone: new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: 0.84 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x5c4938, roughness: 0.90 }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x3b762d, roughness: 0.85 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffd782, emissiveIntensity: 0.62, roughness: 0.25 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffcf78, emissiveIntensity: 0.58, roughness: 0.26 }),
     mainSign: new THREE.MeshStandardMaterial({ map: mainSignTex, transparent: true, alphaTest: 0.05, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }),
     museumSign: new THREE.MeshStandardMaterial({ map: museumSignTex, transparent: true, alphaTest: 0.05, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }),
     artLogo: new THREE.MeshStandardMaterial({ map: artLogoTex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, roughness: 0.4 }),
@@ -203,6 +203,7 @@ function buildArtCollegeLOD2(artConfig) {
   const mainSignPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 1.95), mats.mainSign);
   mainSignPlane.position.set(-6.3, 3.05, -9.84);
   mainSignPlane.rotation.y = Math.PI;
+  mainSignPlane.receiveShadow = true;
   group.add(mainSignPlane);
 
   const vines = [];
@@ -271,6 +272,7 @@ function buildArtCollegeLOD2(artConfig) {
   const sigX = -21.2, sigY = slY0 + ((sigX - slX0) / (slX1 - slX0)) * (slY1 - slY0) + 1.35;
   slopeSignPl.position.set(sigX, sigY, -2.6);
   slopeSignPl.rotation.y = -Math.PI / 2;
+  slopeSignPl.receiveShadow = true;
   slopeSignPl.userData = { info: `${infoBase}<br>子构件: 斜坡端头白色立体字雕塑标识 (COLLEGE of ARTS)` };
   group.add(slopeSignPl);
   addBox(-17.8, -16.8, slY0 + 2.4, slY0 + 3.4, -6.5, 1.2, mats.vineGreen, '斜坡顶背景绿篱');
@@ -333,7 +335,8 @@ function buildArtCollegeLOD2(artConfig) {
   }
   const artLogoA = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.90), mats.artLogo);
   artLogoA.position.set((ctX0 + ctX1) * 0.5, (openBotY + openTopY) * 0.5 + 0.25, (ctZ0 + ctZ1) * 0.5);
-  const artLogoB = artLogoA.clone(); artLogoB.rotation.y = Math.PI / 2;
+  artLogoA.receiveShadow = true;
+  const artLogoB = artLogoA.clone(); artLogoB.rotation.y = Math.PI / 2; artLogoB.receiveShadow = true;
   artLogoA.userData = { info: `${infoBase}<br>子构件: 钟楼顶层四面镂空“ART”艺术标识` };
   group.add(artLogoA, artLogoB);
 
@@ -418,6 +421,7 @@ function buildArtCollegeLOD2(artConfig) {
   const musSignPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.2), mats.museumSign);
   musSignPlane.position.set(mX1 - 2.9, roofY - 0.15, mZ0 - 0.06);
   musSignPlane.rotation.y = Math.PI;
+  musSignPlane.receiveShadow = true;
   group.add(musSignPlane);
 
   addBox(9.8, 10.6, elevY, elevY + 1.35, -12.3, -11.6, mats.sculptureStone, '美术馆门前石质艺术人物胸像雕塑');
