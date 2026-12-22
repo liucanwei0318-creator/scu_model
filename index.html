@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>四川大学江安校区 — 测绘级 OSM + 原版 LOD3 精细 3D 校园场景</title>
+  <title>四川大学 · 江安校区 3D 实景精雕图鉴</title>
   <link rel="stylesheet" href="css/ui.css" />
 </head>
 <body>
   <div class="app-shell">
     <div id="canvas-container"></div>
+    <div id="pin-layer" aria-label="地标悬浮标注"></div>
     <div id="maps-pane">
       <div class="maps-badge">Google Maps 卫星实景联动对照（点击地图跳移 3D 视点）</div>
       <div id="google-map"></div>
@@ -16,41 +17,80 @@
     </div>
   </div>
 
-  <div class="hud-panel" id="hud-panel">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
-      <div class="hud-title" style="margin-bottom:0;">四川大学江安校区 · 测绘级 3D 全景</div>
-      <button id="btn-hud-collapse" style="padding:2px 7px;font-size:10px;">收起</button>
+  <!-- Top floating glass-pill bars (final+ vibe-coding layout) -->
+  <header class="hud-top">
+    <div class="brand-bar">
+      <div class="brand-badge">川大</div>
+      <div class="brand-text">
+        <div class="brand-title">四川大学 · 江安校区</div>
+        <div class="brand-sub">
+          <span>30.559°N · 103.999°E · 1u = 1m</span>
+          <span class="sub-dot">·</span>
+          <span class="season-tag" id="spec-season">夏荷 · 晴白</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button class="tool-btn" id="btn-toggle-dir" type="button">地标目录</button>
+        <button class="tool-btn" id="btn-toggle-maps" type="button">卫星对照</button>
+      </div>
     </div>
-    <div id="hud-body">
-    <div class="hud-sub">
-      真实 OSM WGS-84 矢量 + <strong>10 大 LOD3 精模（含 55m 交叉学科重建）</strong><br>
-      比例 <strong>1u = 1m</strong> · 原点 30.55900°N, 103.99850°E (480m)
+
+    <div class="env-bar">
+      <div class="seg-group" id="season-group" role="group" aria-label="四季"></div>
+      <div class="seg-group" id="light-group" role="group" aria-label="天光"></div>
+      <div class="v-sep"></div>
+      <button class="tool-btn active" id="btn-pins" type="button">标注</button>
+      <button class="tool-btn" id="btn-flight" type="button">飞行</button>
+      <button class="tool-btn" id="btn-stroll" type="button">漫步</button>
+      <button class="tool-btn" id="btn-orbit" type="button">环绕</button>
+      <div class="v-sep"></div>
+      <div class="compass-box" id="compass-box" title="正北指向 (-Z)">
+        <span class="compass-arrow">▲ N</span>
+        <span class="compass-sub">-Z</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible left drawer (CLOSED by default for unobstructed 3D canvas) -->
+  <aside class="explorer-panel" id="explorer-panel" aria-label="地标目录与图层">
+    <div class="exp-head">
+      <span class="exp-title">地标目录与图层</span>
+      <button class="card-close" id="btn-explorer-close" type="button" aria-label="关闭目录">×</button>
     </div>
 
-    <button id="btn-toggle-maps" class="btn-sync">开启 Google Maps 卫星实景联动对照</button>
-
-    <div class="section-label">图层控制 (Layers)</div>
-    <label class="layer-item"><input type="checkbox" id="chk-heroes" checked /><span class="swatch" style="background:#c48462"></span>LOD3 精模（图/桥/艺/综/一教/青春广场/东门/南门/交叉）</label>
-    <label class="layer-item"><input type="checkbox" id="chk-buildings" checked /><span class="swatch" style="background:#d7dcdf"></span>OSM 实测建筑群（114 栋彩绘立面 + 83 栋院楼铭牌）</label>
-    <label class="layer-item"><input type="checkbox" id="chk-water" checked /><span class="swatch" style="background:#2d6d82"></span>实测水系与长廊（明远湖/江安河/水道）</label>
-    <label class="layer-item"><input type="checkbox" id="chk-roads" checked /><span class="swatch" style="background:#52585f"></span>实测路网（203 条道路/步道）</label>
-    <label class="layer-item"><input type="checkbox" id="chk-sports" checked /><span class="swatch" style="background:#c2543c"></span>运动场与公园绿地（15 处实测轮廓）</label>
-    <label class="layer-item"><input type="checkbox" id="chk-hills" checked /><span class="swatch" style="background:#3f7a31"></span>不高山 (495m) 与湖畔土丘</label>
-    <label class="layer-item"><input type="checkbox" id="chk-trees" checked /><span class="swatch" style="background:#c9a82b"></span>林木与长廊银杏树阵</label>
-    <label class="layer-item"><input type="checkbox" id="chk-grid" /><span class="swatch" style="background:#94a3b8"></span>100m 米制参考网格</label>
-
-    <div class="section-label">视角预设 (Camera Presets)</div>
-    <div id="preset-buttons" class="btn-grid"></div>
+    <div class="dir-search-wrap">
+      <input class="dir-search" id="landmark-search" type="text" placeholder="搜索地标、学院或桥梁…" autocomplete="off" />
+      <div class="search-results" id="search-results" role="listbox"></div>
     </div>
-  </div>
 
-  <div class="compass-box" id="compass-box">
-    ▲ N (-Z)<br>
-    <span style="font-weight:400;font-size:10px;color:#64748b;">1u = 1m · +X 东</span>
-  </div>
+    <div class="exp-scroll">
+      <div class="dir-body" id="dir-body"></div>
 
-  <div class="info-card" id="info-card">
-    <strong>交互提示：</strong>左键旋转 · 右键平移 · 滚轮缩放。点击任意建筑、水系、道路或<strong>不高山</strong>查看真实 OSM 名称、米制坐标、WGS-84 经纬度与海拔。
+      <details class="layer-fold">
+        <summary class="layer-fold-title">图层控制</summary>
+        <div class="layer-list">
+          <label class="layer-item"><input type="checkbox" id="chk-heroes" checked /><span class="swatch" style="background:#b97a56"></span>LOD3 精模（10 处地标与桥梁）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-buildings" checked /><span class="swatch" style="background:#cfc5b6"></span>OSM 建筑群（114 栋 + 83 铭牌）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-water" checked /><span class="swatch" style="background:#2d6e84"></span>水系与长廊（明远湖/江安河/水道）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-roads" checked /><span class="swatch" style="background:#52585f"></span>实测路网（203 条道路/步道）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-sports" checked /><span class="swatch" style="background:#c2543c"></span>运动场与公园绿地</label>
+          <label class="layer-item"><input type="checkbox" id="chk-hills" checked /><span class="swatch" style="background:#3f7a31"></span>不高山 (495m) 与土丘</label>
+          <label class="layer-item"><input type="checkbox" id="chk-trees" checked /><span class="swatch" style="background:#c9a82b"></span>林木、垂柳与花境</label>
+          <label class="layer-item"><input type="checkbox" id="chk-grid" /><span class="swatch" style="background:#94a3b8"></span>100m 米制参考网格</label>
+        </div>
+      </details>
+
+      <div class="drawer-hint">WASD / 方向键 漫游 · Q / E 升降 · Shift 加速 · 拖拽/滚轮 环视</div>
+    </div>
+  </aside>
+
+  <!-- Minimalist 3-element floating right info card (CLOSED by default) -->
+  <section class="info-card" id="info-card" aria-live="polite"></section>
+
+  <!-- Bottom floating atmospheric caption + horizontal dock -->
+  <div class="bottom-hud">
+    <div class="caption" id="caption">夏荷晴白 · 1u = 1m 测绘级 OSM 矢量化校园 + 10 大 LOD3 地标精模</div>
+    <nav class="dock" id="preset-buttons" aria-label="视角预设"></nav>
   </div>
 
   <!-- 1. Local Three.js core & OrbitControls (zero external CDN) -->
@@ -61,7 +101,7 @@
   <script src="data/campusData.js"></script>
   <script src="js/sharedMaterials.js"></script>
 
-  <!-- 3. User's ORIGINAL 8 handcrafted LOD3 hero building modules (migrated intact!) -->
+  <!-- 3. Handcrafted LOD3 hero building & bridge modules (10 total) -->
   <script src="js/lod3/library.js"></script>
   <script src="js/lod3/bridge.js"></script>
   <script src="js/lod3/baishiBridge.js"></script>
@@ -91,25 +131,30 @@
     scene.background = new THREE.Color(0xd7e6f5);
     scene.fog = new THREE.FogExp2(0xdce8f4, 0.00018);
 
-    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 1.0, 7500);
+    // Near/far ratio tightened + logarithmicDepthBuffer to eliminate zoomed-out Z-fighting flicker
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 2.5, 5200);
     camera.position.set(-480, 680, 920);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+      logarithmicDepthBuffer: true
+    });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.0;
     renderer.outputEncoding = THREE.sRGBEncoding;
     container.appendChild(renderer.domElement);
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    controls.dampingFactor = 0.065;
     controls.maxPolarAngle = Math.PI / 2 - 0.025;
     controls.minDistance = 16;
-    controls.maxDistance = 3200;
+    controls.maxDistance = 3000;
     controls.target.set(-40, 0, -60);
     controls.update();
 
@@ -119,7 +164,7 @@
     metricGrid.visible = false;
     scene.add(metricGrid);
 
-    // Build real OSM infrastructure, buildings, and migrated original LOD3 heroes
+    // Build real OSM infrastructure, buildings, and migrated LOD3 heroes
     const infra = buildCampusInfra();
     scene.add(infra.groundGroup, infra.waterGroup, infra.roadsGroup, infra.sportsGroup, infra.hillsGroup, infra.treesGroup);
 
