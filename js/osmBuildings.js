@@ -319,10 +319,13 @@ function buildOSMBuildings() {
     return Math.abs(h);
   }
 
+  // Skip OSM buildings replaced by dedicated migrated LOD3 hero modules (一教A/B/C/D & 西园一餐厅、小吃城)
+  const REPLACED_BY_HERO_IDS = new Set([604436540, 604436541, 604436542, 604436543, 599571305]);
+
   let labIdx = 0;
   let eastIdx = 0;
   for (const b of D.buildings) {
-    if (b.replacedByHero) continue;
+    if (b.replacedByHero || REPLACED_BY_HERO_IDS.has(b.id)) continue;
     if (!b.outer || b.outer.length < 3) continue;
 
     const name = b.name || "";

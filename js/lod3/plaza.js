@@ -35,35 +35,42 @@ function buildYouthPlazaLOD2(plazaConfig) {
   })();
 
   const mats = {
-    outerPave: new THREE.MeshStandardMaterial({ map: outerTex, roughness: 0.78, metalness: 0.04 }),
-    innerPave: new THREE.MeshStandardMaterial({ map: innerTex, roughness: 0.76, metalness: 0.03 }),
-    curb: new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.75, metalness: 0.05 }),
+    outerPave: new THREE.MeshStandardMaterial({ map: outerTex, roughness: 0.80, metalness: 0.04 }),
+    innerPave: new THREE.MeshStandardMaterial({ map: innerTex, roughness: 0.78, metalness: 0.03 }),
+    curb: new THREE.MeshStandardMaterial({ color: 0xbcb7ae, roughness: 0.76, metalness: 0.05 }),
     lawn: new THREE.MeshStandardMaterial({ color: 0x4b7d31, roughness: 0.92 }),
     flowerRed: new THREE.MeshStandardMaterial({ color: 0xb32d29, roughness: 0.85 }),
     shrubMix: new THREE.MeshStandardMaterial({ color: 0x455c2b, roughness: 0.88 }),
-    stoneBench: new THREE.MeshStandardMaterial({ color: 0xcfd4d9, roughness: 0.68, metalness: 0.06 }),
-    lampMast: new THREE.MeshStandardMaterial({ color: 0x245448, roughness: 0.42, metalness: 0.55 }),
-    lampGlobe: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c8, emissiveIntensity: 0.55, roughness: 0.2 }),
+    stoneBench: new THREE.MeshStandardMaterial({ color: 0xc9c4ba, roughness: 0.70, metalness: 0.05 }),
+    lampMast: new THREE.MeshStandardMaterial({ color: 0x24483e, roughness: 0.42, metalness: 0.58 }),
+    lampGlobe: new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.22 }),
     treeTrunk: new THREE.MeshStandardMaterial({ color: 0x5c4b3b, roughness: 0.9 }),
     treeStake: new THREE.MeshStandardMaterial({ color: 0x876c4d, roughness: 0.88 }),
     treeLeaf: new THREE.MeshStandardMaterial({ color: 0x3b762d, roughness: 0.85 }),
-    canteenRoof: new THREE.MeshStandardMaterial({ color: 0x3a78bc, roughness: 0.38, metalness: 0.52, envMap: SHARED_SKY_ENV, envMapIntensity: 0.95 }),
-    canteenRib: new THREE.MeshStandardMaterial({ color: 0x215088, roughness: 0.42, metalness: 0.60 }),
-    canteenCream: new THREE.MeshStandardMaterial({ color: 0xedeae2, roughness: 0.72, metalness: 0.04 }),
-    canteenCol: new THREE.MeshStandardMaterial({ color: 0xd3dad6, roughness: 0.55, metalness: 0.12 }),
-    canteenGlass: new THREE.MeshStandardMaterial({ color: 0x9ec9be, roughness: 0.14, metalness: 0.65, transparent: true, opacity: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.35 }),
-    canteenPortal: new THREE.MeshStandardMaterial({ color: 0xd7dbde, roughness: 0.62, metalness: 0.08 }),
-    canteenDoor: new THREE.MeshStandardMaterial({ color: 0x1b262c, emissive: 0x2e2315, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.55 }),
-    canteenFloorWarm: new THREE.MeshStandardMaterial({ color: 0xecd2a8, emissive: 0x453218, emissiveIntensity: 0.28, roughness: 0.8 }),
-    annexCoral: new THREE.MeshStandardMaterial({ color: 0xd97355, roughness: 0.70, metalness: 0.04 }),
+    canteenRoof: new THREE.MeshStandardMaterial({ color: 0x366fa8, roughness: 0.40, metalness: 0.48, envMap: SHARED_SKY_ENV, envMapIntensity: 0.90 }),
+    canteenRib: new THREE.MeshStandardMaterial({ color: 0x204878, roughness: 0.42, metalness: 0.60 }),
+    canteenCream: new THREE.MeshStandardMaterial({ color: 0xe6dfd2, roughness: 0.74, metalness: 0.04 }),
+    canteenCol: new THREE.MeshStandardMaterial({ color: 0xcbc7be, roughness: 0.58, metalness: 0.10 }),
+    canteenGlass: new THREE.MeshStandardMaterial({ color: 0x52827c, emissive: 0x624a28, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.62, transparent: true, opacity: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.02 }),
+    canteenPortal: new THREE.MeshStandardMaterial({ color: 0xcbc7be, roughness: 0.64, metalness: 0.08 }),
+    canteenDoor: new THREE.MeshStandardMaterial({ color: 0x1b262c, emissive: 0x5c4220, emissiveIntensity: 0.0, roughness: 0.25, metalness: 0.55 }),
+    canteenFloorWarm: new THREE.MeshStandardMaterial({ color: 0xecd2a8, emissive: 0x705024, emissiveIntensity: 0.0, roughness: 0.8 }),
+    annexCoral: new THREE.MeshStandardMaterial({ color: 0xd4674a, roughness: 0.72, metalness: 0.04 }),
     annexRedStrip: new THREE.MeshStandardMaterial({ color: 0x9e2f2b, roughness: 0.65 }),
-    annexBayGlass: new THREE.MeshStandardMaterial({ color: 0x2f608d, roughness: 0.12, metalness: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.45 }),
-    canteenSign: new THREE.MeshStandardMaterial({ map: canteenSignTex, transparent: true, alphaTest: 0.05, roughness: 0.3, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 })
+    annexBayGlass: new THREE.MeshStandardMaterial({ color: 0x2f608d, emissive: 0x544024, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.08 }),
+    canteenSign: new THREE.MeshStandardMaterial({ map: canteenSignTex, transparent: true, alphaTest: 0.05, emissive: 0xd49a34, emissiveIntensity: 0.08, roughness: 0.3, metalness: 0.72, polygonOffset: true, polygonOffsetFactor: -2 })
   };
+  mats.lampGlobe.userData.isLampGlobe = true;
+  mats.canteenSign.userData.isLampGlobe = true;
+  mats.canteenGlass.userData.isWindowEmissive = true;
+  mats.canteenDoor.userData.isWindowEmissive = true;
+  mats.canteenFloorWarm.userData.isWindowEmissive = true;
+  mats.annexBayGlass.userData.isWindowEmissive = true;
 
   const dummy = new THREE.Object3D();
   const plazaGroup = new THREE.Group();
   plazaGroup.position.set(px, 0, pz);
+  if (plazaConfig.plazaScale) plazaGroup.scale.setScalar(plazaConfig.plazaScale);
   rootGroup.add(plazaGroup);
   const plazaInfo = `<strong>【核心广场 LOD3】青春广场 (Youth Plaza)</strong><br>锚点: (${px}, ${pz}) | 半径: ${outerR}u | 双色铺装 + 11 座石墩斜凳花坛 + 高杆多球灯 + 外环林带`;
 
@@ -76,11 +83,13 @@ function buildYouthPlazaLOD2(plazaConfig) {
   const apronGroup = new THREE.Group();
   apronGroup.rotation.y = courtRotRad;
   plazaGroup.add(apronGroup);
-  const apronMesh = new THREE.Mesh(new THREE.BoxGeometry(28.5, elevY + 0.10, 14.5), mats.outerPave);
-  apronMesh.position.set(-2.5, (elevY - 0.10) * 0.5, -21.0);
-  apronMesh.receiveShadow = true;
-  apronMesh.userData = { info: `${plazaInfo}<br>北侧衔接西园一餐厅门前广场` };
-  apronGroup.add(apronMesh);
+  if (plazaConfig.includeApron !== false) {
+    const apronMesh = new THREE.Mesh(new THREE.BoxGeometry(28.5, elevY + 0.10, 14.5), mats.outerPave);
+    apronMesh.position.set(-2.5, (elevY - 0.10) * 0.5, -21.0);
+    apronMesh.receiveShadow = true;
+    apronMesh.userData = { info: `${plazaInfo}<br>北侧衔接西园一餐厅门前广场` };
+    apronGroup.add(apronMesh);
+  }
 
   const cSize = plazaConfig.courtSize || 16.0;
   const innerCourt = new THREE.Mesh(new THREE.BoxGeometry(cSize, 0.04, cSize), mats.innerPave);
@@ -148,17 +157,17 @@ function buildYouthPlazaLOD2(plazaConfig) {
     [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].forEach(([ox, oz]) => {
       const p = new THREE.Mesh(pG, mats.lampMast); p.position.set(ox, 2.6, oz); p.castShadow = true; lg.add(p);
     });
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.45, 8), mats.lampMast); b.position.y = 0.22;
-    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.04, 1.0, 6), mats.lampMast); sp.position.y = 5.4; lg.add(b, sp);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.45, 8), mats.lampMast); b.position.y = 0.22; b.castShadow = true; b.receiveShadow = true;
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.04, 1.0, 6), mats.lampMast); sp.position.y = 5.4; sp.castShadow = true; sp.receiveShadow = true; lg.add(b, sp);
     const glG = new THREE.SphereGeometry(0.16, 10, 8), armG = new THREE.CylinderGeometry(0.018, 0.018, 0.72, 5);
     [{ y: 3.45, r: 0.55, r0: 0 }, { y: 4.15, r: 0.46, r0: Math.PI / 4 }, { y: 4.78, r: 0.36, r0: 0 }].forEach(tr => {
       for (let k = 0; k < 4; k++) {
         const a = tr.r0 + (k / 4) * Math.PI * 2, arm = new THREE.Mesh(armG, mats.lampMast);
-        arm.position.set(Math.cos(a) * tr.r * 0.5, tr.y, Math.sin(a) * tr.r * 0.5); arm.rotation.z = Math.PI / 2; arm.rotation.y = -a;
-        const gl = new THREE.Mesh(glG, mats.lampGlobe); gl.position.set(Math.cos(a) * tr.r, tr.y + 0.14, Math.sin(a) * tr.r); lg.add(arm, gl);
+        arm.position.set(Math.cos(a) * tr.r * 0.5, tr.y, Math.sin(a) * tr.r * 0.5); arm.rotation.z = Math.PI / 2; arm.rotation.y = -a; arm.castShadow = true; arm.receiveShadow = true;
+        const gl = new THREE.Mesh(glG, mats.lampGlobe); gl.position.set(Math.cos(a) * tr.r, tr.y + 0.14, Math.sin(a) * tr.r); gl.castShadow = false; gl.receiveShadow = true; lg.add(arm, gl);
       }
     });
-    const topG = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), mats.lampGlobe); topG.position.y = 5.10; lg.add(topG);
+    const topG = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), mats.lampGlobe); topG.position.y = 5.10; topG.receiveShadow = true; lg.add(topG);
     plazaGroup.add(lg);
   }
   addMultiGlobeLantern(15.2, -0.8);
@@ -199,6 +208,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
   const cA = plazaConfig.canteenAnchor, canteenGroup = new THREE.Group();
   canteenGroup.position.set(cA.x, 0, cA.z);
   canteenGroup.rotation.y = THREE.MathUtils.degToRad(cA.rotDeg);
+  if (cA.scale) canteenGroup.scale.setScalar(cA.scale);
   rootGroup.add(canteenGroup);
   const cInfo = `<strong>【核心地标 LOD3】西园一餐厅及左翼连廊建筑</strong><br>锚点: (${cA.x}, ${cA.z}), 朝向: ${cA.rotDeg}° | 扇形蓝金属屋面 + 2层通高玻璃幕墙 + 3 门廊 + 橙红斜窗副楼`;
   const addCB = (x0, x1, y0, y1, z0, z1, mat, lbl) => {
@@ -212,10 +222,11 @@ function buildYouthPlazaLOD2(plazaConfig) {
   addCB(-7.4, 13.0, elevY, 8.0, -7.0, 0.5, mats.canteenCream, '主餐厅乳白高层背景体块');
   addCB(-9.5, -7.4, elevY, 7.6, -5.8, 2.2, mats.canteenCream, '「西園一餐廳」竖向招牌墙墩');
   const sPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 4.2), mats.canteenSign);
-  sPlane.position.set(-8.45, 4.95, 2.23); canteenGroup.add(sPlane);
+  sPlane.position.set(-8.45, 4.95, 2.23); sPlane.receiveShadow = true; canteenGroup.add(sPlane);
   addCB(-7.2, 12.8, 8.38, 8.46, 0.25, 0.35, mats.canteenCol, '主楼屋顶女儿墙扶手');
   const rPostXs = []; for (let x = -7.0; x <= 12.6; x += 1.4) rPostXs.push(x);
   const rpI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), mats.canteenCol, rPostXs.length);
+  rpI.castShadow = true; rpI.receiveShadow = true;
   rPostXs.forEach((rx, i) => { dummy.position.set(rx, 8.20, 0.30); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); rpI.setMatrixAt(i, dummy.matrix); });
   rpI.instanceMatrix.needsUpdate = true; canteenGroup.add(rpI);
 
@@ -223,7 +234,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
   const intSh = new THREE.Shape(); intSh.absellipse(0, 0, fanRx - 0.35, fanRz - 0.35, Math.PI, Math.PI * 2, false, 0); intSh.closePath();
   const intG = new THREE.ExtrudeGeometry(intSh, { depth: 0.24, bevelEnabled: false, curveSegments: 24 }); intG.rotateX(-Math.PI / 2);
   const int2F = new THREE.Mesh(intG, mats.canteenFloorWarm); int2F.position.set(fanCx, 2.75, fanCz); int2F.receiveShadow = true; canteenGroup.add(int2F);
-  const esc = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 4.2), mats.canteenDoor); esc.position.set(fanCx + 0.5, 1.55, fanCz + 5.8); esc.rotation.x = THREE.MathUtils.degToRad(-32); canteenGroup.add(esc);
+  const esc = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 4.2), mats.canteenDoor); esc.position.set(fanCx + 0.5, 1.55, fanCz + 5.8); esc.rotation.x = THREE.MathUtils.degToRad(-32); esc.castShadow = true; esc.receiveShadow = true; canteenGroup.add(esc);
 
   const buildEllShell = (rx, rz, thk, yB, yT, segs) => {
     const pos = [], uvs = [], idx = [];
@@ -234,11 +245,14 @@ function buildYouthPlazaLOD2(plazaConfig) {
     for (let i = 0; i < segs; i++) { const b = i * 4, n = (i + 1) * 4; idx.push(b, n, n + 1, b, n + 1, b + 1, b + 2, n + 3, n + 2, b + 2, b + 3, n + 3, b + 1, n + 1, n + 3, b + 1, n + 3, b + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
   };
-  canteenGroup.add(new THREE.Mesh(buildEllShell(fanRx + 0.1, fanRz + 0.1, 0.35, elevY, elevY + 0.25, 32), mats.canteenDoor));
+  const baseArc = new THREE.Mesh(buildEllShell(fanRx + 0.1, fanRz + 0.1, 0.35, elevY, elevY + 0.25, 32), mats.canteenDoor);
+  baseArc.castShadow = true; baseArc.receiveShadow = true; canteenGroup.add(baseArc);
   const glArc = new THREE.Mesh(buildEllShell(fanRx - 0.1, fanRz - 0.1, 0.12, elevY + 0.25, 5.32, 36), mats.canteenGlass);
+  glArc.castShadow = true; glArc.receiveShadow = true;
   glArc.userData = { info: `${cInfo}<br>子构件: 两层通高弧形反光玻璃幕墙` }; canteenGroup.add(glArc);
   const band2F = new THREE.Mesh(buildEllShell(fanRx + 0.04, fanRz + 0.04, 0.22, 2.70, 2.94, 36), mats.canteenCol);
-  const topFsc = new THREE.Mesh(buildEllShell(fanRx + 0.55, fanRz + 0.55, 0.65, 5.26, 5.52, 36), mats.canteenRib); topFsc.castShadow = true;
+  band2F.castShadow = true; band2F.receiveShadow = true;
+  const topFsc = new THREE.Mesh(buildEllShell(fanRx + 0.55, fanRz + 0.55, 0.65, 5.26, 5.52, 36), mats.canteenRib); topFsc.castShadow = true; topFsc.receiveShadow = true;
   canteenGroup.add(band2F, topFsc);
 
   const colI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.20, 5.10, 10), mats.canteenCol, 9);
@@ -251,6 +265,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
   colI.instanceMatrix.needsUpdate = true; canteenGroup.add(colI);
 
   const mulI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 5.05, 0.14), mats.canteenCol, 27);
+  mulI.castShadow = true; mulI.receiveShadow = true;
   for (let i = 1; i < 28; i++) {
     const a = (i / 28) * Math.PI, mx = fanCx + Math.cos(a) * (fanRx - 0.03), mz = fanCz + Math.sin(a) * (fanRz - 0.03);
     dummy.position.set(mx, elevY + 2.68, mz); dummy.rotation.set(0, Math.atan2(-(Math.cos(a) * fanRz), -Math.sin(a) * fanRx), 0);
@@ -268,6 +283,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
   fanRoof.castShadow = true; fanRoof.receiveShadow = true; fanRoof.userData = { info: `${cInfo}<br>子构件: 蓝灰色放射状金属坡屋顶` }; canteenGroup.add(fanRoof);
 
   const ribI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.08, 1.0), mats.canteenRib, 23);
+  ribI.castShadow = true; ribI.receiveShadow = true;
   for (let i = 0; i < 23; i++) {
     const a = (i / 22) * Math.PI, pO = new THREE.Vector3(fanCx + Math.cos(a) * (fanRx + 0.54), 5.50, fanCz + Math.sin(a) * (fanRz + 0.54)), pI = new THREE.Vector3(fanCx + Math.cos(a) * 1.4, 7.37, fanCz + Math.sin(a) * 1.4);
     dummy.position.copy(pO).add(pI).multiplyScalar(0.5); dummy.lookAt(pI); dummy.scale.set(1, 1, pI.distanceTo(pO)); dummy.updateMatrix(); ribI.setMatrixAt(i, dummy.matrix);
@@ -282,7 +298,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
     const pR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.95, 0.75), mats.canteenPortal); pR.position.set(1.12, 0.975, 0.25);
     const pT = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.34, 0.78), mats.canteenPortal); pT.position.set(0, 1.92, 0.25);
     const dr = new THREE.Mesh(new THREE.BoxGeometry(1.96, 1.72, 0.14), mats.canteenDoor); dr.position.set(0, 0.86, 0.05);
-    [pL, pR, pT].forEach(m => { m.castShadow = true; m.receiveShadow = true; }); p.add(pL, pR, pT, dr); canteenGroup.add(p);
+    [pL, pR, pT, dr].forEach(m => { m.castShadow = true; m.receiveShadow = true; }); p.add(pL, pR, pT, dr); canteenGroup.add(p);
   });
 
   addCB(-13.2, -9.2, elevY, 0.35, -4.4, 2.2, mats.canteenCream, '连接连廊一层平台');
@@ -298,7 +314,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
   const addBay = (x0, x1, yB, yT, zB, zPB, zPT) => {
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute([x0, yB, zPB, x1, yB, zPB, x1, yT, zPT, x0, yT, zPT], 3));
     fg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); fg.setIndex([0, 1, 2, 0, 2, 3]); fg.computeVertexNormals();
-    const gm = new THREE.Mesh(fg, mats.annexBayGlass); gm.castShadow = true; gm.userData = { info: `${cInfo}<br>子构件: 橙红副楼斜向突出蓝玻窗盒` }; canteenGroup.add(gm);
+    const gm = new THREE.Mesh(fg, mats.annexBayGlass); gm.castShadow = true; gm.receiveShadow = true; gm.userData = { info: `${cInfo}<br>子构件: 橙红副楼斜向突出蓝玻窗盒` }; canteenGroup.add(gm);
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([x0, yB, zB, x1, yB, zB, x1, yT, zB, x0, yT, zB, x0, yB, zPB, x1, yB, zPB, x1, yT, zPT, x0, yT, zPT], 3));
     sg.setIndex([0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 3, 7, 6, 3, 6, 2, 0, 1, 5, 0, 5, 4]); sg.computeVertexNormals();
     const sm = new THREE.Mesh(sg, mats.canteenPortal); sm.castShadow = true; sm.receiveShadow = true; canteenGroup.add(sm);

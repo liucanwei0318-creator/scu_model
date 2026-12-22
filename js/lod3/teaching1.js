@@ -42,28 +42,48 @@ function buildFirstTeachingComplexLOD2(complexConfig) {
     return t;
   })();
 
+  const winEmissiveTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, 256, 256);
+    const cols = 4, rows = 4, cw = 64, rh = 64;
+    let s = 4817;
+    const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+      if (rand() < 0.44) continue;
+      const a = 0.36 + rand() * 0.46;
+      ctx.fillStyle = `rgba(220, 164, 92, ${a.toFixed(2)})`;
+      ctx.fillRect(col * cw + 5, r * rh + 6, cw - 10, rh - 12);
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  })();
+
   const mats = {
-    concreteWhite: new THREE.MeshStandardMaterial({ map: makeGridTex('#e1e4e7', 'rgba(130,138,146,0.28)', 8, 8, 10, 256), roughness: 0.72, metalness: 0.05 }),
-    concreteLight: new THREE.MeshStandardMaterial({ map: makeGridTex('#d2d7dc', 'rgba(105,114,124,0.34)', 8, 6, 12, 256), roughness: 0.76, metalness: 0.05 }),
-    panelWhite: new THREE.MeshStandardMaterial({ map: makeGridTex('#eaedf0', 'rgba(120,128,136,0.36)', 6, 4, 8, 256), roughness: 0.52, metalness: 0.14 }),
+    concreteWhite: new THREE.MeshStandardMaterial({ map: makeGridTex('#dcd7ce', 'rgba(118,114,106,0.28)', 8, 8, 10, 256), roughness: 0.74, metalness: 0.04 }),
+    concreteLight: new THREE.MeshStandardMaterial({ map: makeGridTex('#cbc6bc', 'rgba(98,96,92,0.34)', 8, 6, 12, 256), roughness: 0.78, metalness: 0.04 }),
+    panelWhite: new THREE.MeshStandardMaterial({ map: makeGridTex('#e2ddd3', 'rgba(110,108,102,0.34)', 6, 4, 8, 256), roughness: 0.58, metalness: 0.08 }),
     brickRed: new THREE.MeshStandardMaterial({ map: makeGridTex('#bc5b45', 'rgba(72,28,20,0.36)', 12, 6, 22, 256), roughness: 0.74, metalness: 0.04 }),
-    yellowTile: new THREE.MeshStandardMaterial({ map: makeGridTex('#e4c85b', 'rgba(135,108,32,0.38)', 10, 10, 14, 256), roughness: 0.56, metalness: 0.08 }),
-    embankment: new THREE.MeshStandardMaterial({ map: makeGridTex('#61605d', 'rgba(32,32,30,0.52)', 8, 4, 20, 256), roughness: 0.90, metalness: 0.04 }),
+    yellowTile: new THREE.MeshStandardMaterial({ map: makeGridTex('#dcba4e', 'rgba(122,94,28,0.38)', 10, 10, 14, 256), roughness: 0.60, metalness: 0.06 }),
+    embankment: new THREE.MeshStandardMaterial({ map: makeGridTex('#57544f', 'rgba(30,28,26,0.52)', 8, 4, 20, 256), roughness: 0.90, metalness: 0.04 }),
     plazaPave: new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.84, metalness: 0.04 }),
-    courtDarkPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#656b70', 'rgba(40,44,48,0.35)', 10, 10, 16, 256), roughness: 0.86, metalness: 0.04 }),
-    windowGlass: new THREE.MeshStandardMaterial({ color: 0x263844, roughness: 0.14, metalness: 0.76, envMap: SHARED_SKY_ENV, envMapIntensity: 1.35 }),
-    curtainGlass: new THREE.MeshStandardMaterial({ color: 0x527a82, roughness: 0.12, metalness: 0.68, transparent: true, opacity: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.45 }),
-    skybridgeGlass: new THREE.MeshStandardMaterial({ color: 0x8fb5bf, roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.44, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25 }),
-    canopyGlass: new THREE.MeshStandardMaterial({ color: 0xb7cdd4, roughness: 0.24, metalness: 0.35, transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 1.05 }),
-    warmInterior: new THREE.MeshStandardMaterial({ color: 0x3b3022, emissive: 0x7c5424, emissiveIntensity: 0.48, roughness: 0.78 }),
-    steelGrey: new THREE.MeshStandardMaterial({ color: 0x6c7782, roughness: 0.42, metalness: 0.68 }),
-    steelDark: new THREE.MeshStandardMaterial({ color: 0x454f59, roughness: 0.45, metalness: 0.70 }),
-    redAccent: new THREE.MeshStandardMaterial({ color: 0xc9352e, roughness: 0.58, metalness: 0.08 }),
+    courtDarkPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#5e6266', 'rgba(36,38,40,0.36)', 10, 10, 16, 256), roughness: 0.86, metalness: 0.04 }),
+    windowGlass: new THREE.MeshStandardMaterial({ color: 0x263844, emissive: 0x624826, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 0.96 }),
+    curtainGlass: new THREE.MeshStandardMaterial({ color: 0x456e78, emissiveMap: winEmissiveTex, emissive: 0x8f6a38, emissiveIntensity: 0.0, roughness: 0.15, metalness: 0.64, transparent: true, opacity: 0.80, envMap: SHARED_SKY_ENV, envMapIntensity: 1.05 }),
+    skybridgeGlass: new THREE.MeshStandardMaterial({ color: 0x7fa5b0, emissive: 0x4d3c26, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.56, transparent: true, opacity: 0.48, envMap: SHARED_SKY_ENV, envMapIntensity: 0.95 }),
+    canopyGlass: new THREE.MeshStandardMaterial({ color: 0xaabfc6, roughness: 0.24, metalness: 0.35, transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 0.90 }),
+    warmInterior: new THREE.MeshStandardMaterial({ color: 0x3b3022, emissive: 0x7a5424, emissiveIntensity: 0.0, roughness: 0.78 }),
+    steelGrey: new THREE.MeshStandardMaterial({ color: 0x646c74, roughness: 0.42, metalness: 0.68 }),
+    steelDark: new THREE.MeshStandardMaterial({ color: 0x32373e, roughness: 0.40, metalness: 0.74 }),
+    redAccent: new THREE.MeshStandardMaterial({ color: 0xc2382f, roughness: 0.58, metalness: 0.08 }),
     lawn: new THREE.MeshStandardMaterial({ color: 0x487a31, roughness: 0.92 }),
     hedge: new THREE.MeshStandardMaterial({ color: 0x356426, roughness: 0.90 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x5b4838, roughness: 0.90 }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x3d752f, roughness: 0.85 })
   };
+  mats.windowGlass.userData.isWindowEmissive = true;
+  mats.curtainGlass.userData.isWindowEmissive = true;
+  mats.skybridgeGlass.userData.isWindowEmissive = true;
+  mats.warmInterior.userData.isWindowEmissive = true;
 
   const dummy = new THREE.Object3D();
 
@@ -145,14 +165,17 @@ function buildFirstTeachingComplexLOD2(complexConfig) {
     [audX0 + wallT - 0.04, audYb1 + floorT - 0.05, gZBot - 0.10], [audX1 - wallT + 0.04, audYb1 + floorT - 0.05, gZBot - 0.10], [audX1 - wallT + 0.04, audYt1 - roofT + 0.05, gZTop - 0.10], [audX0 + wallT - 0.04, audYt1 - roofT + 0.05, gZTop - 0.10],
     [audX0 + wallT - 0.04, audYb1 + floorT - 0.05, gZBot], [audX1 - wallT + 0.04, audYb1 + floorT - 0.05, gZBot], [audX1 - wallT + 0.04, audYt1 - roofT + 0.05, gZTop], [audX0 + wallT - 0.04, audYt1 - roofT + 0.05, gZTop]
   ], 0.5), mats.curtainGlass);
+  frontGlassMesh.castShadow = true; frontGlassMesh.receiveShadow = true;
   frontGlassMesh.userData = { info: `${baseInfo}<br>子构件: 水上报告厅临湖内凹全景玻璃幕墙` }; group.add(frontGlassMesh);
 
   for (let i = 1; i <= 5; i++) {
     const mx = audX0 + wallT + ((audX1 - audX0 - 2 * wallT) * i) / 6;
-    group.add(new THREE.Mesh(makeHexGeoShared([
+    const mBar = new THREE.Mesh(makeHexGeoShared([
       [mx - 0.06, audYb1 + floorT, gZBot - 0.04], [mx + 0.06, audYb1 + floorT, gZBot - 0.04], [mx + 0.06, audYt1 - roofT, gZTop - 0.04], [mx - 0.06, audYt1 - roofT, gZTop - 0.04],
       [mx - 0.06, audYb1 + floorT, gZBot + 0.08], [mx + 0.06, audYb1 + floorT, gZBot + 0.08], [mx + 0.06, audYt1 - roofT, gZTop + 0.08], [mx - 0.06, audYt1 - roofT, gZTop + 0.08]
-    ], 1), mats.steelDark));
+    ], 1), mats.steelDark);
+    mBar.castShadow = true; mBar.receiveShadow = true;
+    group.add(mBar);
   }
   const midT = 0.45, midY = audYb1 + floorT + (audYt1 - roofT - audYb1 - floorT) * midT, midZ = gZBot + (gZTop - gZBot) * midT;
   addBox(audX0 + wallT, audX1 - wallT, midY - 0.09, midY + 0.09, midZ - 0.06, midZ + 0.12, mats.steelDark, '报告厅全景窗水平横梁');
@@ -259,7 +282,7 @@ function buildFirstTeachingComplexLOD2(complexConfig) {
     for (let fl = 0; fl < 4; fl++) {
       const stMesh = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 1.15), mats.concreteWhite);
       stMesh.position.set((gX0 + gX1) * 0.5, elevY + 1.15 + fl * 1.95, (z0 + z1) * 0.5);
-      stMesh.rotation.z = (fl % 2 === 0 ? 0.36 : -0.36); group.add(stMesh);
+      stMesh.rotation.z = (fl % 2 === 0 ? 0.36 : -0.36); stMesh.castShadow = true; stMesh.receiveShadow = true; group.add(stMesh);
     }
     const ywX0 = glassSideSign < 0 ? x0 - 0.08 : x1 - 0.92;
     addBox(ywX0, ywX0 + 1.0, elevY, hFrame - 1.35, z0 + 0.35, z1 - 0.35, mats.yellowTile, `${labelPrefix}侧翼明黄色面砖竖条`, 0.26);
