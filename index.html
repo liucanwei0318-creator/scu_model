@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>四川大学江安校区 — 测绘级 OSM + 原版 LOD3 精细 3D 校园场景</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #dce8f5; color: #0f172a; }
+    .app-shell { display: flex; width: 100vw; height: 100vh; }
+    #canvas-container { flex: 1; height: 100vh; min-width: 0; position: relative; }
+    #maps-pane { display: none; width: 44vw; height: 100vh; position: relative; border-left: 2px solid #cbd5e1; background: #0f172a; }
+    #maps-pane.active { display: block; }
+    #google-map { width: 100%; height: 100%; }
+    #maps-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.88); color: #f8fafc; font-size: 13px; padding: 20px; z-index: 5; }
+    .maps-badge { position: absolute; top: 12px; left: 12px; z-index: 4; background: rgba(15, 23, 42, 0.82); color: #f8fafc; font-size: 11px; padding: 5px 10px; border-radius: 6px; pointer-events: none; }
+
+    .hud-panel { position: fixed; top: 14px; left: 14px; width: 316px; max-height: calc(100vh - 108px); overflow-y: auto; background: rgba(255, 255, 255, 0.91); backdrop-filter: blur(12px); border-radius: 12px; padding: 14px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16); border: 1px solid rgba(148, 163, 184, 0.35); z-index: 10; font-size: 12px; }
+    .hud-title { font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 3px; }
+    .hud-sub { font-size: 11px; color: #475569; margin-bottom: 10px; line-height: 1.42; }
+    .section-label { font-size: 10px; font-weight: 700; color: #64748b; letter-spacing: 0.5px; margin: 10px 0 5px; text-transform: uppercase; }
+    .layer-item { display: flex; align-items: center; gap: 7px; margin: 4px 0; cursor: pointer; user-select: none; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0, 0, 0, 0.18); flex-shrink: 0; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 4px; }
+    button { padding: 6px 7px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #1e293b; font-size: 11px; cursor: pointer; transition: all 0.14s ease; text-align: center; }
+    button:hover { background: #e2e8f0; border-color: #94a3b8; }
+    button.btn-sync { width: 100%; margin-top: 6px; padding: 8px 10px; background: #0f766e; border-color: #0d9488; color: #ffffff; font-weight: 600; font-size: 12px; }
+    button.btn-sync:hover { background: #115e59; }
+    button.btn-sync.on { background: #be123c; border-color: #e11d48; }
+    button.btn-core { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; font-weight: 600; }
+    button.btn-axis { background: #fef3c7; border-color: #fcd34d; color: #92400e; font-weight: 600; }
+    button.btn-hill { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; font-weight: 600; }
+
+    .compass-box { position: fixed; top: 14px; right: 14px; background: rgba(255, 255, 255, 0.92); border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; color: #0f172a; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); border: 1px solid rgba(148, 163, 184, 0.35); text-align: center; z-index: 11; }
+    .info-card { position: fixed; bottom: 14px; left: 14px; min-width: 280px; max-width: 540px; background: rgba(15, 23, 42, 0.90); color: #f8fafc; border-radius: 8px; padding: 10px 14px; font-size: 12px; line-height: 1.5; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); z-index: 10; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="canvas-container"></div>
+    <div id="maps-pane">
+      <div class="maps-badge">Google Maps 卫星实景联动对照（点击地图跳移 3D 视点）</div>
+      <div id="google-map"></div>
+      <div id="maps-status">点击开启卫星实景对照</div>
+    </div>
+  </div>
+
+  <div class="hud-panel" id="hud-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
+      <div class="hud-title" style="margin-bottom:0;">四川大学江安校区 · 测绘级 3D 全景</div>
+      <button id="btn-hud-collapse" style="padding:2px 7px;font-size:10px;">收起</button>
+    </div>
+    <div id="hud-body">
+    <div class="hud-sub">
+      真实 OSM WGS-84 矢量 + <strong>原版 8 大 LOD3 精模迁移</strong><br>
+      比例 <strong>1u = 1m</strong> · 原点 30.55900°N, 103.99850°E (480m)
+    </div>
+
+    <button id="btn-toggle-maps" class="btn-sync">开启 Google Maps 卫星实景联动对照</button>
+
+    <div class="section-label">图层控制 (Layers)</div>
+    <label class="layer-item"><input type="checkbox" id="chk-heroes" checked /><span class="swatch" style="background:#c48462"></span>原版 LOD3 精模（图/桥/艺/综/东门/南门/交叉）</label>
+    <label class="layer-item"><input type="checkbox" id="chk-buildings" checked /><span class="swatch" style="background:#d7dcdf"></span>OSM 实测建筑群（124 栋精确轮廓）</label>
+    <label class="layer-item"><input type="checkbox" id="chk-water" checked /><span class="swatch" style="background:#2d6d82"></span>实测水系与长廊（明远湖/江安河/水道）</label>
+    <label class="layer-item"><input type="checkbox" id="chk-roads" checked /><span class="swatch" style="background:#52585f"></span>实测路网（203 条道路/步道）</label>
+    <label class="layer-item"><input type="checkbox" id="chk-sports" checked /><span class="swatch" style="background:#c2543c"></span>运动场与公园绿地（15 处实测轮廓）</label>
+    <label class="layer-item"><input type="checkbox" id="chk-hills" checked /><span class="swatch" style="background:#3f7a31"></span>不高山 (495m) 与湖畔土丘</label>
+    <label class="layer-item"><input type="checkbox" id="chk-trees" checked /><span class="swatch" style="background:#c9a82b"></span>林木与长廊银杏树阵</label>
+    <label class="layer-item"><input type="checkbox" id="chk-grid" /><span class="swatch" style="background:#94a3b8"></span>100m 米制参考网格</label>
+
+    <div class="section-label">视角预设 (Camera Presets)</div>
+    <div id="preset-buttons" class="btn-grid"></div>
+    </div>
+  </div>
+
+  <div class="compass-box" id="compass-box">
+    ▲ N (-Z)<br>
+    <span style="font-weight:400;font-size:10px;color:#64748b;">1u = 1m · +X 东</span>
+  </div>
+
+  <div class="info-card" id="info-card">
+    <strong>交互提示：</strong>左键旋转 · 右键平移 · 滚轮缩放。点击任意建筑、水系、道路或<strong>不高山</strong>查看真实 OSM 名称、米制坐标、WGS-84 经纬度与海拔。
+  </div>
+
+  <!-- 1. Three.js core & OrbitControls -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- 2. Real WGS-84 OSM survey dataset & shared utilities -->
+  <script src="data/campusData.js"></script>
+  <script src="js/sharedMaterials.js"></script>
+
+  <!-- 3. User's ORIGINAL 8 handcrafted LOD3 hero building modules (migrated intact!) -->
+  <script src="js/lod3/library.js"></script>
+  <script src="js/lod3/bridge.js"></script>
+  <script src="js/lod3/baishiBridge.js"></script>
+  <script src="js/lod3/artCollege.js"></script>
+  <script src="js/lod3/comprehensive.js"></script>
+  <script src="js/lod3/eastGate.js"></script>
+  <script src="js/lod3/southGate.js"></script>
+  <script src="js/lod3/interdisciplinary.js"></script>
+  <script src="js/lod3/heroAdapter.js"></script>
+
+  <!-- 4. Real OSM ground, water, roads, sports, hills, trees & architectural buildings -->
+  <script src="js/campusInfra.js"></script>
+  <script src="js/osmBuildings.js"></script>
+
+  <!-- 5. Optional Google Maps Platform satellite split-screen sync -->
+  <script src="js/googleMapsSync.js"></script>
+
+  <script>
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xd7e6f5);
+    scene.fog = new THREE.FogExp2(0xdce8f4, 0.00018);
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 1.0, 7500);
+    camera.position.set(-480, 680, 920);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.025;
+    controls.minDistance = 16;
+    controls.maxDistance = 3200;
+    controls.target.set(-40, 0, -60);
+    controls.update();
+
+    // Procedural Gradient Sky Dome
+    const skyGeo = new THREE.SphereGeometry(4200, 32, 16);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        topColor: { value: new THREE.Color(0x4b87c4) },
+        bottomColor: { value: new THREE.Color(0xe6eff7) }
+      },
+      vertexShader: "varying vec3 vW; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }",
+      fragmentShader: "uniform vec3 topColor; uniform vec3 bottomColor; varying vec3 vW; void main(){ float h = normalize(vW + vec3(0.0,150.0,0.0)).y; gl_FragColor = vec4(mix(bottomColor, topColor, pow(max(h, 0.0), 0.55)), 1.0); }"
+    });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+    // Balanced outdoor daylighting with crisp 4096x4096 shadows
+    scene.add(new THREE.AmbientLight(0xffffff, 0.34));
+    scene.add(new THREE.HemisphereLight(0xedf5ff, 0x9aa88c, 0.62));
+    const sun = new THREE.DirectionalLight(0xfff6e5, 1.05);
+    sun.position.set(780, 1080, 620);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.camera.near = 100;
+    sun.shadow.camera.far = 3600;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.08;
+    Object.assign(sun.shadow.camera, { left: -1350, right: 1150, top: 1050, bottom: -1050 });
+    scene.add(sun);
+
+    // Optional 100m metric reference grid
+    const metricGrid = new THREE.GridHelper(2600, 26, 0x475569, 0x94a3b8);
+    metricGrid.position.set(-120, 0.42, -100);
+    metricGrid.visible = false;
+    scene.add(metricGrid);
+
+    // Build real OSM infrastructure, buildings, and migrated original LOD3 heroes
+    const infra = buildCampusInfra();
+    scene.add(infra.groundGroup, infra.waterGroup, infra.roadsGroup, infra.sportsGroup, infra.hillsGroup, infra.treesGroup);
+
+    const osmBuildingsGroup = buildOSMBuildings();
+    scene.add(osmBuildingsGroup);
+
+    const heroesGroup = buildMigratedLOD3Heroes();
+    scene.add(heroesGroup);
+
+    // Register pickables for click-to-inspect
+    const pickables = [];
+    [infra.groundGroup, infra.waterGroup, infra.roadsGroup, infra.sportsGroup, infra.hillsGroup, osmBuildingsGroup, heroesGroup].forEach(grp => {
+      grp.traverse(obj => {
+        if (obj.isMesh && obj.userData && obj.userData.info) pickables.push(obj);
+      });
+    });
+
+    // Collapsible HUD toggle
+    const hudBody = document.getElementById("hud-body");
+    const hudCollapseBtn = document.getElementById("btn-hud-collapse");
+    hudCollapseBtn.addEventListener("click", () => {
+      const hidden = hudBody.style.display === "none";
+      hudBody.style.display = hidden ? "" : "none";
+      hudCollapseBtn.textContent = hidden ? "收起" : "展开";
+    });
+
+    // Layer toggles
+    document.getElementById("chk-heroes").addEventListener("change", e => heroesGroup.visible = e.target.checked);
+    document.getElementById("chk-buildings").addEventListener("change", e => osmBuildingsGroup.visible = e.target.checked);
+    document.getElementById("chk-water").addEventListener("change", e => infra.waterGroup.visible = e.target.checked);
+    document.getElementById("chk-roads").addEventListener("change", e => infra.roadsGroup.visible = e.target.checked);
+    document.getElementById("chk-sports").addEventListener("change", e => infra.sportsGroup.visible = e.target.checked);
+    document.getElementById("chk-hills").addEventListener("change", e => infra.hillsGroup.visible = e.target.checked);
+    document.getElementById("chk-trees").addEventListener("change", e => infra.treesGroup.visible = e.target.checked);
+    document.getElementById("chk-grid").addEventListener("change", e => metricGrid.visible = e.target.checked);
+
+    // Calibrated OSM Camera Presets
+    const A = window.SCU_OSM_DATA.anchors;
+    const PRESETS = [
+      { label: "全校西南俯瞰", cam: [-480, 680, 920], tgt: [-40, 0, -60], cat: "" },
+      { label: "正北正射俯视", cam: [-60, 1950, 1], tgt: [-60, 0, -60], cat: "" },
+      { label: "图书馆·明远湖", cam: [65, 95, 78], tgt: [A.library.cx, 12, A.library.cz], cat: "core" },
+      { label: "长桥与一教弧翼", cam: [-255, 118, 395], tgt: [-215, 6, 145], cat: "core" },
+      { label: "水上报告厅·一教A", cam: [-245, 48, 195], tgt: [-135, 10, 148], cat: "core" },
+      { label: "艺术学院与绿坡", cam: [-345, 86, -45], tgt: [A.artCollege.cx, 8, A.artCollege.cz], cat: "core" },
+      { label: "白石桥 4+1+4", cam: [-495, 42, -92], tgt: [-565, 4, -145], cat: "hill" },
+      { label: "不高山与河弯", cam: [-980, 145, -180], tgt: [A.bugaoHill.cx, 12, A.bugaoHill.cz], cat: "hill" },
+      { label: "东门三拱牌坊", cam: [705, 48, -535], tgt: [A.eastGate.cx, 12, A.eastGate.cz], cat: "axis" },
+      { label: "景观水道·长廊", cam: [80, 110, 35], tgt: [320, 6, -225], cat: "axis" },
+      { label: "南门·综合楼B/C", cam: [315, 78, 435], tgt: [212, 12, 235], cat: "axis" },
+      { label: "交叉学科·体育馆", cam: [840, 128, -145], tgt: [555, 14, -275], cat: "axis" },
+      { label: "西园围合公寓群", cam: [-1120, 220, 420], tgt: [-760, 10, 140], cat: "hill" },
+      { label: "东园宿舍与文科楼", cam: [480, 210, -820], tgt: [360, 12, -480], cat: "hill" }
+    ];
+
+    window.setCam = (cx, cy, cz, tx, ty, tz) => {
+      camera.position.set(cx, cy, cz);
+      controls.target.set(tx, ty, tz);
+      controls.update();
+      if (window.SCU_MAPS_SYNC.isLoaded()) window.SCU_MAPS_SYNC.syncFromThreeTarget(tx, tz);
+    };
+    const presetEl = document.getElementById("preset-buttons");
+    PRESETS.forEach(p => {
+      const btn = document.createElement("button");
+      btn.textContent = p.label;
+      if (p.cat === "core") btn.className = "btn-core";
+      else if (p.cat === "axis") btn.className = "btn-axis";
+      else if (p.cat === "hill") btn.className = "btn-hill";
+      btn.onclick = () => window.setCam(...p.cam, ...p.tgt);
+      presetEl.appendChild(btn);
+    });
+
+    // Click-to-inspect
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+    renderer.domElement.addEventListener("pointerdown", e => { downPos = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener("pointerup", e => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(pickables, false);
+      if (hits.length > 0 && hits[0].object.userData.info) {
+        document.getElementById("info-card").innerHTML = hits[0].object.userData.info;
+      }
+    });
+
+    // Google Maps Satellite split-screen toggle
+    const mapsPane = document.getElementById("maps-pane");
+    const mapsStatus = document.getElementById("maps-status");
+    const toggleMapsBtn = document.getElementById("btn-toggle-maps");
+    let mapsOpen = false;
+    let syncTimer = null;
+
+    function handleResize() {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    toggleMapsBtn.addEventListener("click", async () => {
+      mapsOpen = !mapsOpen;
+      mapsPane.classList.toggle("active", mapsOpen);
+      toggleMapsBtn.classList.toggle("on", mapsOpen);
+      toggleMapsBtn.textContent = mapsOpen ? "关闭 Google Maps 卫星实景对照" : "开启 Google Maps 卫星实景联动对照";
+      document.getElementById("compass-box").style.right = mapsOpen ? "calc(44vw + 14px)" : "14px";
+      handleResize();
+      if (mapsOpen) {
+        await window.SCU_MAPS_SYNC.initMapsPane(
+          document.getElementById("google-map"),
+          mapsStatus,
+          (nx, nz) => {
+            const dx = nx - controls.target.x;
+            const dz = nz - controls.target.z;
+            controls.target.set(nx, 0, nz);
+            camera.position.x += dx;
+            camera.position.z += dz;
+            controls.update();
+          }
+        );
+        window.SCU_MAPS_SYNC.syncFromThreeTarget(controls.target.x, controls.target.z);
+      }
+    });
+
+    controls.addEventListener("change", () => {
+      if (!mapsOpen || !window.SCU_MAPS_SYNC.isLoaded()) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        window.SCU_MAPS_SYNC.syncFromThreeTarget(controls.target.x, controls.target.z);
+      }, 220);
+    });
+
+    window.addEventListener("resize", handleResize);
+    (function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>
