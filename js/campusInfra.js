@@ -79,7 +79,7 @@ function buildCampusInfra() {
     new THREE.MeshStandardMaterial({ color: 0xc2c8c0, roughness: 0.98 })
   );
   outerApron.rotation.x = -Math.PI / 2;
-  outerApron.position.set(-120, -0.8, -100);
+  outerApron.position.set(-120, -2.0, -100);
   groundGroup.add(outerApron);
 
   // ---------------------------------------------------------------------------
@@ -201,7 +201,7 @@ function buildCampusInfra() {
     const geo = new THREE.ShapeGeometry(sh);
     geo.rotateX(-Math.PI / 2);
     const mat = w.kind === "lake" ? lakeMat : (w.kind === "canal" ? canalMat : riverMat);
-    const yLvl = w.kind === "canal" ? 0.14 : (w.kind === "lake" ? 0.08 : 0.06);
+    const yLvl = w.kind === "canal" ? 0.16 : (w.kind === "lake" ? 0.12 : 0.08);
     const m = new THREE.Mesh(geo, mat);
     m.position.y = yLvl;
     m.receiveShadow = true;
@@ -334,7 +334,7 @@ function buildCampusInfra() {
   // Subtle paved promenades flanking the canal
   [-16.5, 16.5].forEach(zSide => {
     const p = new THREE.Mesh(new THREE.BoxGeometry(580, 0.16, 10), walkwayMat);
-    p.position.set(0, 0.09, zSide);
+    p.position.set(0, 0.10, zSide);
     p.receiveShadow = true;
     cGroup.add(p);
   });
@@ -354,14 +354,14 @@ function buildCampusInfra() {
     new THREE.CylinderGeometry(36, 37, 0.28, 48),
     new THREE.MeshStandardMaterial({ map: U.makeGridTex("#cbc3b8", "rgba(92,84,76,0.28)", 10, 10, 10, 256), roughness: 0.80 })
   );
-  rPlaza.position.set(0, 0.12, 0);
+  rPlaza.position.set(0, 0.14, 0);
   rPlaza.receiveShadow = true;
   rPlaza.userData = { info: U.makeInfo("知识广场 / 景行圆盘", "校园核心枢纽（基准原点 0,0），衔接图书馆、长桥、历史文化长廊与南门中轴。", 0, 0, 0.3) };
   roadsGroup.add(rPlaza);
   const fRing = new THREE.Mesh(new THREE.CylinderGeometry(20, 21, 0.72, 36), rimMat);
-  fRing.position.set(0, 0.38, 0); roadsGroup.add(fRing);
+  fRing.position.set(0, 0.42, 0); roadsGroup.add(fRing);
   const fWater = new THREE.Mesh(new THREE.CircleGeometry(18.5, 36), lakeMat);
-  fWater.rotation.x = -Math.PI / 2; fWater.position.set(0, 0.76, 0); roadsGroup.add(fWater);
+  fWater.rotation.x = -Math.PI / 2; fWater.position.set(0, 0.80, 0); roadsGroup.add(fWater);
 
   // ---------------------------------------------------------------------------
   // 3. Exact OSM Leisure / Sports / Parks (15 real polygons)
@@ -378,12 +378,12 @@ function buildCampusInfra() {
     const sh = ptsToShape(lz.pts, []);
     const geo = new THREE.ShapeGeometry(sh);
     geo.rotateX(-Math.PI / 2);
-    let mat = parkMat, y = 0.04;
-    if (lz.kind === "track") { mat = trackMat; y = 0.15; }
-    else if (lz.kind === "soccer") { mat = soccerMat; y = 0.16; }
-    else if (lz.kind === "tennis") { mat = tennisMat; y = 0.15; }
-    else if (lz.kind === "swimming") { mat = poolMat; y = 0.15; }
-    else if (lz.kind === "court") { mat = courtMat; y = 0.15; }
+    let mat = parkMat, y = 0.06;
+    if (lz.kind === "track") { mat = trackMat; y = 0.19; }
+    else if (lz.kind === "soccer") { mat = soccerMat; y = 0.21; }
+    else if (lz.kind === "tennis") { mat = tennisMat; y = 0.19; }
+    else if (lz.kind === "swimming") { mat = poolMat; y = 0.19; }
+    else if (lz.kind === "court") { mat = courtMat; y = 0.19; }
     const m = new THREE.Mesh(geo, mat);
     m.position.y = y;
     m.receiveShadow = true;
@@ -396,7 +396,7 @@ function buildCampusInfra() {
       const ig = new THREE.ShapeGeometry(ptsToShape(innerPts, []));
       ig.rotateX(-Math.PI / 2);
       const im = new THREE.Mesh(ig, soccerMat);
-      im.position.y = 0.18; im.receiveShadow = true;
+      im.position.y = 0.23; im.receiveShadow = true;
       sportsGroup.add(im);
     }
   }
@@ -425,7 +425,7 @@ function buildCampusInfra() {
 
     const pts = r.pts;
     const hw = r.width * 0.5;
-    const y = r.bridge ? 0.58 : (r.cls === "primary" ? 0.16 : (r.cls === "secondary" ? 0.15 : (r.cls === "tertiary" ? 0.13 : (r.cls === "residential" || r.cls === "unclassified" ? 0.12 : 0.10))));
+    const y = r.bridge ? 0.62 : (r.cls === "primary" ? 0.28 : (r.cls === "secondary" ? 0.27 : (r.cls === "tertiary" ? 0.26 : (r.cls === "residential" || r.cls === "unclassified" ? 0.25 : 0.24))));
     const positions = [];
     const indices = [];
     for (let i = 0; i < pts.length; i++) {
@@ -651,18 +651,22 @@ function buildCampusInfra() {
     });
   }
 
-  // (d) Scatter trees along campus perimeter parks & lakeside banks (avoiding buildings, gates & bridges)
+  // (d) Scatter trees along campus perimeter parks & lakeside banks (avoiding buildings, gates & Long Bridge deck)
   const bBoxes = D.buildings.map(b => [b.cx - b.w * 0.58, b.cx + b.w * 0.58, b.cz - b.d * 0.58, b.cz + b.d * 0.58]);
-  // Explicit exclusion zones for hero plazas, gates & bridges so zero trees clip signage/hedges/abutments
+  // Explicit exclusion zones for hero plazas & gates (Long Bridge now uses exact 14.5m corridor distance!)
   const clearZones = [
     [A.eastGate.cx - 85, A.eastGate.cx + 85, A.eastGate.cz - 85, A.eastGate.cz + 85],
     [214 - 85, 214 + 85, 294 - 75, 294 + 75], // South Gate
     [-565 - 65, -565 + 65, -145 - 65, -145 + 65], // Baishi Bridge
     [A.artCollege.cx - 85, A.artCollege.cx + 85, A.artCollege.cz - 105, A.artCollege.cz + 105], // Art College frontage
     [A.library.cx - 85, A.library.cx + 85, A.library.cz - 85, A.library.cz + 85], // Library plaza
-    [A.interdisciplinary.cx - 95, A.interdisciplinary.cx + 95, A.interdisciplinary.cz - 95, A.interdisciplinary.cz + 95], // Interdisciplinary plaza
-    [-440, -60, 60, 195] // Long Bridge corridor
+    [A.interdisciplinary.cx - 95, A.interdisciplinary.cx + 95, A.interdisciplinary.cz - 95, A.interdisciplinary.cz + 95] // Interdisciplinary plaza
   ];
+  const LB_START = [-71.74, 81.33];
+  const LB_END = [-432.32, 172.31];
+  function nearLongBridgeCorridor(wx, wz, halfW) {
+    return segDist2D(wx, wz, LB_START[0], LB_START[1], LB_END[0], LB_END[1]) < halfW;
+  }
   function inAnyWater(wx, wz) {
     for (const w of D.waterPolygons) {
       const inO = ptInPoly2D(wx, wz, w.outer);
@@ -671,25 +675,99 @@ function buildCampusInfra() {
     }
     return false;
   }
-  for (let i = 0; i < 420; i++) {
-    const px = -1020 + rand() * 1840;
-    const pz = -710 + rand() * 1190;
-    let blocked = false;
+  function hitBuildingOrPlaza(wx, wz) {
     for (const bb of bBoxes) {
-      if (px > bb[0] && px < bb[1] && pz > bb[2] && pz < bb[3]) { blocked = true; break; }
+      if (wx > bb[0] && wx < bb[1] && wz > bb[2] && wz < bb[3]) return true;
     }
-    if (!blocked) {
-      for (const cz of clearZones) {
-        if (px > cz[0] && px < cz[1] && pz > cz[2] && pz < cz[3]) { blocked = true; break; }
-      }
+    for (const cz of clearZones) {
+      if (wx > cz[0] && wx < cz[1] && wz > cz[2] && wz < cz[3]) return true;
     }
-    // Keep clear of boardwalk entrance
-    if (!blocked && px > -192 && px < -170 && pz > -34 && pz < -10) blocked = true;
-    if (blocked) continue;
-    // Skip any real water polygon (lake, river, canal, pond)
-    if (inAnyWater(px, pz)) continue;
-    pushOrganicTree(px, 0.05, pz, 8.2 + rand() * 5.6, 3.6 + rand() * 2.5, rand() > 0.80);
+    if (wx > -192 && wx < -170 && wz > -34 && wz < -10) return true; // boardwalk entrance
+    if (nearLongBridgeCorridor(wx, wz, 14.5)) return true; // exact Long Bridge deck clearance
+    if (Math.hypot(wx + 158, wz - 146) < 34) return true; // Waterfront Auditorium
+    return false;
   }
+
+  // Forest-University density: 1500 campus park/perimeter random samples (reuses existing InstancedMesh!)
+  for (let i = 0; i < 1500; i++) {
+    const px = -1040 + rand() * 1900;
+    const pz = -720 + rand() * 1220;
+    if (hitBuildingOrPlaza(px, pz)) continue;
+    if (inAnyWater(px, pz)) continue;
+    pushOrganicTree(px, 0.05, pz, 8.2 + rand() * 5.8, 3.6 + rand() * 2.5, rand() > 0.80);
+  }
+
+  // (d2) Tree-lined avenues every ~24m along primary/secondary/tertiary roads (reuses existing InstancedMesh!)
+  const usedAveGrid = new Set();
+  for (const r of D.roads) {
+    if (r.bridge) continue;
+    if (r.cls !== "primary" && r.cls !== "secondary" && r.cls !== "tertiary") continue;
+    const off = r.width * 0.5 + 3.8;
+    let acc = 12;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 1) continue;
+      const nx = -dz / segLen, nz = dx / segLen;
+      let d = acc;
+      while (d < segLen) {
+        const t = d / segLen;
+        [-1, 1].forEach(side => {
+          const tx = a[0] + dx * t + nx * off * side;
+          const tz = a[1] + dz * t + nz * off * side;
+          const gk = `${Math.round(tx / 14)},${Math.round(tz / 14)}`;
+          if (!usedAveGrid.has(gk) && !inAnyWater(tx, tz) && !hitBuildingOrPlaza(tx, tz)) {
+            usedAveGrid.add(gk);
+            pushOrganicTree(tx, 0.05, tz, 9.0 + rand() * 3.8, 3.6 + rand() * 1.4, r.cls === "primary" && rand() > 0.55);
+          }
+        });
+        d += 24;
+      }
+      acc = Math.max(4, d - segLen);
+    }
+  }
+
+  // (d3) Dense Friendship Forest Island (holes[0]: 58+ tall trees) & West Lake Island (holes[1]: 38+ trees)
+  const lakeRef = D.waterPolygons.find(w => w.kind === "lake");
+  const islandTreeSpecs = [
+    { hIdx: 0, target: 58, minH: 9.2, maxH: 15.2 },
+    { hIdx: 1, target: 38, minH: 8.6, maxH: 14.2 }
+  ];
+  if (lakeRef && lakeRef.holes) {
+    islandTreeSpecs.forEach(spec => {
+      const hole = lakeRef.holes[spec.hIdx];
+      if (!hole || hole.length < 3) return;
+      const minX = Math.min(...hole.map(p => p[0])), maxX = Math.max(...hole.map(p => p[0]));
+      const minZ = Math.min(...hole.map(p => p[1])), maxZ = Math.max(...hole.map(p => p[1]));
+      let added = 0, tries = 0;
+      while (added < spec.target && tries < spec.target * 25) {
+        tries++;
+        const px = minX + rand() * (maxX - minX);
+        const pz = minZ + rand() * (maxZ - minZ);
+        if (!ptInPoly2D(px, pz, hole)) continue;
+        if (polyEdgeDist2D(px, pz, hole) < 1.8) continue;
+        if (nearLongBridgeCorridor(px, pz, 14.5)) continue;
+        pushOrganicTree(px, 0.05, pz, spec.minH + rand() * (spec.maxH - spec.minH), 3.8 + rand() * 2.2, rand() > 0.84, rand() > 0.86 ? 3 : undefined);
+        added++;
+      }
+    });
+  }
+
+  // (d4) Lush shoreline framing around Long Bridge east & west ends (exact 14.5m bridge corridor kept clear)
+  [[-76, 82, 26], [-428, 172, 28]].forEach(([ex, ez, rad]) => {
+    let added = 0, tries = 0;
+    while (added < 10 && tries < 180) {
+      tries++;
+      const a = rand() * Math.PI * 2;
+      const r = 15 + rand() * rad;
+      const px = ex + Math.cos(a) * r;
+      const pz = ez + Math.sin(a) * r;
+      if (inAnyWater(px, pz) || hitBuildingOrPlaza(px, pz)) continue;
+      pushOrganicTree(px, 0.05, pz, 8.8 + rand() * 4.5, 3.8 + rand() * 1.8, false, rand() > 0.78 ? 3 : undefined);
+      added++;
+    }
+  });
 
   // (e) Signature weeping crabapple / late cherry clusters (cIdx=3 -> pink in spring!)
   const crabappleZones = [
@@ -909,7 +987,7 @@ function buildCampusInfra() {
       placed++;
       const padR = 1.15 + rand() * 1.15;
       const yaw = rand() * Math.PI * 2;
-      padItems.push({ x: px, y: 0.20 + (placed % 4) * 0.010, z: pz, r: padR, yaw });
+      padItems.push({ x: px, y: 0.26 + (placed % 4) * 0.010, z: pz, r: padR, yaw });
 
       // Flowers / buds / seedpods rising organically among pads
       const roll = rand();
@@ -917,18 +995,18 @@ function buildCampusInfra() {
         const sh = 0.72 + rand() * 0.55;
         stemItems.push({ x: px + (rand() - 0.5) * 0.6, z: pz + (rand() - 0.5) * 0.6, h: sh, r: 0.095 });
         const last = stemItems[stemItems.length - 1];
-        if (rand() < 0.62) pinkItems.push({ x: last.x, y: 0.08 + sh, z: last.z, s: 0.85 + rand() * 0.45, yaw: rand() * Math.PI * 2 });
-        else whiteItems.push({ x: last.x, y: 0.08 + sh, z: last.z, s: 0.82 + rand() * 0.42, yaw: rand() * Math.PI * 2 });
+        if (rand() < 0.62) pinkItems.push({ x: last.x, y: 0.12 + sh, z: last.z, s: 0.85 + rand() * 0.45, yaw: rand() * Math.PI * 2 });
+        else whiteItems.push({ x: last.x, y: 0.12 + sh, z: last.z, s: 0.82 + rand() * 0.42, yaw: rand() * Math.PI * 2 });
       } else if (roll < 0.36) {
         const sh = 0.68 + rand() * 0.48;
         const sx = px + (rand() - 0.5) * 0.6, sz = pz + (rand() - 0.5) * 0.6;
         stemItems.push({ x: sx, z: sz, h: sh, r: 0.085 });
-        budItems.push({ x: sx, y: 0.08 + sh + 0.16, z: sz, s: 0.9 + rand() * 0.35, yaw: rand() * Math.PI * 2 });
+        budItems.push({ x: sx, y: 0.12 + sh + 0.16, z: sz, s: 0.9 + rand() * 0.35, yaw: rand() * Math.PI * 2 });
       } else if (roll < 0.45) {
         const sh = 0.64 + rand() * 0.44;
         const sx = px + (rand() - 0.5) * 0.6, sz = pz + (rand() - 0.5) * 0.6;
         stemItems.push({ x: sx, z: sz, h: sh, r: 0.085 });
-        podItems.push({ x: sx, y: 0.08 + sh + 0.10, z: sz, s: 0.85 + rand() * 0.35, yaw: rand() * Math.PI * 2 });
+        podItems.push({ x: sx, y: 0.12 + sh + 0.10, z: sz, s: 0.85 + rand() * 0.35, yaw: rand() * Math.PI * 2 });
       }
     }
   }
@@ -967,8 +1045,8 @@ function buildCampusInfra() {
   const stemIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.85, 1.0, 1, 5), stemMat, Math.max(1, stemItems.length));
   stemIm.castShadow = true; stemIm.receiveShadow = true;
   stemItems.forEach((it, i) => {
-    const extH = it.h + 0.08;
-    dummy.position.set(it.x, 0.08 + it.h - extH * 0.5, it.z);
+    const extH = it.h + 0.12;
+    dummy.position.set(it.x, 0.12 + it.h - extH * 0.5, it.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(it.r, extH, it.r);
     dummy.updateMatrix();
@@ -1055,12 +1133,12 @@ function buildCampusInfra() {
     rStalkIm.castShadow = true; rStalkIm.receiveShadow = true;
     rPlumeIm.receiveShadow = true;
     reedItems.forEach((it, i) => {
-      dummy.position.set(it.x, 0.08 + it.h * 0.45, it.z);
+      dummy.position.set(it.x, 0.12 + it.h * 0.45, it.z);
       dummy.rotation.set(it.tilt, it.yaw, 0);
       dummy.scale.set(1, it.h, 1);
       dummy.updateMatrix();
       rStalkIm.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(it.x, 0.08 + it.h * 0.92, it.z);
+      dummy.position.set(it.x, 0.12 + it.h * 0.92, it.z);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       rPlumeIm.setMatrixAt(i, dummy.matrix);
@@ -1402,7 +1480,7 @@ function buildCampusInfra() {
   ];
   standSpots.forEach(([sx, sz, yaw], i) => {
     const g = new THREE.Group();
-    g.position.set(sx, 0.08, sz);
+    g.position.set(sx, 0.12, sz);
     g.rotation.y = yaw;
     const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 1.15, 5), legMat);
     legL.position.set(-0.11, 0.52, 0);
@@ -1476,24 +1554,23 @@ function buildCampusInfra() {
     const pz = 81.33 + (172.31 - 81.33) * t;
     if (lakeWaterClearance(px, pz) > -16) {
       const m = new THREE.Mesh(pierRippleGeo, pierRippleMat);
-      m.position.set(px, 0.14, pz);
+      m.position.set(px, 0.21, pz);
       waterGroup.add(m);
       pierRipples.push({ mesh: m, phase: i * 0.85 });
     }
   }
 
-  // (h) 18 Lakeside Weeping Willows (垂柳) with gentle swaying canopy groups
+  // (h) Lakeside Weeping Willows (垂柳): outer lake rim + 12 on 友谊林岛 + 8 on 湖心西岛
   const willowMat = new THREE.MeshStandardMaterial({ color: 0x679a4e, roughness: 0.82 });
   const willows = [];
   const willowSpots = [];
   if (lakePoly) {
-    for (let i = 0; i < lakePoly.outer.length && willowSpots.length < 18; i += 17) {
+    for (let i = 0; i < lakePoly.outer.length && willowSpots.length < 24; i += 12) {
       const p = lakePoly.outer[i];
       const next = lakePoly.outer[(i + 1) % lakePoly.outer.length];
       const dx = next[0] - p[0], dz = next[1] - p[1];
       const len = Math.hypot(dx, dz) || 1;
       const nx = -dz / len, nz = dx / len;
-      // Pick outward normal (the side NOT inside lake)
       let wx = p[0] + nx * 4.5, wz = p[1] + nz * 4.5;
       if (ptInPoly2D(wx, wz, lakePoly.outer)) {
         wx = p[0] - nx * 4.5; wz = p[1] - nz * 4.5;
@@ -1501,10 +1578,23 @@ function buildCampusInfra() {
       if (ptInPoly2D(wx, wz, lakePoly.outer)) continue;
       if (wx > -192 && wx < -170 && wz > -36 && wz < -8) continue; // boardwalk entry
       if (Math.hypot(wx + 95.8, wz + 56.6) < 58) continue; // Library
-      if (segDist2D(wx, wz, -71.74, 81.33, -432.32, 172.31) < 16) continue; // Long Bridge
-      if (Math.hypot(wx + 158, wz - 146) < 30) continue; // Waterfront Aud
+      if (nearLongBridgeCorridor(wx, wz, 15.0)) continue; // Long Bridge
+      if (Math.hypot(wx + 158, wz - 146) < 34) continue; // Waterfront Aud
       willowSpots.push([wx, wz]);
     }
+    // Add 12 willows hugging 友谊林岛 (holes[0]) & 8 hugging 湖心西岛 (holes[1])
+    [{ hIdx: 0, count: 12 }, { hIdx: 1, count: 8 }].forEach(sp => {
+      const hole = lakePoly.holes && lakePoly.holes[sp.hIdx];
+      if (!hole || hole.length < 3) return;
+      const step = Math.max(1, Math.floor(hole.length / sp.count));
+      let added = 0;
+      for (let i = 0; i < hole.length && added < sp.count; i += step) {
+        const p = hole[i];
+        if (nearLongBridgeCorridor(p[0], p[1], 14.8)) continue;
+        willowSpots.push([p[0], p[1]]);
+        added++;
+      }
+    });
   }
   const wTrunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 6.2, 6);
   const wFrondGeo = new THREE.ConeGeometry(2.6, 5.8, 7);
@@ -1593,6 +1683,21 @@ function buildCampusInfra() {
   scatterShrubPatch(218, 266, 24, 14, 22, true);    // South Gate welcome plaza
   scatterShrubPatch(-96, -12, 34, 10, 20, true);    // Library south promenade
   scatterShrubPatch(-168, -22, 10, 18, 12, true);   // Library west boardwalk entry
+  // Friendship Forest island (holes[0]) shrub understory
+  if (lakePoly && lakePoly.holes && lakePoly.holes[0]) {
+    const h0 = lakePoly.holes[0];
+    let added = 0, tries = 0;
+    while (added < 22 && tries < 220) {
+      tries++;
+      const px = -260 + rand() * 90, pz = 50 + rand() * 75;
+      if (!ptInPoly2D(px, pz, h0) || nearLongBridgeCorridor(px, pz, 14.5)) continue;
+      const r = rand(), s = 1.0 + rand() * 0.65;
+      if (r < 0.34) shrubRed.push({ x: px, z: pz, s });
+      else if (r < 0.66) shrubGold.push({ x: px, z: pz, s });
+      else shrubGreen.push({ x: px, z: pz, s: s * 0.92 });
+      added++;
+    }
+  }
   // Youth Plaza outer landscaped ring
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
@@ -1830,7 +1935,7 @@ function buildCampusInfra() {
   fallenIm.receiveShadow = true;
   fallenIm.visible = false;
   fallenItems.forEach((it, i) => {
-    dummy.position.set(it.x, 0.21, it.z);
+    dummy.position.set(it.x, 0.24, it.z);
     dummy.rotation.set(0, it.yaw, 0);
     dummy.scale.set(it.s, 1, it.s);
     dummy.updateMatrix();

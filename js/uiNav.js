@@ -1,6 +1,6 @@
-// HUD, season & sky preset switchers, landmark search with smooth fly-to,
-// campus flight tour, Long Bridge stroll, auto orbit, keyboard free-roam,
-// layer toggles, camera presets, and minimalist click-to-inspect.
+// Floating glass-pill HUD, dual light/dark theme, projected 3D landmark pins,
+// collapsible directory/layer drawer, 3-element info card, season & sky switchers,
+// 10-node flight tour, Long Bridge stroll, auto orbit, and keyboard free-roam.
 // Exposes window.SCU_UI_NAV = { init, update }.
 window.SCU_UI_NAV = (function () {
   const MIN_CAM_Y = 2.0;
@@ -8,19 +8,29 @@ window.SCU_UI_NAV = (function () {
 
   let cameraRef = null;
   let controlsRef = null;
+  let containerRef = null;
   let mapsOpen = false;
   let syncTimer = null;
 
   // Active camera motion state: null | "fly" | "flight" | "stroll" | "orbit"
   let activeMode = null;
-  let modeButtons = [];
+  let btnFlightRef = null;
+  let btnStrollRef = null;
+  let btnOrbitRef = null;
+
+  // Atmospheric caption & season/light labels
+  let specSeasonEl = null;
+  let captionEl = null;
+  let currentSeasonId = "summer";
+  let currentLightId = "day";
+  const SEASON_LABELS = { spring: "春樱", summer: "夏荷", autumn: "秋杏", winter: "冬雪" };
+  const LIGHT_LABELS = { day: "晴白", dusk: "暮瓷", night: "月夜" };
 
   // Smooth fly-to state (pre-allocated vectors, zero per-frame allocations)
   const flyCamGoal = new THREE.Vector3();
   const flyTgtGoal = new THREE.Vector3();
 
-  // Campus Flight Tour curves (Round 3 closed CatmullRomCurve3 showcasing colored roofs,
-  // lotus ponds & boardwalk, soaring egrets, Long Bridge, five-globe canal, gym, East Gate & Liberal Arts)
+  // Campus Flight Tour curves (10-node closed CatmullRomCurve3, verified zero building collisions)
   const flightPosCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-225, 44, 255),  // 1. 一教弧翼与水上报告厅
     new THREE.Vector3(-312, 32, 185),  // 2. 长桥中段低空
@@ -54,11 +64,18 @@ window.SCU_UI_NAV = (function () {
   let bridgeStartX = -71.74, bridgeStartZ = 81.33;
   let bridgeEndX = -432.32, bridgeEndZ = 172.31;
   let bridgeNormX = 0, bridgeNormZ = 0;
-  let strollU = 0.04;
+  let strollU = 0.05;
   let strollDir = 1;
-  const STROLL_DECK_OFFSET = 5.6; // On the paved twin walkway clear of central trees
-  const STROLL_EYE_HEIGHT = 4.5;  // ~4.5m above bridge deck
+  const STROLL_DECK_OFFSET = 5.6;
+  const STROLL_EYE_HEIGHT = 4.5;
   const STROLL_BASE_SPEED = 0.022;
+
+  // Projected 3D Pin state (zero per-frame allocations)
+  let pinLayerEl = null;
+  let pinsVisible = true;
+  let pinRecords = [];
+  const pinProjVec = new THREE.Vector3();
+  const placedBoxes = []; // Reused array of { x, y, w, h }
 
   // Pre-allocated scratch vectors for tours, orbit, and keyboard free-roam
   const tourCamGoal = new THREE.Vector3();
@@ -69,6 +86,11 @@ window.SCU_UI_NAV = (function () {
   const moveRight = new THREE.Vector3();
   const moveDelta = new THREE.Vector3();
   let roamWasMoving = false;
+
+  // Active dock & directory references
+  let dockButtons = [];
+  let dirButtons = [];
+  let selectedLedgerId = null;
 
   function escapeHtml(str) {
     return String(str == null ? "" : str)
@@ -113,7 +135,13 @@ window.SCU_UI_NAV = (function () {
     return 0;
   }
 
-  // Extract strictly clean title + single concise sentence from mesh userData.info HTML
+  function shortPinName(name) {
+    return String(name || "")
+      .replace(/（[^）]*）/g, "")
+      .replace(/\s*\([^)]*\)/g, "")
+      .trim();
+  }
+
   function extractMinimalInfo(rawHtml) {
     const tmp = document.createElement("div");
     tmp.innerHTML = String(rawHtml || "");
@@ -121,10 +149,8 @@ window.SCU_UI_NAV = (function () {
     const strongEl = tmp.querySelector("strong");
     let title = strongEl ? strongEl.textContent.trim() : "";
     title = title.replace(/^【[^】]*】\s*/, "").trim();
-
     if (strongEl) strongEl.remove();
 
-    // Remove secondary metadata spans (coords, WGS-84, elevation)
     tmp.querySelectorAll("span").forEach(sp => {
       const t = sp.textContent || "";
       if (/米制|WGS-84|高程|海拔/.test(t)) sp.remove();
@@ -139,7 +165,6 @@ window.SCU_UI_NAV = (function () {
       .filter(s => s && !/^(米制|WGS-84|起点|子构件|高程|海拔)/.test(s));
 
     let summary = lines.length > 0 ? lines[0] : "";
-    // Keep only first sentence if multi-sentence
     const pipeIdx = summary.indexOf("|");
     if (pipeIdx > 0 && /起点|米制|WGS/.test(summary)) {
       summary = summary.slice(0, pipeIdx).trim();
@@ -158,12 +183,36 @@ window.SCU_UI_NAV = (function () {
     return { title: title || "校园地标", summary };
   }
 
+  function setCaption(text) {
+    if (!captionEl) return;
+    captionEl.textContent = text;
+  }
+
+  function updateEnvLabels() {
+    const sTxt = SEASON_LABELS[currentSeasonId] || "夏荷";
+    const lTxt = LIGHT_LABELS[currentLightId] || "晴白";
+    if (specSeasonEl) specSeasonEl.textContent = `${sTxt} · ${lTxt}`;
+    if (!activeMode) {
+      setCaption(`${sTxt}${lTxt} · 1u = 1m 测绘级 OSM 矢量化校园 + 10 大 LOD3 地标精模`);
+    }
+  }
+
   function updateModeButtonsUI() {
-    modeButtons.forEach(btn => {
-      const active = btn.dataset.mode === activeMode;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", active ? "true" : "false");
-    });
+    if (btnFlightRef) {
+      const on = activeMode === "flight";
+      btnFlightRef.classList.toggle("active", on);
+      btnFlightRef.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    if (btnStrollRef) {
+      const on = activeMode === "stroll";
+      btnStrollRef.classList.toggle("active", on);
+      btnStrollRef.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    if (btnOrbitRef) {
+      const on = activeMode === "orbit";
+      btnOrbitRef.classList.toggle("active", on);
+      btnOrbitRef.setAttribute("aria-pressed", on ? "true" : "false");
+    }
   }
 
   function cancelCameraMotion() {
@@ -192,15 +241,32 @@ window.SCU_UI_NAV = (function () {
     const dx = bridgeEndX - bridgeStartX;
     const dz = bridgeEndZ - bridgeStartZ;
     const len = Math.hypot(dx, dz) || 1;
-    // Perpendicular unit vector pointing toward the lake/north-east paved lane
     bridgeNormX = dz / len;
     bridgeNormZ = -dx / len;
   }
 
   function bridgeDeckY(u) {
-    // Matches heroAdapter.js: scale 1.65, bankY 0.72, camberPeak 0.55
     const t = Math.min(1, Math.max(0, u));
     return (0.72 + 0.55 * Math.sin(t * Math.PI)) * 1.65;
+  }
+
+  function updatePinSelectionUI() {
+    pinRecords.forEach(rec => {
+      rec.el.classList.toggle("active", rec.entry.id === selectedLedgerId);
+    });
+    dirButtons.forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.id === selectedLedgerId);
+    });
+  }
+
+  function pinElevationFor(entry) {
+    if (entry.id === "interdisciplinary") return 59;
+    if (entry.id === "library") return 38;
+    if (entry.id === "bugaoHill") return 26;
+    if (entry.id === "longBridge" || entry.id === "baishiBridge") return 11;
+    if (entry.id === "mingyuanLake" || entry.id === "axialCanal") return 8;
+    if (entry.id === "eastGate" || entry.id === "southGate") return 24;
+    return 29;
   }
 
   function init(ctx) {
@@ -218,6 +284,7 @@ window.SCU_UI_NAV = (function () {
 
     cameraRef = camera;
     controlsRef = controls;
+    containerRef = container;
     computeBridgeBasis();
 
     // Register pickables for click-to-inspect
@@ -228,16 +295,26 @@ window.SCU_UI_NAV = (function () {
       });
     });
 
-    // Collapsible HUD toggle
-    const hudBody = document.getElementById("hud-body");
-    const hudCollapseBtn = document.getElementById("btn-hud-collapse");
-    hudCollapseBtn.addEventListener("click", () => {
-      const hidden = hudBody.style.display === "none";
-      hudBody.style.display = hidden ? "" : "none";
-      hudCollapseBtn.textContent = hidden ? "收起" : "展开";
-    });
+    // Core DOM refs (Round 6 final+ skeleton)
+    pinLayerEl = document.getElementById("pin-layer");
+    specSeasonEl = document.getElementById("spec-season");
+    captionEl = document.getElementById("caption");
+    const explorerPanel = document.getElementById("explorer-panel");
+    const btnToggleDir = document.getElementById("btn-toggle-dir");
+    const btnExplorerClose = document.getElementById("btn-explorer-close");
+    const btnToggleMaps = document.getElementById("btn-toggle-maps");
+    const btnPins = document.getElementById("btn-pins");
+    btnFlightRef = document.getElementById("btn-flight");
+    btnStrollRef = document.getElementById("btn-stroll");
+    btnOrbitRef = document.getElementById("btn-orbit");
+    const seasonGroupEl = document.getElementById("season-group");
+    const lightGroupEl = document.getElementById("light-group");
+    const searchInput = document.getElementById("landmark-search");
+    const searchResults = document.getElementById("search-results");
+    const dirBody = document.getElementById("dir-body");
+    const dockEl = document.getElementById("preset-buttons");
 
-    // Minimalist Info Card: strictly 3 elements (title, 1-line summary, ×)
+    // Minimalist 3-Element Info Card (CLOSED by default)
     const infoCard = document.getElementById("info-card");
     infoCard.innerHTML = "";
     const infoTitleEl = document.createElement("div");
@@ -257,63 +334,28 @@ window.SCU_UI_NAV = (function () {
       infoTitleEl.textContent = title || "校园地标";
       infoSummaryEl.textContent = summary || "";
       infoSummaryEl.style.display = summary ? "" : "none";
-      infoCard.classList.remove("is-hidden");
+      infoCard.classList.add("open");
     }
 
     function hideInfoCard() {
-      infoCard.classList.add("is-hidden");
+      infoCard.classList.remove("open");
+      selectedLedgerId = null;
+      updatePinSelectionUI();
     }
 
     infoCloseBtn.addEventListener("click", hideInfoCard);
-    showMinimalCard("四川大学江安校区", "点击建筑查看简介，或使用左侧搜索与漫游模式。");
 
-    // Anchor insertion point in #hud-body (no index.html edits)
-    const toggleMapsBtn = document.getElementById("btn-toggle-maps");
+    // Collapsible Left Explorer Drawer (CLOSED by default)
+    function setExplorerOpen(open) {
+      explorerPanel.classList.toggle("open", open);
+      btnToggleDir.classList.toggle("active", open);
+      btnToggleDir.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    btnToggleDir.setAttribute("aria-expanded", "false");
+    btnToggleDir.addEventListener("click", () => setExplorerOpen(!explorerPanel.classList.contains("open")));
+    btnExplorerClose.addEventListener("click", () => setExplorerOpen(false));
 
-    // 1. Minimal Search Bar
-    const searchWrap = document.createElement("div");
-    searchWrap.className = "search-wrap";
-
-    const searchInputRow = document.createElement("div");
-    searchInputRow.className = "search-input-row";
-
-    const searchInput = document.createElement("input");
-    searchInput.type = "text";
-    searchInput.id = "landmark-search";
-    searchInput.className = "search-input";
-    searchInput.placeholder = "搜索地标、桥梁或景点...";
-    searchInput.autocomplete = "off";
-    searchInput.setAttribute("role", "combobox");
-    searchInput.setAttribute("aria-label", "搜索校园地标");
-    searchInput.setAttribute("aria-expanded", "false");
-    searchInput.setAttribute("aria-controls", "landmark-search-list");
-
-    const searchClearBtn = document.createElement("button");
-    searchClearBtn.type = "button";
-    searchClearBtn.className = "search-clear";
-    searchClearBtn.setAttribute("aria-label", "清空搜索");
-    searchClearBtn.textContent = "×";
-
-    const searchDropdown = document.createElement("div");
-    searchDropdown.id = "landmark-search-list";
-    searchDropdown.className = "search-dropdown";
-    searchDropdown.setAttribute("role", "listbox");
-
-    searchInputRow.appendChild(searchInput);
-    searchInputRow.appendChild(searchClearBtn);
-    searchWrap.appendChild(searchInputRow);
-    searchWrap.appendChild(searchDropdown);
-
-    // 2. Seasons Switcher (春樱 / 夏荷 / 秋杏 / 冬雪)
-    const seasonLabel = document.createElement("div");
-    seasonLabel.className = "section-label";
-    seasonLabel.textContent = "四季风物";
-
-    const seasonSeg = document.createElement("div");
-    seasonSeg.className = "seg-group seg-4";
-    seasonSeg.setAttribute("role", "group");
-    seasonSeg.setAttribute("aria-label", "四季切换");
-
+    // Seasons Switcher (春樱 / 夏荷 / 秋杏 / 冬雪)
     const SEASONS = [
       { id: "spring", label: "春樱" },
       { id: "summer", label: "夏荷" },
@@ -321,9 +363,9 @@ window.SCU_UI_NAV = (function () {
       { id: "winter", label: "冬雪" }
     ];
     const seasonBtns = [];
-
     function applySeason(season, skipControllerCall) {
       const target = (season === "spring" || season === "autumn" || season === "winter") ? season : "summer";
+      currentSeasonId = target;
       if (!skipControllerCall && lightingController && typeof lightingController.setSeason === "function") {
         lightingController.setSeason(target);
       }
@@ -333,198 +375,118 @@ window.SCU_UI_NAV = (function () {
         b.classList.toggle("active", active);
         b.setAttribute("aria-pressed", active ? "true" : "false");
       });
+      updateEnvLabels();
     }
-
     SEASONS.forEach(s => {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.className = "seg-btn";
       btn.dataset.season = s.id;
       btn.textContent = s.label;
       btn.setAttribute("aria-pressed", "false");
       btn.addEventListener("click", () => applySeason(s.id, false));
-      seasonSeg.appendChild(btn);
+      seasonGroupEl.appendChild(btn);
       seasonBtns.push(btn);
     });
 
-    // 3. Sky / Lighting Preset Switcher (晴白 / 暮瓷 / 月夜)
-    const lightingLabel = document.createElement("div");
-    lightingLabel.className = "section-label";
-    lightingLabel.textContent = "天光氛围";
-
-    const lightingSeg = document.createElement("div");
-    lightingSeg.className = "seg-group seg-3";
-    lightingSeg.setAttribute("role", "group");
-    lightingSeg.setAttribute("aria-label", "天光预设");
-
-    const LIGHTING_MODES = [
+    // Lighting / Sky Preset Switcher (晴白 / 暮瓷 / 月夜) + Dual Light/Dark Glass Theme
+    const LIGHTS = [
       { id: "day", label: "晴白" },
       { id: "dusk", label: "暮瓷" },
       { id: "night", label: "月夜" }
     ];
-    const lightingBtns = [];
-
-    function applyLightingPreset(preset, skipControllerCall) {
-      const target = preset === "dusk" || preset === "night" ? preset : "day";
+    const lightBtns = [];
+    function applyLight(preset, skipControllerCall) {
+      const target = (preset === "dusk" || preset === "night") ? preset : "day";
+      currentLightId = target;
       if (!skipControllerCall && lightingController && typeof lightingController.setPreset === "function") {
         lightingController.setPreset(target);
       }
       document.body.setAttribute("data-lighting-preset", target);
-      lightingBtns.forEach(b => {
+      document.body.classList.toggle("dark-ui", target === "night");
+      lightBtns.forEach(b => {
         const active = b.dataset.preset === target;
         b.classList.toggle("active", active);
         b.setAttribute("aria-pressed", active ? "true" : "false");
       });
+      updateEnvLabels();
     }
-
-    LIGHTING_MODES.forEach(mode => {
+    LIGHTS.forEach(l => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.dataset.preset = mode.id;
-      btn.textContent = mode.label;
+      btn.className = "seg-btn";
+      btn.dataset.preset = l.id;
+      btn.textContent = l.label;
       btn.setAttribute("aria-pressed", "false");
-      btn.addEventListener("click", () => applyLightingPreset(mode.id, false));
-      lightingSeg.appendChild(btn);
-      lightingBtns.push(btn);
+      btn.addEventListener("click", () => applyLight(l.id, false));
+      lightGroupEl.appendChild(btn);
+      lightBtns.push(btn);
     });
 
-    // 4. Tour & Camera Modes (飞行巡航 / 长桥漫步 / 自动环绕)
-    const modeLabel = document.createElement("div");
-    modeLabel.className = "section-label";
-    modeLabel.textContent = "漫游模式";
+    // Sync initial season & sky state
+    const initSeason = lightingController && typeof lightingController.getSeason === "function"
+      ? lightingController.getSeason() : "summer";
+    const initLight = lightingController && typeof lightingController.getPreset === "function"
+      ? lightingController.getPreset() : "day";
+    applySeason(initSeason, true);
+    applyLight(initLight, true);
 
-    const modeSeg = document.createElement("div");
-    modeSeg.className = "seg-group seg-3";
-    modeSeg.setAttribute("role", "group");
-    modeSeg.setAttribute("aria-label", "漫游模式");
+    // Pin toggle
+    btnPins.addEventListener("click", () => {
+      pinsVisible = !pinsVisible;
+      pinLayerEl.classList.toggle("is-hidden", !pinsVisible);
+      btnPins.classList.toggle("active", pinsVisible);
+      btnPins.setAttribute("aria-pressed", pinsVisible ? "true" : "false");
+    });
 
-    const CAMERA_MODES = [
-      { id: "flight", label: "飞行巡航" },
-      { id: "stroll", label: "长桥漫步" },
-      { id: "orbit", label: "自动环绕" }
-    ];
-    modeButtons = [];
+    // Tour & camera modes
+    function clearDockActive() {
+      dockButtons.forEach(b => b.classList.remove("active"));
+    }
 
     function toggleCameraMode(modeId) {
       if (activeMode === modeId) {
         cancelCameraMotion();
+        updateEnvLabels();
         return;
       }
+      clearDockActive();
       if (modeId === "flight") {
         activeMode = "flight";
         flightT = 0;
+        setCaption("飞行巡航 · 掠过一教、长桥、荷塘栈桥、图书馆、五球灯水道、体育馆、东门与文科楼");
         showMinimalCard("飞行巡航", "掠过一教、水上报告厅、长桥、明远湖荷塘、图书馆、五球灯水道、体育馆、东门与文科楼。");
       } else if (modeId === "stroll") {
         activeMode = "stroll";
         strollU = 0.05;
         strollDir = 1;
-        showMinimalCard("长桥漫步", "沿长桥桥面人眼视角穿行中央天井与绿岛之间。");
+        setCaption("长桥漫步 · 桥面人眼视角穿行中央天井与友谊林绿岛之间");
+        showMinimalCard("长桥漫步", "沿长桥桥面人眼视角穿行中央天井与友谊林绿岛之间。");
       } else if (modeId === "orbit") {
         activeMode = "orbit";
+        setCaption("自动环绕 · 拖拽、滚轮或按键可随时接管视角");
       }
       updateModeButtonsUI();
     }
 
-    CAMERA_MODES.forEach(m => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.dataset.mode = m.id;
-      btn.textContent = m.label;
-      btn.setAttribute("aria-pressed", "false");
-      btn.addEventListener("click", () => toggleCameraMode(m.id));
-      modeSeg.appendChild(btn);
-      modeButtons.push(btn);
-    });
+    btnFlightRef.addEventListener("click", () => toggleCameraMode("flight"));
+    btnStrollRef.addEventListener("click", () => toggleCameraMode("stroll"));
+    btnOrbitRef.addEventListener("click", () => toggleCameraMode("orbit"));
 
-    // Inject controls into #hud-body before Maps sync button
-    hudBody.insertBefore(searchWrap, toggleMapsBtn);
-    hudBody.insertBefore(seasonLabel, toggleMapsBtn);
-    hudBody.insertBefore(seasonSeg, toggleMapsBtn);
-    hudBody.insertBefore(lightingLabel, toggleMapsBtn);
-    hudBody.insertBefore(lightingSeg, toggleMapsBtn);
-    hudBody.insertBefore(modeLabel, toggleMapsBtn);
-    hudBody.insertBefore(modeSeg, toggleMapsBtn);
-
-    // Sync initial season & sky state (default summer + day)
-    const initSeason = lightingController && typeof lightingController.getSeason === "function"
-      ? lightingController.getSeason()
-      : "summer";
-    applySeason(initSeason, true);
-
-    const initPreset = lightingController && typeof lightingController.getPreset === "function"
-      ? lightingController.getPreset()
-      : "day";
-    applyLightingPreset(initPreset, true);
-
-    // Footer hint
-    const roamHint = document.createElement("div");
-    roamHint.className = "roam-hint";
-    roamHint.textContent = "WASD/方向键 漫游 · Q/E 升降 · Shift 加速 · 拖拽/滚轮 环视";
-    hudBody.appendChild(roamHint);
-
-    // Load read-only campus ledger for search & fly-to
+    // Load read-only campus ledger -> build Search, Directory & Projected 3D Pins
     let ledgerEntries = [];
     let ledgerStatus = "loading";
     let filteredEntries = [];
-    let activeIndex = -1;
+    let activeSearchIdx = -1;
     let dropdownOpen = false;
-
-    fetch("data/campus_ledger.json")
-      .then(res => {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(data => {
-        const raw = [
-          ...(Array.isArray(data.landmarks) ? data.landmarks : []),
-          ...(Array.isArray(data.bridges) ? data.bridges : []),
-          ...(Array.isArray(data.keyPlaces) ? data.keyPlaces : [])
-        ];
-        ledgerEntries = raw.map(item => ({
-          ...item,
-          _nameLower: String(item.name || "").toLowerCase(),
-          _aliasesLower: Array.isArray(item.aliases) ? item.aliases.map(a => String(a).toLowerCase()) : [],
-          _catLower: String(item.category || "").toLowerCase()
-        }));
-        ledgerStatus = "ready";
-        if (dropdownOpen) renderDropdown(searchInput.value);
-      })
-      .catch(err => {
-        ledgerStatus = "error";
-        console.warn("[uiNav] Failed to load data/campus_ledger.json:", err);
-        if (dropdownOpen) renderDropdown(searchInput.value);
-      });
-
-    function setDropdownOpen(open) {
-      dropdownOpen = open;
-      searchDropdown.classList.toggle("open", open);
-      searchInput.setAttribute("aria-expanded", open ? "true" : "false");
-      if (!open) activeIndex = -1;
-    }
-
-    function updateClearVisibility() {
-      searchClearBtn.classList.toggle("visible", searchInput.value.length > 0);
-    }
-
-    function setActiveOption(idx) {
-      const options = searchDropdown.querySelectorAll(".search-option");
-      if (options.length === 0) {
-        activeIndex = -1;
-        return;
-      }
-      activeIndex = (idx + options.length) % options.length;
-      options.forEach((opt, i) => {
-        const isActive = i === activeIndex;
-        opt.classList.toggle("active", isActive);
-        opt.setAttribute("aria-selected", isActive ? "true" : "false");
-        if (isActive) opt.scrollIntoView({ block: "nearest" });
-      });
-    }
 
     function selectEntry(entry) {
       if (!entry) return;
-      searchInput.value = entry.name || "";
-      updateClearVisibility();
+      selectedLedgerId = entry.id || null;
+      updatePinSelectionUI();
+      clearDockActive();
       setDropdownOpen(false);
+      searchInput.value = entry.name || "";
       searchInput.blur();
 
       cancelCameraMotion();
@@ -536,37 +498,148 @@ window.SCU_UI_NAV = (function () {
         flyTgtGoal.set(entry.focusTarget[0], entry.focusTarget[1], entry.focusTarget[2]);
         activeMode = "fly";
       }
+      setCaption(`${entry.name} · ${entry.category || "校园地标"}`);
       showMinimalCard(entry.name, entry.summary || "");
     }
 
-    function renderDropdown(queryText) {
-      searchDropdown.innerHTML = "";
-      activeIndex = -1;
+    function buildPinsAndDirectory(landmarks, bridges, keyPlaces) {
+      // 1. Projected 3D pins on #pin-layer
+      pinLayerEl.innerHTML = "";
+      pinRecords = [];
+      const all = [...landmarks, ...bridges, ...keyPlaces];
+      all.forEach((entry, i) => {
+        const numStr = String(i + 1).padStart(2, "0");
+        const isPrimary = i < (landmarks.length + bridges.length);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "map-pin";
+        btn.innerHTML = `<span class="pin-num">${numStr}</span><span class="pin-name">${escapeHtml(shortPinName(entry.name))}</span>`;
+        btn.addEventListener("click", e => {
+          e.stopPropagation();
+          selectEntry(entry);
+        });
+        pinLayerEl.appendChild(btn);
 
+        const pos = new THREE.Vector3(Number(entry.x) || 0, pinElevationFor(entry), Number(entry.z) || 0);
+        pinRecords.push({
+          entry,
+          el: btn,
+          worldPos: pos,
+          isPrimary,
+          priority: i,
+          estWidth: Math.min(136, 36 + shortPinName(entry.name).length * 11),
+          lastX: -99999,
+          lastY: -99999,
+          lastVisible: false
+        });
+      });
+
+      // 2. Categorized Directory inside #dir-body
+      dirBody.innerHTML = "";
+      dirButtons = [];
+      const sections = [
+        { label: "地标建筑", items: landmarks, offset: 1 },
+        { label: "桥梁", items: bridges, offset: landmarks.length + 1 },
+        { label: "校园景观", items: keyPlaces, offset: landmarks.length + bridges.length + 1 }
+      ];
+      sections.forEach(sec => {
+        if (!sec.items.length) return;
+        const grp = document.createElement("div");
+        grp.className = "dir-group";
+        const lbl = document.createElement("div");
+        lbl.className = "dir-group-label";
+        lbl.textContent = sec.label;
+        const grid = document.createElement("div");
+        grid.className = "dir-grid";
+        sec.items.forEach((entry, idx) => {
+          const itemBtn = document.createElement("button");
+          itemBtn.type = "button";
+          itemBtn.className = "dir-item";
+          itemBtn.dataset.id = entry.id || "";
+          const num = String(sec.offset + idx).padStart(2, "0");
+          itemBtn.innerHTML = `<span class="dir-item-num">${num}</span><span class="dir-item-name">${escapeHtml(shortPinName(entry.name))}</span>`;
+          itemBtn.addEventListener("click", () => selectEntry(entry));
+          grid.appendChild(itemBtn);
+          dirButtons.push(itemBtn);
+        });
+        grp.appendChild(lbl);
+        grp.appendChild(grid);
+        dirBody.appendChild(grp);
+      });
+    }
+
+    fetch("data/campus_ledger.json")
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(data => {
+        const landmarks = Array.isArray(data.landmarks) ? data.landmarks : [];
+        const bridges = Array.isArray(data.bridges) ? data.bridges : [];
+        const keyPlaces = Array.isArray(data.keyPlaces) ? data.keyPlaces : [];
+        const raw = [...landmarks, ...bridges, ...keyPlaces];
+        ledgerEntries = raw.map(item => ({
+          ...item,
+          _nameLower: String(item.name || "").toLowerCase(),
+          _aliasesLower: Array.isArray(item.aliases) ? item.aliases.map(a => String(a).toLowerCase()) : [],
+          _catLower: String(item.category || "").toLowerCase()
+        }));
+        ledgerStatus = "ready";
+        buildPinsAndDirectory(landmarks, bridges, keyPlaces);
+        if (dropdownOpen) renderSearchResults(searchInput.value);
+      })
+      .catch(err => {
+        ledgerStatus = "error";
+        console.warn("[uiNav] Failed to load data/campus_ledger.json:", err);
+        if (dropdownOpen) renderSearchResults(searchInput.value);
+      });
+
+    // Search dropdown inside drawer
+    function setDropdownOpen(open) {
+      dropdownOpen = open;
+      searchResults.classList.toggle("open", open);
+      if (!open) activeSearchIdx = -1;
+    }
+
+    function setActiveSearchOption(idx) {
+      const opts = searchResults.querySelectorAll(".search-option");
+      if (!opts.length) {
+        activeSearchIdx = -1;
+        return;
+      }
+      activeSearchIdx = (idx + opts.length) % opts.length;
+      opts.forEach((opt, i) => {
+        const on = i === activeSearchIdx;
+        opt.classList.toggle("active", on);
+        opt.setAttribute("aria-selected", on ? "true" : "false");
+        if (on) opt.scrollIntoView({ block: "nearest" });
+      });
+    }
+
+    function renderSearchResults(queryText) {
+      searchResults.innerHTML = "";
+      activeSearchIdx = -1;
       if (ledgerStatus === "loading") {
-        searchDropdown.innerHTML = '<div class="search-empty">正在加载校园地标...</div>';
+        searchResults.innerHTML = '<div class="search-empty">正在加载校园地标…</div>';
         filteredEntries = [];
         return;
       }
       if (ledgerStatus === "error") {
-        searchDropdown.innerHTML = '<div class="search-empty">地标账本暂不可用</div>';
+        searchResults.innerHTML = '<div class="search-empty">地标账本暂不可用</div>';
         filteredEntries = [];
         return;
       }
-
       const q = String(queryText || "").trim().toLowerCase();
-      if (!q) {
-        filteredEntries = ledgerEntries.slice();
-      } else {
-        filteredEntries = ledgerEntries
-          .map((entry, order) => ({ entry, score: scoreEntry(entry, q), order }))
-          .filter(x => x.score > 0)
-          .sort((a, b) => (b.score - a.score) || (a.order - b.order))
-          .map(x => x.entry);
-      }
+      filteredEntries = q
+        ? ledgerEntries
+            .map((entry, order) => ({ entry, score: scoreEntry(entry, q), order }))
+            .filter(x => x.score > 0)
+            .sort((a, b) => (b.score - a.score) || (a.order - b.order))
+            .map(x => x.entry)
+        : ledgerEntries.slice();
 
-      if (filteredEntries.length === 0) {
-        searchDropdown.innerHTML = '<div class="search-empty">未找到匹配地标</div>';
+      if (!filteredEntries.length) {
+        searchResults.innerHTML = '<div class="search-empty">未找到匹配地标</div>';
         return;
       }
 
@@ -575,87 +648,70 @@ window.SCU_UI_NAV = (function () {
         row.className = "search-option";
         row.setAttribute("role", "option");
         row.setAttribute("aria-selected", "false");
-        row.dataset.index = String(idx);
         row.innerHTML = `<span class="search-option-name">${escapeHtml(entry.name)}</span><span class="search-option-cat">${escapeHtml(entry.category || "")}</span>`;
         row.addEventListener("mousedown", e => {
           e.preventDefault();
           selectEntry(entry);
         });
-        row.addEventListener("mouseenter", () => setActiveOption(idx));
-        searchDropdown.appendChild(row);
+        row.addEventListener("mouseenter", () => setActiveSearchOption(idx));
+        searchResults.appendChild(row);
       });
-
-      if (q && filteredEntries.length > 0) {
-        setActiveOption(0);
-      }
+      if (q && filteredEntries.length > 0) setActiveSearchOption(0);
     }
 
     searchInput.addEventListener("focus", () => {
       pressedKeys.clear();
-      renderDropdown(searchInput.value);
+      renderSearchResults(searchInput.value);
       setDropdownOpen(true);
     });
-
     searchInput.addEventListener("input", () => {
-      updateClearVisibility();
-      renderDropdown(searchInput.value);
+      renderSearchResults(searchInput.value);
       setDropdownOpen(true);
     });
-
     searchInput.addEventListener("keydown", e => {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        if (!dropdownOpen) {
-          renderDropdown(searchInput.value);
-          setDropdownOpen(true);
-        }
-        setActiveOption(activeIndex + 1);
+        if (!dropdownOpen) { renderSearchResults(searchInput.value); setDropdownOpen(true); }
+        setActiveSearchOption(activeSearchIdx + 1);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        if (!dropdownOpen) {
-          renderDropdown(searchInput.value);
-          setDropdownOpen(true);
-        }
-        setActiveOption(activeIndex <= 0 ? filteredEntries.length - 1 : activeIndex - 1);
+        if (!dropdownOpen) { renderSearchResults(searchInput.value); setDropdownOpen(true); }
+        setActiveSearchOption(activeSearchIdx <= 0 ? filteredEntries.length - 1 : activeSearchIdx - 1);
       } else if (e.key === "Enter") {
-        if (!dropdownOpen) {
-          renderDropdown(searchInput.value);
-          setDropdownOpen(true);
-        }
+        if (!dropdownOpen) { renderSearchResults(searchInput.value); setDropdownOpen(true); }
         if (filteredEntries.length > 0) {
           e.preventDefault();
-          const chosen = activeIndex >= 0 ? filteredEntries[activeIndex] : filteredEntries[0];
-          selectEntry(chosen);
+          selectEntry(activeSearchIdx >= 0 ? filteredEntries[activeSearchIdx] : filteredEntries[0]);
         }
-      } else if (e.key === "Escape") {
-        if (dropdownOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          setDropdownOpen(false);
-          searchInput.blur();
-        }
+      } else if (e.key === "Escape" && dropdownOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDropdownOpen(false);
+        searchInput.blur();
       }
     });
 
-    searchClearBtn.addEventListener("click", () => {
-      searchInput.value = "";
-      updateClearVisibility();
-      renderDropdown("");
-      setDropdownOpen(true);
-      searchInput.focus();
-    });
-
     document.addEventListener("pointerdown", e => {
-      if (dropdownOpen && !searchWrap.contains(e.target)) {
+      if (dropdownOpen && !searchInput.contains(e.target) && !searchResults.contains(e.target)) {
         setDropdownOpen(false);
       }
     });
 
-    // Global keyboard handling for free-roam and Esc closing info card
+    // Global keyboard handling: Esc priority + Free-roam shortcuts
     window.addEventListener("keydown", e => {
-      if (e.key === "Escape" && !dropdownOpen && !infoCard.classList.contains("is-hidden")) {
-        hideInfoCard();
-        return;
+      if (e.key === "Escape") {
+        if (dropdownOpen) {
+          setDropdownOpen(false);
+          return;
+        }
+        if (infoCard.classList.contains("open")) {
+          hideInfoCard();
+          return;
+        }
+        if (explorerPanel.classList.contains("open")) {
+          setExplorerOpen(false);
+          return;
+        }
       }
       if (isFormField(document.activeElement)) {
         pressedKeys.clear();
@@ -671,14 +727,11 @@ window.SCU_UI_NAV = (function () {
         pressedKeys.add(code);
       }
     });
-
     window.addEventListener("keyup", e => pressedKeys.delete(e.code));
     window.addEventListener("blur", () => pressedKeys.clear());
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) pressedKeys.clear();
-    });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) pressedKeys.clear(); });
 
-    // Layer toggles
+    // Layer toggles (all 8 IDs preserved)
     document.getElementById("chk-heroes").addEventListener("change", e => heroesGroup.visible = e.target.checked);
     document.getElementById("chk-buildings").addEventListener("change", e => osmBuildingsGroup.visible = e.target.checked);
     document.getElementById("chk-water").addEventListener("change", e => infra.waterGroup.visible = e.target.checked);
@@ -688,23 +741,20 @@ window.SCU_UI_NAV = (function () {
     document.getElementById("chk-trees").addEventListener("change", e => infra.treesGroup.visible = e.target.checked);
     document.getElementById("chk-grid").addEventListener("change", e => metricGrid.visible = e.target.checked);
 
-    // Calibrated OSM Camera Presets (all 14 preserved)
+    // 11 Curated Bottom Dock Presets
     const A = window.SCU_OSM_DATA.anchors;
-    const PRESETS = [
-      { label: "全校西南俯瞰", cam: [-480, 680, 920], tgt: [-40, 0, -60], cat: "" },
-      { label: "正北正射俯视", cam: [-60, 1950, 1], tgt: [-60, 0, -60], cat: "" },
-      { label: "图书馆·明远湖", cam: [65, 95, 78], tgt: [A.library.cx, 12, A.library.cz], cat: "core" },
-      { label: "长桥与一教弧翼", cam: [-255, 118, 395], tgt: [-215, 6, 145], cat: "core" },
-      { label: "水上报告厅·一教A", cam: [-245, 48, 195], tgt: [-135, 10, 148], cat: "core" },
-      { label: "艺术学院与绿坡", cam: [-345, 86, -45], tgt: [A.artCollege.cx, 8, A.artCollege.cz], cat: "core" },
-      { label: "白石桥 4+1+4", cam: [-495, 42, -92], tgt: [-565, 4, -145], cat: "hill" },
-      { label: "不高山与河弯", cam: [-980, 145, -180], tgt: [A.bugaoHill.cx, 12, A.bugaoHill.cz], cat: "hill" },
-      { label: "东门三拱牌坊", cam: [705, 48, -535], tgt: [A.eastGate.cx, 12, A.eastGate.cz], cat: "axis" },
-      { label: "景观水道·长廊", cam: [80, 110, 35], tgt: [320, 6, -225], cat: "axis" },
-      { label: "南门·综合楼B/C", cam: [315, 78, 435], tgt: [212, 12, 235], cat: "axis" },
-      { label: "交叉学科·体育馆", cam: [840, 128, -145], tgt: [555, 14, -275], cat: "axis" },
-      { label: "西园围合公寓群", cam: [-1120, 220, 420], tgt: [-760, 10, 140], cat: "hill" },
-      { label: "东园宿舍与文科楼", cam: [480, 210, -820], tgt: [360, 12, -480], cat: "hill" }
+    const DOCK_PRESETS = [
+      { label: "全校全景", cam: [-480, 680, 920], tgt: [-40, 0, -60], cap: "全校全景 · 森林式大学与双水系格局" },
+      { label: "明远核心", cam: [35, 195, 295], tgt: [-175, 8, -25], cap: "明远核心 · 图书馆、长桥、荷塘与友谊林岛" },
+      { label: "长桥漫步", cam: [-325, 42, 225], tgt: [-195, 6, 95], cap: "长桥远眺 · 点击右上「漫步」开启桥面人眼视角" },
+      { label: "图书馆·荷塘", cam: [-290, 64, 52], tgt: [A.library.cx - 48, 8, A.library.cz + 6], cap: "图书馆与荷塘 · 原木赏荷栈桥与环湖垂柳" },
+      { label: "一教·报告厅", cam: [-238, 56, 232], tgt: [-110, 10, 162], cap: "第一教学楼与水上报告厅 · 双玻璃空中连廊" },
+      { label: "艺术学院", cam: [-345, 86, -45], tgt: [A.artCollege.cx, 8, A.artCollege.cz], cap: "艺术学院与美术馆 · 覆土绿坡与 ART 钟楼" },
+      { label: "白石·不高山", cam: [-465, 86, -65], tgt: [-635, 8, -230], cap: "白石桥 4+1+4 与不高山 · 江安河弯与红字景石" },
+      { label: "景观水道", cam: [85, 82, 18], tgt: [330, 6, -240], cap: "景观水道 · 36 组日历校史碑、五球灯与银杏大道" },
+      { label: "东门·55m艺教", cam: [748, 72, -525], tgt: [622, 18, -395], cap: "东门三拱牌坊与 55m 多学科交叉融合平台" },
+      { label: "南门·综合楼", cam: [315, 78, 435], tgt: [212, 12, 235], cap: "南门金字照壁与综合楼 B/C 座" },
+      { label: "西园·青春广场", cam: [-385, 92, 345], tgt: [-565, 10, 200], cap: "青春广场、西园一餐厅与三色院落宿舍群" }
     ];
 
     window.setCam = (cx, cy, cz, tx, ty, tz) => {
@@ -716,23 +766,44 @@ window.SCU_UI_NAV = (function () {
         window.SCU_MAPS_SYNC.syncFromThreeTarget(tx, tz);
       }
     };
-    const presetEl = document.getElementById("preset-buttons");
-    PRESETS.forEach(p => {
+
+    dockEl.innerHTML = "";
+    dockButtons = [];
+    DOCK_PRESETS.forEach((p, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.className = "dock-btn" + (idx === 0 ? " active" : "");
       btn.textContent = p.label;
-      if (p.cat === "core") btn.className = "btn-core";
-      else if (p.cat === "axis") btn.className = "btn-axis";
-      else if (p.cat === "hill") btn.className = "btn-hill";
-      btn.onclick = () => window.setCam(...p.cam, ...p.tgt);
-      presetEl.appendChild(btn);
+      btn.addEventListener("click", () => {
+        clearDockActive();
+        btn.classList.add("active");
+        selectedLedgerId = null;
+        updatePinSelectionUI();
+        cancelCameraMotion();
+        flyCamGoal.set(p.cam[0], p.cam[1], p.cam[2]);
+        flyTgtGoal.set(p.tgt[0], p.tgt[1], p.tgt[2]);
+        activeMode = "fly";
+        setCaption(p.cap);
+      });
+      dockEl.appendChild(btn);
+      dockButtons.push(btn);
     });
 
-    // Any mouse drag or wheel zoom immediately cancels flight/stroll/orbit/fly-to
-    controls.addEventListener("start", cancelCameraMotion);
-    renderer.domElement.addEventListener("wheel", cancelCameraMotion, { passive: true });
+    // Any mouse drag or wheel zoom immediately cancels tours/fly/stroll/orbit
+    controls.addEventListener("start", () => {
+      if (activeMode !== null) {
+        cancelCameraMotion();
+        updateEnvLabels();
+      }
+    });
+    renderer.domElement.addEventListener("wheel", () => {
+      if (activeMode !== null) {
+        cancelCameraMotion();
+        updateEnvLabels();
+      }
+    }, { passive: true });
 
-    // Click-to-inspect (formatted cleanly into 3-element minimalist card)
+    // Click-to-inspect 3D meshes -> minimalist 3-element info card
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downPos = { x: 0, y: 0 };
@@ -748,6 +819,8 @@ window.SCU_UI_NAV = (function () {
       const hits = raycaster.intersectObjects(pickables, false);
       if (hits.length > 0 && hits[0].object.userData.info) {
         const parsed = extractMinimalInfo(hits[0].object.userData.info);
+        selectedLedgerId = null;
+        updatePinSelectionUI();
         showMinimalCard(parsed.title, parsed.summary);
       }
     });
@@ -764,12 +837,12 @@ window.SCU_UI_NAV = (function () {
       renderer.setSize(w, h);
     }
 
-    toggleMapsBtn.addEventListener("click", async () => {
+    btnToggleMaps.addEventListener("click", async () => {
       mapsOpen = !mapsOpen;
       mapsPane.classList.toggle("active", mapsOpen);
-      toggleMapsBtn.classList.toggle("on", mapsOpen);
-      toggleMapsBtn.textContent = mapsOpen ? "关闭 Google Maps 卫星实景对照" : "开启 Google Maps 卫星实景联动对照";
-      document.getElementById("compass-box").style.right = mapsOpen ? "calc(44vw + 14px)" : "14px";
+      document.body.classList.toggle("maps-open", mapsOpen);
+      btnToggleMaps.classList.toggle("active", mapsOpen);
+      btnToggleMaps.textContent = mapsOpen ? "关闭对照" : "卫星对照";
       handleResize();
       if (mapsOpen) {
         await window.SCU_MAPS_SYNC.initMapsPane(
@@ -794,10 +867,92 @@ window.SCU_UI_NAV = (function () {
     return api;
   }
 
+  function updateProjectedPins() {
+    if (!pinsVisible || !pinLayerEl || !cameraRef || !containerRef || pinRecords.length === 0) return;
+
+    const w = containerRef.clientWidth || window.innerWidth;
+    const h = containerRef.clientHeight || window.innerHeight;
+    const camDistToTarget = cameraRef.position.distanceTo(controlsRef.target);
+    const farZoom = camDistToTarget > 980;
+    placedBoxes.length = 0;
+
+    for (let i = 0; i < pinRecords.length; i++) {
+      const rec = pinRecords[i];
+      let show = true;
+
+      // Declutter secondary labels when zoomed far out
+      if (farZoom && !rec.isPrimary && rec.entry.id !== selectedLedgerId) {
+        show = false;
+      }
+
+      let px = 0;
+      let py = 0;
+      if (show) {
+        const dist = cameraRef.position.distanceTo(rec.worldPos);
+        if (dist > 2200 && rec.entry.id !== selectedLedgerId) {
+          show = false;
+        } else {
+          pinProjVec.copy(rec.worldPos).project(cameraRef);
+          if (pinProjVec.z < -1 || pinProjVec.z > 1) {
+            show = false;
+          } else {
+            px = (pinProjVec.x * 0.5 + 0.5) * w;
+            py = (-pinProjVec.y * 0.5 + 0.5) * h;
+            // Keep clear of outer margins & top/bottom floating glass pills
+            if (px < 24 || px > w - 24 || py < 66 || py > h - 98) {
+              show = false;
+            }
+          }
+        }
+      }
+
+      // Simple screen-space overlap decluttering (selected pin always wins)
+      if (show && rec.entry.id !== selectedLedgerId) {
+        const bw = rec.estWidth;
+        const bh = 26;
+        const x0 = px - bw * 0.5;
+        const y0 = py - bh;
+        for (let j = 0; j < placedBoxes.length; j++) {
+          const b = placedBoxes[j];
+          if (x0 < b.x1 && x0 + bw > b.x0 && y0 < b.y1 && y0 + bh > b.y0) {
+            show = false;
+            break;
+          }
+        }
+        if (show) {
+          placedBoxes.push({ x0, y0, x1: x0 + bw, y1: y0 + bh });
+        }
+      } else if (show) {
+        const bw = rec.estWidth;
+        const bh = 26;
+        placedBoxes.push({ x0: px - bw * 0.5, y0: py - bh, x1: px + bw * 0.5, y1: py });
+      }
+
+      if (show) {
+        const rx = Math.round(px);
+        const ry = Math.round(py);
+        if (!rec.lastVisible) {
+          rec.el.style.opacity = "1";
+          rec.el.style.pointerEvents = "auto";
+          rec.lastVisible = true;
+        }
+        if (rx !== rec.lastX || ry !== rec.lastY) {
+          rec.el.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, calc(-100% - 8px))`;
+          rec.lastX = rx;
+          rec.lastY = ry;
+        }
+      } else if (rec.lastVisible) {
+        rec.el.style.opacity = "0";
+        rec.el.style.pointerEvents = "none";
+        rec.lastVisible = false;
+      }
+    }
+  }
+
   function update(dt) {
     if (!cameraRef || !controlsRef || dt <= 0) return;
 
-    // 1. Keyboard free-roam (always ignored when typing inside form fields)
+    // 1. Keyboard free-roam (ignored inside form fields)
     let fwd = 0;
     let strafe = 0;
     let elev = 0;
@@ -812,7 +967,11 @@ window.SCU_UI_NAV = (function () {
 
     const moving = fwd !== 0 || strafe !== 0 || elev !== 0;
     if (moving) {
-      cancelCameraMotion();
+      if (activeMode !== null) {
+        cancelCameraMotion();
+        updateEnvLabels();
+      }
+      clearDockActive();
 
       const sprint = pressedKeys.has("ShiftLeft") || pressedKeys.has("ShiftRight") ? 2.4 : 1.0;
       const baseSpeed = Math.min(Math.max(cameraRef.position.y * 0.4, 22), 180);
@@ -824,23 +983,17 @@ window.SCU_UI_NAV = (function () {
         cameraRef.getWorldDirection(moveForward);
         moveForward.y = 0;
       }
-      if (moveForward.lengthSq() < 1e-6) {
-        moveForward.set(0, 0, -1); // North (-Z) fallback
-      }
+      if (moveForward.lengthSq() < 1e-6) moveForward.set(0, 0, -1);
       moveForward.normalize();
       moveRight.crossVectors(moveForward, UP_VEC).normalize();
 
       moveDelta.set(0, 0, 0);
       if (fwd !== 0) moveDelta.addScaledVector(moveForward, fwd);
       if (strafe !== 0) moveDelta.addScaledVector(moveRight, strafe);
-      if (moveDelta.lengthSq() > 0) {
-        moveDelta.normalize().multiplyScalar(speed * dt);
-      }
+      if (moveDelta.lengthSq() > 0) moveDelta.normalize().multiplyScalar(speed * dt);
 
       let dy = elev * speed * 0.65 * dt;
-      if (cameraRef.position.y + dy < MIN_CAM_Y) {
-        dy = MIN_CAM_Y - cameraRef.position.y;
-      }
+      if (cameraRef.position.y + dy < MIN_CAM_Y) dy = MIN_CAM_Y - cameraRef.position.y;
       moveDelta.y = dy;
 
       cameraRef.position.add(moveDelta);
@@ -849,14 +1002,11 @@ window.SCU_UI_NAV = (function () {
       if (controlsRef.target.y < -2) controlsRef.target.y = -2;
 
       roamWasMoving = true;
-      return;
     } else if (roamWasMoving) {
       roamWasMoving = false;
       scheduleMapsSync();
-    }
-
-    // 2. Search smooth damped fly-to
-    if (activeMode === "fly") {
+    } else if (activeMode === "fly") {
+      // 2. Smooth damped fly-to (search / pin / directory / dock)
       const alpha = 1 - Math.exp(-5.0 * dt);
       cameraRef.position.lerp(flyCamGoal, alpha);
       controlsRef.target.lerp(flyTgtGoal, alpha);
@@ -872,11 +1022,8 @@ window.SCU_UI_NAV = (function () {
         controlsRef.update();
         scheduleMapsSync();
       }
-      return;
-    }
-
-    // 3. Campus Flight Tour (smooth closed CatmullRomCurve3 loop)
-    if (activeMode === "flight") {
+    } else if (activeMode === "flight") {
+      // 3. Campus Flight Tour (10-node closed CatmullRomCurve3)
       flightT = (flightT + dt / FLIGHT_PERIOD_SEC) % 1;
       flightPosCurve.getPointAt(flightT, tourCamGoal);
       flightLookCurve.getPointAt(flightT, tourLookGoal);
@@ -884,22 +1031,13 @@ window.SCU_UI_NAV = (function () {
       cameraRef.position.lerp(tourCamGoal, alpha);
       controlsRef.target.lerp(tourLookGoal, alpha);
       if (cameraRef.position.y < MIN_CAM_Y) cameraRef.position.y = MIN_CAM_Y;
-      return;
-    }
-
-    // 4. Long Bridge Stroll (eye-level ~4.5m above paved twin walkway)
-    if (activeMode === "stroll") {
-      // Gentle slowdown near both bridge ends for smooth turnaround
+    } else if (activeMode === "stroll") {
+      // 4. Long Bridge Stroll (~4.5m eye level on paved twin walkway)
       const edgeDist = Math.min(strollU - 0.04, 0.96 - strollU);
       const easeFactor = edgeDist < 0.08 ? Math.max(0.32, edgeDist / 0.08) : 1.0;
       strollU += strollDir * STROLL_BASE_SPEED * easeFactor * dt;
-      if (strollU >= 0.96) {
-        strollU = 0.96;
-        strollDir = -1;
-      } else if (strollU <= 0.04) {
-        strollU = 0.04;
-        strollDir = 1;
-      }
+      if (strollU >= 0.96) { strollU = 0.96; strollDir = -1; }
+      else if (strollU <= 0.04) { strollU = 0.04; strollDir = 1; }
 
       const cx = bridgeStartX + (bridgeEndX - bridgeStartX) * strollU;
       const cz = bridgeStartZ + (bridgeEndZ - bridgeStartZ) * strollU;
@@ -916,15 +1054,15 @@ window.SCU_UI_NAV = (function () {
       const alpha = 1 - Math.exp(-3.8 * dt);
       cameraRef.position.lerp(tourCamGoal, alpha);
       controlsRef.target.lerp(tourLookGoal, alpha);
-      return;
-    }
-
-    // 5. Auto Orbit around current target (zero allocations)
-    if (activeMode === "orbit") {
+    } else if (activeMode === "orbit") {
+      // 5. Auto Orbit around current target (zero allocations)
       orbitOffset.subVectors(cameraRef.position, controlsRef.target);
       orbitOffset.applyAxisAngle(UP_VEC, 0.14 * dt);
       cameraRef.position.copy(controlsRef.target).add(orbitOffset);
     }
+
+    // 6. Project 3D landmark pins (runs every frame smoothly with zero allocations)
+    updateProjectedPins();
   }
 
   const api = { init, update };

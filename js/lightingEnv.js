@@ -459,14 +459,19 @@ window.SCU_LIGHTING = (function () {
         uTime: { value: 0.0 }
       },
       vertexShader: [
+        "#include <common>",
+        "#include <logdepthbuf_pars_vertex>",
         "varying vec3 vDir;",
         "void main() {",
         "  vec4 wp = modelMatrix * vec4(position, 1.0);",
         "  vDir = normalize(wp.xyz);",
         "  gl_Position = projectionMatrix * viewMatrix * wp;",
+        "  #include <logdepthbuf_vertex>",
         "}"
       ].join("\n"),
       fragmentShader: [
+        "#include <common>",
+        "#include <logdepthbuf_pars_fragment>",
         "uniform vec3 topColor;",
         "uniform vec3 midColor;",
         "uniform vec3 bottomColor;",
@@ -510,6 +515,7 @@ window.SCU_LIGHTING = (function () {
         "    }",
         "  }",
         "  gl_FragColor = vec4(col, 1.0);",
+        "  #include <logdepthbuf_fragment>",
         "}"
       ].join("\n")
     });
@@ -949,7 +955,7 @@ window.SCU_LIGHTING = (function () {
           const z = d.cz + Math.sin(ang) * d.rz;
           const dx = -Math.sin(ang) * d.rx;
           const dz = Math.cos(ang) * d.rz;
-          d.group.position.set(x, 0.08, z);
+          d.group.position.set(x, 0.12, z);
           d.group.rotation.y = Math.atan2(dx, dz);
           const pulse = 0.85 + ((safeElapsed * 0.65 + d.idx * 0.37) % 1.0) * 1.15;
           d.ripple.scale.set(pulse, 1, pulse);
