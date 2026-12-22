@@ -101,33 +101,33 @@ function buildInterdisciplinaryBuildingLOD2(buildingConfig) {
   })();
 
   const mats = {
-    whiteStone: new THREE.MeshStandardMaterial({ map: whiteStoneTex, roughness: 0.62, metalness: 0.06 }),
-    whiteStoneBevel: new THREE.MeshStandardMaterial({ map: whiteStoneTex, color: 0xf6f7f2, roughness: 0.54, metalness: 0.08 }),
-    louverWhite: new THREE.MeshStandardMaterial({ color: 0xf8f9f5, roughness: 0.42, metalness: 0.14 }),
-    underSoffit: new THREE.MeshStandardMaterial({ color: 0xd8dbd6, roughness: 0.68, metalness: 0.08 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x9fa6ac, roughness: 0.84, metalness: 0.05 }),
+    whiteStone: new THREE.MeshStandardMaterial({ map: whiteStoneTex, color: 0xf4f5f0, roughness: 0.66, metalness: 0.06 }),
+    whiteStoneBevel: new THREE.MeshStandardMaterial({ map: whiteStoneTex, color: 0xecede7, roughness: 0.58, metalness: 0.08 }),
+    louverWhite: new THREE.MeshStandardMaterial({ color: 0xe6e8e3, roughness: 0.44, metalness: 0.16 }),
+    underSoffit: new THREE.MeshStandardMaterial({ color: 0xcfd2cd, roughness: 0.70, metalness: 0.08 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x8e959c, roughness: 0.86, metalness: 0.05 }),
     louverBackGlass: new THREE.MeshStandardMaterial({
-      color: 0x729bb5, roughness: 0.12, metalness: 0.68,
-      transparent: true, opacity: 0.76, envMap: SHARED_SKY_ENV, envMapIntensity: 1.42
+      color: 0x6a93ad, roughness: 0.12, metalness: 0.72,
+      transparent: true, opacity: 0.76, envMap: SHARED_SKY_ENV, envMapIntensity: 1.45
     }),
     slotGlass: new THREE.MeshStandardMaterial({
-      color: 0x9bc0d6, roughness: 0.10, metalness: 0.72,
-      transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 1.50
+      color: 0x91b6cc, roughness: 0.10, metalness: 0.74,
+      transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 1.52
     }),
     atriumBlueGlass: new THREE.MeshStandardMaterial({
-      map: blueCurtainTex, roughness: 0.10, metalness: 0.78,
+      map: blueCurtainTex, roughness: 0.10, metalness: 0.80,
       envMap: SHARED_SKY_ENV, envMapIntensity: 1.65
     }),
     warmWoodWall: new THREE.MeshStandardMaterial({
-      map: warmWoodGrilleTex, emissive: 0x6b3d14, emissiveIntensity: 0.36,
+      map: warmWoodGrilleTex, emissive: 0x6b3d14, emissiveIntensity: 0.26,
       roughness: 0.58, metalness: 0.10
     }),
     warmInteriorGlow: new THREE.MeshStandardMaterial({
-      color: 0xffdfa8, emissive: 0xffb347, emissiveIntensity: 0.62, roughness: 0.40
+      color: 0xffdfa8, emissive: 0xffb347, emissiveIntensity: 0.42, roughness: 0.40
     }),
     undercutDarkGlass: new THREE.MeshStandardMaterial({
-      color: 0x2a353c, emissive: 0x4a3316, emissiveIntensity: 0.35,
-      roughness: 0.18, metalness: 0.65, envMap: SHARED_SKY_ENV, envMapIntensity: 1.15
+      color: 0x2a353c, emissive: 0x4a3316, emissiveIntensity: 0.24,
+      roughness: 0.18, metalness: 0.68, envMap: SHARED_SKY_ENV, envMapIntensity: 1.18
     }),
     steelTruss: new THREE.MeshStandardMaterial({ color: 0x2b333b, roughness: 0.38, metalness: 0.76 }),
     mullionSilver: new THREE.MeshStandardMaterial({ color: 0xc5cdd4, roughness: 0.34, metalness: 0.68 }),
@@ -674,7 +674,12 @@ function buildInterdisciplinaryBuildingLOD2(buildingConfig) {
   // 6. 西侧纯白几何配楼与玻璃连廊（还原图1右侧纯白现代附楼体量）
   // =========================================================================
   addBox(-27.2, -18.2, elevY, 10.8, -11.5, 12.5, mats.whiteStone, '西侧艺术教育中心纯白现代几何配楼', 0.16);
-  addBox(-27.0, -18.4, 10.8, 11.05, -11.3, 12.3, mats.roofDeck, '西侧几何配楼平屋面');
+  addBox(-27.28, -18.12, elevY, elevY + 0.52, -11.58, 12.58, mats.plazaDarkSlate, '西侧配楼深灰石材勒脚基座');
+  addBox(-27.28, -18.12, 10.8, 11.12, -11.58, -11.24, mats.steelTruss, '西侧配楼北金属女儿墙压顶');
+  addBox(-27.28, -18.12, 10.8, 11.12, 12.24, 12.58, mats.steelTruss, '西侧配楼南金属女儿墙压顶');
+  addBox(-27.28, -26.94, 10.8, 11.12, -11.24, 12.24, mats.steelTruss, '西侧配楼西金属女儿墙压顶');
+  addBox(-18.46, -18.12, 10.8, 11.12, -11.24, 12.24, mats.steelTruss, '西侧配楼东金属女儿墙压顶');
+  addBox(-27.0, -18.4, 10.82, 11.02, -11.3, 12.3, mats.roofDeck, '西侧几何配楼平屋面');
   addBox(-18.2, -15.6, elevY, 6.2, -4.5, 4.5, mats.slotGlass, '主楼与西侧配楼之间通透玻璃连廊');
   for (let wy = 1.8; wy <= 9.2; wy += 2.3) {
     addBox(-27.28, -18.12, wy, wy + 1.15, -9.8, 10.8, mats.undercutDarkGlass, '西侧配楼水平条窗带');
@@ -739,10 +744,10 @@ function buildInterdisciplinaryBuildingLOD2(buildingConfig) {
   [-1.5, 1.5].forEach((ox, idx) => {
     const mx = 10.5 + ox, mz = 18.4;
     const mpTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, 1.8, 6), mats.trunk);
-    mpTrunk.position.set(mx, elevY + 0.9, mz); group.add(mpTrunk);
+    mpTrunk.position.set(mx, elevY + 0.9, mz); mpTrunk.castShadow = true; mpTrunk.receiveShadow = true; group.add(mpTrunk);
     const mpCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), mats.mapleRed);
     mpCrown.position.set(mx, elevY + 2.05, mz); mpCrown.scale.set(1.3, 0.75, 1.2);
-    mpCrown.castShadow = true;
+    mpCrown.castShadow = true; mpCrown.receiveShadow = true;
     mpCrown.userData = { info: `${infoBase}<br>子构件: 底部悬挑角前红叶鸡爪槭景观树 #${idx + 1}` };
     group.add(mpCrown);
   });
@@ -752,6 +757,9 @@ function buildInterdisciplinaryBuildingLOD2(buildingConfig) {
   for (let lz = -24.0; lz <= 24.0; lz += 12.0) {
     lamps.push({ x: 22.8, z: lz }, { x: 35.0, z: lz });
   }
+  addInst(lamps, new THREE.CylinderGeometry(0.11, 0.14, 0.22, 8), mats.plazaDarkSlate, (l, d) => {
+    d.position.set(l.x, elevY + 0.11, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+  });
   addInst(lamps, new THREE.CylinderGeometry(0.05, 0.07, 3.4, 8), mats.steelTruss, (l, d) => {
     d.position.set(l.x, elevY + 1.7, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
   }, `滨水平台现代庭院灯柱 (${lamps.length} 盏)`);

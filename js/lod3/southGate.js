@@ -151,18 +151,20 @@ function buildSouthGateLOD2(gateConfig) {
   const plazaGridTex = makeGridTex('#c8c9c4', 'rgba(72,76,80,0.42)', 6, 6, 14, 256, '#cecfca');
 
   const mats = {
-    graniteLight: new THREE.MeshStandardMaterial({ map: graniteTex, roughness: 0.66, metalness: 0.05 }),
-    graniteRecess: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xe3e4df, roughness: 0.72, metalness: 0.04 }),
-    graniteTrim: new THREE.MeshStandardMaterial({ color: 0xdfe0db, roughness: 0.58, metalness: 0.06 }),
-    graniteBaseDark: new THREE.MeshStandardMaterial({ color: 0x8d9196, roughness: 0.78, metalness: 0.05 }),
-    emblemBronze: new THREE.MeshStandardMaterial({ map: emblemDiscTex, roughness: 0.44, metalness: 0.52 }),
-    emblemRim: new THREE.MeshStandardMaterial({ color: 0x2c2b28, roughness: 0.48, metalness: 0.58 }),
-    grilleMetal: new THREE.MeshStandardMaterial({ color: 0xe4e7ea, roughness: 0.34, metalness: 0.62 }),
+    graniteLight: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xf4f4f0, roughness: 0.68, metalness: 0.05 }),
+    graniteRecess: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xdcded8, roughness: 0.74, metalness: 0.04 }),
+    graniteTrim: new THREE.MeshStandardMaterial({ color: 0xd6d7d2, roughness: 0.60, metalness: 0.06 }),
+    graniteBaseDark: new THREE.MeshStandardMaterial({ color: 0x62676d, roughness: 0.84, metalness: 0.06 }),
+    emblemBronze: new THREE.MeshStandardMaterial({ map: emblemDiscTex, roughness: 0.42, metalness: 0.56 }),
+    emblemRim: new THREE.MeshStandardMaterial({ color: 0x262522, roughness: 0.44, metalness: 0.66 }),
+    grilleMetal: new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.34, metalness: 0.74 }),
     scuGoldSign: new THREE.MeshStandardMaterial({
       map: scuCalligraphyTex, transparent: true, alphaTest: 0.05,
-      roughness: 0.24, metalness: 0.85, envMap: SHARED_SKY_ENV, envMapIntensity: 1.3,
+      emissive: 0x6e4e14, emissiveIntensity: 0.24,
+      roughness: 0.24, metalness: 0.85, envMap: SHARED_SKY_ENV, envMapIntensity: 1.32,
       polygonOffset: true, polygonOffsetFactor: -2
     }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff5d8, emissive: 0xffd278, emissiveIntensity: 0.65, roughness: 0.24 }),
     hedgeWall: new THREE.MeshStandardMaterial({ map: hedgeFoliageTex, roughness: 0.92 }),
     flowerBorderRed: new THREE.MeshStandardMaterial({ color: 0x8f1f24, roughness: 0.88 }),
     plazaStone: new THREE.MeshStandardMaterial({ map: plazaGridTex, roughness: 0.82, metalness: 0.04 }),
@@ -236,6 +238,7 @@ function buildSouthGateLOD2(gateConfig) {
   });
   const manhole = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 20), mats.manholeSteel);
   manhole.position.set(-1.6, elevY + 0.015, -5.8);
+  manhole.castShadow = true;
   manhole.receiveShadow = true;
   group.add(manhole);
 
@@ -265,22 +268,30 @@ function buildSouthGateLOD2(gateConfig) {
     // --- 3.1 前段主门楼体块 (左柱 + 右柱 + 顶部实墙门楣 + 内凹石框) ---
     addBox(fX0, pX0, elevY, topF, fZ0, fZ1, mats.graniteLight, `${sideName}前门楼外侧石柱体`, 0.24);
     addBox(pX1, fX1, elevY, topF, fZ0, fZ1, mats.graniteLight, `${sideName}前门楼内侧石柱体`, 0.24);
+    // 深灰花岗岩勒脚底座
+    addBox(fX0 - 0.08, pX0 + 0.02, elevY, elevY + 0.40, fZ0 - 0.08, fZ1 + 0.08, mats.graniteBaseDark, `${sideName}前门楼外侧石材勒脚`);
+    addBox(pX1 - 0.02, fX1 + 0.08, elevY, elevY + 0.40, fZ0 - 0.08, fZ1 + 0.08, mats.graniteBaseDark, `${sideName}前门楼内侧石材勒脚`);
 
     // 门洞上方内凹矩形石框区域 (Y ∈ [portTopY, 7.05]，核心墙体向内退缩 0.18u，形成清晰凹框立体阴影)
     const nicheTopY = 7.05;
     addBox(pX0, pX1, portTopY, nicheTopY, fZ0 + 0.18, fZ1 - 0.18, mats.graniteRecess, `${sideName}前门楼内凹矩形石框壁龛`, 0.26);
     // 前门楼顶部横额石梁 (Y ∈ [nicheTopY, topF])
     addBox(pX0, pX1, nicheTopY, topF, fZ0, fZ1, mats.graniteLight, `${sideName}前门楼顶部实心石楣`, 0.24);
-    // 前门楼顶面微挑压顶石板线条
+    // 前门楼顶面微挑压顶石板线条 + 金属滴水收边
     addBox(fX0 - 0.06, fX1 + 0.06, topF - 0.18, topF + 0.06, fZ0 - 0.06, fZ1 + 0.06, mats.graniteTrim, `${sideName}前门楼顶部石材压顶`);
-    // 门洞顶部石材过梁贴面线脚
+    addBox(fX0 - 0.09, fX1 + 0.09, topF + 0.06, topF + 0.15, fZ0 - 0.09, fZ1 + 0.09, mats.emblemRim, `${sideName}前门楼金属压顶`);
+    // 门洞顶部石材过梁贴面线脚 + 内凹暖光门楣灯带
     addBox(pX0 - 0.05, pX1 + 0.05, portTopY - 0.14, portTopY + 0.06, fZ0 + 0.04, fZ1 - 0.04, mats.graniteTrim, `${sideName}人行门洞石门楣线脚`);
+    addBox(pX0 + 0.12, pX1 - 0.12, portTopY - 0.18, portTopY - 0.12, fZ0 + 0.45, fZ1 - 0.45, mats.lampGlow, `${sideName}门洞顶部暖光条`);
 
     // --- 3.2 后段错位副门楼体块 (与前段一前一后、高低错落 0.50u，且保留贯通人行门洞) ---
     addBox(rX0, pX0, elevY, topR, rZ0, rZ1, mats.graniteLight, `${sideName}后段错位副门楼外侧柱体`, 0.24);
     addBox(pX1, rX1, elevY, topR, rZ0, rZ1, mats.graniteLight, `${sideName}后段错位副门楼内侧柱体`, 0.24);
+    addBox(rX0 - 0.08, pX0 + 0.02, elevY, elevY + 0.40, rZ0 - 0.06, rZ1 + 0.08, mats.graniteBaseDark, `${sideName}后段副门楼石材勒脚`);
+    addBox(pX1 - 0.02, rX1 + 0.08, elevY, elevY + 0.40, rZ0 - 0.06, rZ1 + 0.08, mats.graniteBaseDark, `${sideName}后段副门楼石材勒脚`);
     addBox(pX0, pX1, portTopY, topR, rZ0, rZ1, mats.graniteLight, `${sideName}后段错位副门楼上部门楣`, 0.24);
     addBox(rX0 - 0.05, rX1 + 0.05, topR - 0.16, topR + 0.04, rZ0 - 0.04, rZ1 + 0.06, mats.graniteTrim, `${sideName}后段副门楼顶部石材压顶`);
+    addBox(rX0 - 0.08, rX1 + 0.08, topR + 0.04, topR + 0.12, rZ0 - 0.06, rZ1 + 0.08, mats.emblemRim, `${sideName}后段副门楼金属压顶`);
 
     // --- 3.3 深青铜色/黑灰色圆形校徽浮雕盘 (嵌于门洞上方内凹石框正中) ---
     const embX = (pX0 + pX1) * 0.5;
@@ -297,8 +308,9 @@ function buildSouthGateLOD2(gateConfig) {
       group.add(discRim);
 
       const facePlane = new THREE.Mesh(new THREE.CircleGeometry(embR - 0.02, 28), mats.emblemBronze);
-      facePlane.position.set(embX, embY, ez + dirZ * 0.065);
+      facePlane.position.set(embX, embY, ez + dirZ * 0.072);
       if (dirZ < 0) facePlane.rotation.y = Math.PI;
+      facePlane.receiveShadow = true;
       facePlane.userData = { info: `${infoBase}<br>子构件: ${sideName}门楼圆形校徽浮雕表面` };
       group.add(facePlane);
     });
@@ -339,10 +351,20 @@ function buildSouthGateLOD2(gateConfig) {
 
   // 照壁正面 (-Z 朝向校外主立面) 居中嵌入金色立体「四 川 大 學」毛笔校名题字
   const scuSignFront = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 1.45), mats.scuGoldSign);
-  scuSignFront.position.set(0, elevY + screenH * 0.54, swZ0 - 0.02);
+  scuSignFront.position.set(0, elevY + screenH * 0.54, swZ0 - 0.035);
   scuSignFront.rotation.y = Math.PI;
+  scuSignFront.receiveShadow = true;
   scuSignFront.userData = { info: `${infoBase}<br>子构件: 中央照壁正面金色立体「四 川 大 學」校名题字` };
   group.add(scuSignFront);
+
+  // 照壁前低矮景观洗墙灯柱阵列（InstancedMesh 2次draw call，昼隐夜显）
+  const bollards = [-5.2, -2.6, 0, 2.6, 5.2].map(bx => ({ x: bx, z: swZ0 - 0.85 }));
+  addInst(bollards, new THREE.CylinderGeometry(0.08, 0.10, 0.48, 8), mats.emblemRim, (b, d) => {
+    d.position.set(b.x, elevY + 0.24, b.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+  }, '照壁前景观洗墙矮灯柱');
+  addInst(bollards, new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8), mats.lampGlow, (b, d) => {
+    d.position.set(b.x, elevY + 0.50, b.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+  });
 
   // =========================================================================
   // 5. 组件三：背衬高大规整修剪绿篱墙与底部红花镶边带 (参考图1、图2)

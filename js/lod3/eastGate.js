@@ -223,9 +223,10 @@ function buildEastGateLOD2(gateConfig) {
     redSandstone: new THREE.MeshStandardMaterial({ map: redSandstoneTex, roughness: 0.76, metalness: 0.05 }),
     redSandstoneDark: new THREE.MeshStandardMaterial({ map: redSandstoneTex, color: 0xc89b88, roughness: 0.80, metalness: 0.05 }),
     graniteFoot: new THREE.MeshStandardMaterial({ color: 0x353331, roughness: 0.86, metalness: 0.06 }),
-    whiteSoffit: new THREE.MeshStandardMaterial({ color: 0xf6f7f2, roughness: 0.48, metalness: 0.04 }),
+    whiteSoffit: new THREE.MeshStandardMaterial({ color: 0xeaece6, roughness: 0.52, metalness: 0.04 }),
+    soffitGlow: new THREE.MeshStandardMaterial({ color: 0xfff2d2, emissive: 0xffd07a, emissiveIntensity: 0.36, roughness: 0.32 }),
     spandrelRelief: new THREE.MeshStandardMaterial({ map: spandrelReliefTex, roughness: 0.68, metalness: 0.08 }),
-    plaqueSign: new THREE.MeshStandardMaterial({ map: plaqueSignTex, roughness: 0.46, metalness: 0.28 }),
+    plaqueSign: new THREE.MeshStandardMaterial({ map: plaqueSignTex, emissive: 0x4b3c28, emissiveIntensity: 0.14, roughness: 0.44, metalness: 0.30 }),
     plazaDarkStone: new THREE.MeshStandardMaterial({ map: darkPlazaPaveTex, roughness: 0.82, metalness: 0.04 }),
     plazaLightBand: new THREE.MeshStandardMaterial({ map: lightGuidePaveTex, roughness: 0.76, metalness: 0.04 }),
     canalCopingStone: new THREE.MeshStandardMaterial({ map: lightGuidePaveTex, color: 0xd8dad6, roughness: 0.64, metalness: 0.05 }),
@@ -325,10 +326,10 @@ function buildEastGateLOD2(gateConfig) {
   // 贯穿三座拱门洞口的浅灰花岗岩礼仪引导条带
   [-2.30, 2.30, -9.10, -5.30, 5.30, 9.10].forEach((gx) => {
     const zMax = Math.min(18.5, 19.8 + gx * 0.57);
-    addBox(gx - 0.18, gx + 0.18, elevY + 0.004, elevY + 0.02, -16.5, zMax, mats.plazaLightBand, '三拱轴线浅灰花岗岩地面分格导引带', 0.25);
+    addBox(gx - 0.18, gx + 0.18, elevY + 0.008, elevY + 0.028, -16.5, zMax, mats.plazaLightBand, '三拱轴线浅灰花岗岩地面分格导引带', 0.25);
   });
   [-12.5, -6.5, 0.0, 6.5].forEach((gz) => {
-    addBox(-15.5, 15.5, elevY + 0.004, elevY + 0.02, gz - 0.18, gz + 0.18, mats.plazaLightBand, '广场横向浅灰花岗岩分格条石', 0.25);
+    addBox(-15.5, 15.5, elevY + 0.008, elevY + 0.028, gz - 0.18, gz + 0.18, mats.plazaLightBand, '广场横向浅灰花岗岩分格条石', 0.25);
   });
 
   // 2.2 穿过中央主拱门后的中轴线长条形景观水渠/镜面水池 (z ∈ [-65.5, -6.5], x ∈ [-3.6, +3.6])
@@ -354,6 +355,10 @@ function buildEastGateLOD2(gateConfig) {
     [cX1 - 0.95, waterY - 0.05, cZ1 - 0.32], [cX1 - 0.32, waterY - 0.05, cZ1 - 0.32],
     [cX1 - 0.25, elevY + 0.08, cZ1 - 0.32],  [cX1 - 0.32, elevY + 0.08, cZ1 - 0.32]
   ], 0.20), mats.canalCopingStone);
+  leftBankSlope.castShadow = true; leftBankSlope.receiveShadow = true;
+  leftBankSlope.userData = { info: `${infoBase}<br>子构件: 中轴水渠西岸斜坡石材驳岸` };
+  rightBankSlope.castShadow = true; rightBankSlope.receiveShadow = true;
+  rightBankSlope.userData = { info: `${infoBase}<br>子构件: 中轴水渠东岸斜坡石材驳岸` };
   group.add(leftBankSlope, rightBankSlope);
 
   [-24.0, -44.0].forEach((wz, idx) => {
@@ -491,6 +496,11 @@ function buildEastGateLOD2(gateConfig) {
     soffitMesh.castShadow = true; soffitMesh.receiveShadow = true;
     soffitMesh.userData = { info: `${infoBase}<br>子构件: ${sp.name}` };
     group.add(soffitMesh);
+    // Subtle warm recessed uplight strip inside each arch soffit for night legibility
+    const archStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, wallD - 0.6), mats.soffitGlow);
+    archStrip.position.set(sp.cx, sp.ySp + sp.rIn - 0.05, 0);
+    archStrip.receiveShadow = true;
+    group.add(archStrip);
 
     const rPan = sp.rOut + 0.01;
     const halfW = sp.rOut + 0.14;
@@ -548,11 +558,13 @@ function buildEastGateLOD2(gateConfig) {
   addBox(-3.42, 3.42, 9.32, 10.72, -halfD - 0.04, halfD + 0.04, mats.redSandstoneDark, '「国立四川大学」匾额红砂岩外框', 0.25);
 
   const frontPlaque = new THREE.Mesh(new THREE.PlaneGeometry(6.40, 1.18), mats.plaqueSign);
-  frontPlaque.position.set(0, 10.02, halfD + 0.06);
+  frontPlaque.position.set(0, 10.02, halfD + 0.075);
+  frontPlaque.receiveShadow = true;
   frontPlaque.userData = { info: `${infoBase}<br>子构件: 正立面「學 大 川 四 立 國」古典横匾 (从右至左题字)` };
   const backPlaque = new THREE.Mesh(new THREE.PlaneGeometry(6.40, 1.18), mats.plaqueSign);
-  backPlaque.position.set(0, 10.02, -halfD - 0.06);
+  backPlaque.position.set(0, 10.02, -halfD - 0.075);
   backPlaque.rotation.y = Math.PI;
+  backPlaque.receiveShadow = true;
   backPlaque.userData = { info: `${infoBase}<br>子构件: 校内侧「學 大 川 四 立 國」古典横匾` };
   group.add(frontPlaque, backPlaque);
 
@@ -562,7 +574,7 @@ function buildEastGateLOD2(gateConfig) {
    [-halfD + 0.30, halfD - 0.30].forEach((pz) => {
       addBox(px - 0.32, px + 0.32, 10.42, 10.65, pz - 0.32, pz + 0.32, mats.redSandstoneDark, `${lbl}仰莲柱头座`);
       const capCone = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.24, 0.34, 8), mats.redSandstone);
-      capCone.position.set(px, 10.82, pz); capCone.castShadow = true; group.add(capCone);
+      capCone.position.set(px, 10.82, pz); capCone.castShadow = true; capCone.receiveShadow = true; group.add(capCone);
     });
   });
 
@@ -573,7 +585,7 @@ function buildEastGateLOD2(gateConfig) {
    [-halfD + 0.32, halfD - 0.32].forEach((pz) => {
       addBox(px - 0.40, px + 0.40, 11.30, 11.54, pz - 0.40, pz + 0.40, mats.redSandstoneDark, `${lbl}柱头压顶座`);
       const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, 0.34, 8), mats.redSandstone);
-      finial.position.set(px, 11.71, pz); finial.castShadow = true; group.add(finial);
+      finial.position.set(px, 11.71, pz); finial.castShadow = true; finial.receiveShadow = true; group.add(finial);
     });
   });
 
@@ -641,9 +653,11 @@ function buildEastGateLOD2(gateConfig) {
     const endCapL = new THREE.Mesh(endTriGeo, mats.mottoEndCap);
     endCapL.position.set(-halfL - 0.01, hBase, 0);
     endCapL.rotation.y = -Math.PI * 0.5;
+    endCapL.receiveShadow = true;
     const endCapR = new THREE.Mesh(endTriGeo, mats.mottoEndCap);
     endCapR.position.set(halfL + 0.01, hBase, 0);
     endCapR.rotation.y = Math.PI * 0.5;
+    endCapR.receiveShadow = true;
     wg.add(endCapL, endCapR);
 
     const bodyGeo = new THREE.ExtrudeGeometry(triShape, { depth: bodyL, bevelEnabled: false });
@@ -662,10 +676,13 @@ function buildEastGateLOD2(gateConfig) {
     faceFront.position.set(0, yMid, zMid);
     faceFront.rotation.x = -tiltAng;
 
+    faceFront.receiveShadow = true;
+
     const faceBack = new THREE.Mesh(new THREE.PlaneGeometry(bodyL - 0.08, slopeH - 0.06), matFaceB);
     faceBack.position.set(0, yMid, -zMid);
     faceBack.rotation.y = Math.PI;
     faceBack.rotation.x = -tiltAng;
+    faceBack.receiveShadow = true;
 
     wg.add(faceFront, faceBack);
     wg.traverse((ch) => {
@@ -752,6 +769,9 @@ function buildEastGateLOD2(gateConfig) {
   for (let lz = -10.0; lz >= -60.0; lz -= 12.5) {
     avenueLamps.push({ x: -9.4, z: lz }, { x: 9.4, z: lz });
   }
+  addInst(avenueLamps, new THREE.CylinderGeometry(0.11, 0.14, 0.24, 8), mats.graniteFoot, (l, d) => {
+    d.position.set(l.x, elevY + 0.12, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+  });
   addInst(avenueLamps, new THREE.CylinderGeometry(0.045, 0.075, 4.2, 8), mats.lampPole, (l, d) => {
     d.position.set(l.x, elevY + 2.1, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
   }, `东门中轴大道银白高杆路灯阵列 (${avenueLamps.length} 盏)`);

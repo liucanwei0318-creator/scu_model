@@ -27,13 +27,15 @@ function buildLongBridgeLOD2(bridgeConfig) {
   const deckY = u => bankY + camber * Math.sin(Math.min(1, Math.max(0, u / uDeckEnd)) * Math.PI);
 
   const mats = {
-    deck: new THREE.MeshStandardMaterial({ map: makeGridTex('#d3d9df','rgba(90,100,112,0.32)',8,8,0,256,'#bcc5ce'), roughness: 0.72, metalness: 0.04 }),
-    girder: new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.78, metalness: 0.05 }),
-    curb: new THREE.MeshStandardMaterial({ color: 0xadb5bd, roughness: 0.75, metalness: 0.06 }),
-    pier: new THREE.MeshStandardMaterial({ color: 0x9aa2aa, roughness: 0.85, metalness: 0.04 }),
-    railMetal: new THREE.MeshStandardMaterial({ color: 0xd8dfe6, roughness: 0.32, metalness: 0.72 }),
-    lampPole: new THREE.MeshStandardMaterial({ color: 0xced6de, roughness: 0.35, metalness: 0.72 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffe4a0, emissiveIntensity: 0.55, roughness: 0.25 }),
+    deck: new THREE.MeshStandardMaterial({ map: makeGridTex('#cbd2d8','rgba(78,88,100,0.36)',8,8,10,256,'#bcc5ce'), roughness: 0.74, metalness: 0.04 }),
+    girder: new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.76, metalness: 0.08 }),
+    curb: new THREE.MeshStandardMaterial({ color: 0x8e98a2, roughness: 0.78, metalness: 0.06 }),
+    pier: new THREE.MeshStandardMaterial({ color: 0x7b858e, roughness: 0.88, metalness: 0.04 }),
+    pierCollar: new THREE.MeshStandardMaterial({ color: 0x4c545c, roughness: 0.86, metalness: 0.06 }),
+    railMetal: new THREE.MeshStandardMaterial({ color: 0xcbd4dc, roughness: 0.30, metalness: 0.76 }),
+    lampPole: new THREE.MeshStandardMaterial({ color: 0xb8c3cc, roughness: 0.32, metalness: 0.76 }),
+    lampHead: new THREE.MeshStandardMaterial({ color: 0x3a434c, roughness: 0.40, metalness: 0.74 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffd782, emissiveIntensity: 0.68, roughness: 0.22 }),
     islandSoil: new THREE.MeshStandardMaterial({ color: 0x5c7c48, roughness: 0.92 }),
     islandShore: new THREE.MeshStandardMaterial({ color: 0x748f56, roughness: 0.94 }),
     willowLeaf: new THREE.MeshStandardMaterial({ color: 0x427532, roughness: 0.86 }),
@@ -60,15 +62,22 @@ function buildLongBridgeLOD2(bridgeConfig) {
   const hTot = bridgeConfig.totalWidth * 0.5, hSlt = bridgeConfig.slotWidth * 0.5;
   addBM(camSlab(0,uDeckEnd,-hTot,-hSlt,0.36,36,0.34), mats.deck, '西幅主桥面');
   addBM(camSlab(0,uDeckEnd, hSlt, hTot,0.36,36,0.34), mats.deck, '东幅主桥面');
-  addBM(camSlab(0,uDeckEnd,-hTot-0.10,-hTot+0.22,0.44,36,0), mats.girder, '西侧边梁');
-  addBM(camSlab(0,uDeckEnd, hTot-0.22, hTot+0.10,0.44,36,0), mats.girder, '东侧边梁');
+  // Edge girders positioned strictly outside the deck slab (zero Z-fighting) with crisp overhang lip
+  addBM(camSlab(0,uDeckEnd,-hTot-0.22,-hTot-0.01,0.46,36,0), mats.girder, '西侧边梁');
+  addBM(camSlab(0,uDeckEnd, hTot+0.01, hTot+0.22,0.46,36,0), mats.girder, '东侧边梁');
   addBM(camSlab(0,0.025*L,-hSlt,hSlt,0.36,3,0.34), mats.deck, '图书馆侧桥台');
   addBM(camSlab(0.905*L,uDeckEnd,-hSlt,hSlt,0.36,4,0.34), mats.deck, '青春广场侧接驳板');
   bridgeConfig.crossBridges.forEach(([t0,t1],i) => addBM(camSlab(t0*L,t1*L,-hSlt,hSlt,0.34,2,0.34), mats.deck, `横向连廊 #${i+1}`));
 
+  // Solid shore abutment headwalls at both ends extending deep below waterline
+  addBM(new THREE.BoxGeometry(1.6, bankY - waterY + 1.15, bridgeConfig.totalWidth + 0.6), mats.pierCollar, '起点端头桥台承台', 0.4, (bankY + waterY - 1.15) * 0.5, 0);
+  addBM(new THREE.BoxGeometry(1.6, bankY - waterY + 1.15, bridgeConfig.totalWidth + 0.6), mats.pierCollar, '终点端头桥台承台', uDeckEnd - 0.4, (bankY + waterY - 1.15) * 0.5, 0);
+
   const islU0=bridgeConfig.islandSpan[0]*L, islU1=bridgeConfig.islandSpan[1]*L, islUM=(islU0+islU1)*0.5;
   addBM(new THREE.BoxGeometry(islU1-islU0,0.62,bridgeConfig.slotWidth-0.12), mats.curb, '中段绿岛花池', islUM, deckY(islUM)-0.10, 0);
   addBM(new THREE.BoxGeometry(islU1-islU0-0.5,0.25,bridgeConfig.slotWidth-0.55), mats.islandSoil, '中段绿岛种植土', islUM, deckY(islUM)+0.16, 0);
+  addBM(new THREE.BoxGeometry(islU1-islU0+0.08,0.10,0.20), mats.pier, '绿岛花池北压顶', islUM, deckY(islUM)+0.24, -(hSlt-0.08));
+  addBM(new THREE.BoxGeometry(islU1-islU0+0.08,0.10,0.20), mats.pier, '绿岛花池南压顶', islUM, deckY(islUM)+0.24, (hSlt-0.08));
 
   const lakeIsl = (rx, rz, h) => {
     const sh = new THREE.Shape();
@@ -97,7 +106,7 @@ function buildLongBridgeLOD2(bridgeConfig) {
     im.instanceMatrix.needsUpdate=true; if(info) im.userData={info}; group.add(im);
   };
   addIm(trk, new THREE.CylinderGeometry(0.12,0.22,1,6), mats.trunk, (t,d)=>{d.position.set(t.u,t.y+t.h*0.24,t.v);d.rotation.set(0,0,0);d.scale.set(1,t.h*0.48,1);});
-  if(wlw.length){ const wi=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),mats.willowLeaf,wlw.length*2); wi.castShadow=true; wlw.forEach((t,i)=>{dummy.position.set(t.u,t.y+t.h*0.68,t.v);dummy.rotation.set(0.1,i*1.1,0);dummy.scale.set(t.r,t.r*0.95,t.r);dummy.updateMatrix();wi.setMatrixAt(i*2,dummy.matrix);dummy.position.set(t.u+0.4,t.y+t.h*0.5,t.v-0.35);dummy.scale.set(t.r*0.85,t.r*1.1,t.r*0.85);dummy.updateMatrix();wi.setMatrixAt(i*2+1,dummy.matrix);}); wi.instanceMatrix.needsUpdate=true; group.add(wi); }
+  if(wlw.length){ const wi=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),mats.willowLeaf,wlw.length*2); wi.castShadow=true; wi.receiveShadow=true; wlw.forEach((t,i)=>{dummy.position.set(t.u,t.y+t.h*0.68,t.v);dummy.rotation.set(0.1,i*1.1,0);dummy.scale.set(t.r,t.r*0.95,t.r);dummy.updateMatrix();wi.setMatrixAt(i*2,dummy.matrix);dummy.position.set(t.u+0.4,t.y+t.h*0.5,t.v-0.35);dummy.scale.set(t.r*0.85,t.r*1.1,t.r*0.85);dummy.updateMatrix();wi.setMatrixAt(i*2+1,dummy.matrix);}); wi.instanceMatrix.needsUpdate=true; group.add(wi); }
   addIm(bmb, new THREE.DodecahedronGeometry(1,0), mats.bambooLeaf, (t,d,i)=>{d.position.set(t.u,t.y+t.h*0.62,t.v);d.rotation.set(0,i*0.8,0);d.scale.set(t.r*0.95,t.h*0.52,t.r*0.95);});
   addIm(shb, new THREE.DodecahedronGeometry(1,0), mats.shrubLeaf, (t,d,i)=>{d.position.set(t.u,t.y+t.h*0.38,t.v);d.rotation.set(0,i*1.4,0);d.scale.set(t.r,t.h*0.45,t.r);});
 
@@ -108,6 +117,7 @@ function buildLongBridgeLOD2(bridgeConfig) {
     pCaps.push({u,v:-3.6,y:sy-0.14},{u,v:3.6,y:sy-0.14});
   }
   addIm(pCols, new THREE.BoxGeometry(0.62,1,0.55), mats.pier, (p,d)=>{d.position.set(p.u,p.ym,p.v);d.rotation.set(0,0,0);d.scale.set(1,p.h,1);}, `${bInfo}<br>子构件: 水下矩形桥墩 (${pCols.length} 柱)`);
+  addIm(pCols, new THREE.BoxGeometry(0.84,0.30,0.78), mats.pierCollar, (p,d)=>{d.position.set(p.u,waterY+0.02,p.v);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
   addIm(pCaps, new THREE.BoxGeometry(0.76,0.28,4.1), mats.pier, (c,d)=>{d.position.set(c.u,c.y,c.v);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
 
   const rPosts=[], rBars=[];
@@ -131,8 +141,10 @@ function buildLongBridgeLOD2(bridgeConfig) {
   addIm(rBars.filter(b=>!b.c), new THREE.BoxGeometry(1,0.045,0.045), mats.railMetal, (b,d)=>{d.position.set(b.u,b.y,b.v);d.rotation.set(0,b.ang,0);d.scale.set(b.len,1,1);});
 
   const lamps=[]; for(let u=6;u<=uRailEnd-4;u+=12.4){ lamps.push({u,y:deckY(u),v:-hTot+0.22,dir:1},{u,y:deckY(u),v:hTot-0.22,dir:-1}); }
+  addIm(lamps, new THREE.CylinderGeometry(0.10,0.14,0.22,8), mats.lampHead, (l,d)=>{d.position.set(l.u,l.y+0.11,l.v);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
   addIm(lamps, new THREE.CylinderGeometry(0.05,0.08,3.1,8), mats.lampPole, (l,d)=>{d.position.set(l.u,l.y+1.55,l.v);d.rotation.set(0,0,0);d.scale.set(1,1,1);}, `${bInfo}<br>子构件: 对称单臂路灯 (${lamps.length} 盏)`);
   addIm(lamps, new THREE.BoxGeometry(0.06,0.06,0.95), mats.lampPole, (l,d)=>{d.position.set(l.u,l.y+3.05,l.v+l.dir*0.42);d.rotation.set(l.dir*-0.18,0,0);d.scale.set(1,1,1);});
-  addIm(lamps, new THREE.BoxGeometry(0.18,0.08,0.36), mats.lampGlow, (l,d)=>{d.position.set(l.u,l.y+3.10,l.v+l.dir*0.82);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
+  addIm(lamps, new THREE.BoxGeometry(0.24,0.09,0.46), mats.lampHead, (l,d)=>{d.position.set(l.u,l.y+3.17,l.v+l.dir*0.82);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
+  addIm(lamps, new THREE.BoxGeometry(0.18,0.06,0.36), mats.lampGlow, (l,d)=>{d.position.set(l.u,l.y+3.10,l.v+l.dir*0.82);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
   return group;
 }

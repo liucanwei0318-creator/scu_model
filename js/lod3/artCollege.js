@@ -95,19 +95,20 @@ function buildArtCollegeLOD2(artConfig) {
   })();
 
   const mats = {
-    concrete: new THREE.MeshStandardMaterial({ map: makeGridTex('#e2e1dc', 'rgba(130,128,120,0.22)', 8, 8, 8, 256), roughness: 0.72, metalness: 0.04 }),
-    concreteLight: new THREE.MeshStandardMaterial({ color: 0xd8d7d2, roughness: 0.76, metalness: 0.04 }),
+    concrete: new THREE.MeshStandardMaterial({ map: makeGridTex('#dad9d3', 'rgba(122,120,112,0.26)', 8, 8, 8, 256), roughness: 0.76, metalness: 0.04 }),
+    concreteLight: new THREE.MeshStandardMaterial({ color: 0xcfcfc9, roughness: 0.78, metalness: 0.04 }),
+    plinthDark: new THREE.MeshStandardMaterial({ color: 0x5c6064, roughness: 0.86, metalness: 0.05 }),
     rubbleStone: new THREE.MeshStandardMaterial({ map: rubbleStoneTex, roughness: 0.88, metalness: 0.03 }),
     greenRoof: new THREE.MeshStandardMaterial({ map: makeGridTex('#4b8c32', 'rgba(42,88,26,0.16)', 12, 12, 18, 256), roughness: 0.94 }),
-    roofPath: new THREE.MeshStandardMaterial({ map: makeGridTex('#d6d9dc', 'rgba(115,122,128,0.34)', 8, 8, 12, 256), roughness: 0.82 }),
-    courtPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#cac4b8', 'rgba(95,90,82,0.28)', 8, 8, 14, 256), roughness: 0.84 }),
-    darkGlass: new THREE.MeshStandardMaterial({ color: 0x223642, roughness: 0.14, metalness: 0.76, envMap: SHARED_SKY_ENV, envMapIntensity: 1.4 }),
-    museumGlass: new THREE.MeshStandardMaterial({ color: 0x4b707d, roughness: 0.12, metalness: 0.72, transparent: true, opacity: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.45 }),
-    wellGlass: new THREE.MeshStandardMaterial({ color: 0x9ec6d4, roughness: 0.14, metalness: 0.62, transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 1.3 }),
-    steelDark: new THREE.MeshStandardMaterial({ color: 0x3b434b, roughness: 0.42, metalness: 0.72 }),
-    railMetal: new THREE.MeshStandardMaterial({ color: 0x7e8891, roughness: 0.36, metalness: 0.68 }),
+    roofPath: new THREE.MeshStandardMaterial({ map: makeGridTex('#cfd2d5', 'rgba(110,116,122,0.34)', 8, 8, 12, 256), roughness: 0.82 }),
+    courtPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#c4beb2', 'rgba(92,88,80,0.30)', 8, 8, 14, 256), roughness: 0.84 }),
+    darkGlass: new THREE.MeshStandardMaterial({ color: 0x223642, emissive: 0x3f2f1c, emissiveIntensity: 0.16, roughness: 0.14, metalness: 0.76, envMap: SHARED_SKY_ENV, envMapIntensity: 1.4 }),
+    museumGlass: new THREE.MeshStandardMaterial({ color: 0x4b707d, emissive: 0x4e3a20, emissiveIntensity: 0.22, roughness: 0.12, metalness: 0.72, transparent: true, opacity: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.45 }),
+    wellGlass: new THREE.MeshStandardMaterial({ color: 0x9ec6d4, emissive: 0x403524, emissiveIntensity: 0.16, roughness: 0.14, metalness: 0.62, transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 1.3 }),
+    steelDark: new THREE.MeshStandardMaterial({ color: 0x343c44, roughness: 0.38, metalness: 0.76 }),
+    railMetal: new THREE.MeshStandardMaterial({ color: 0x7e8891, roughness: 0.34, metalness: 0.72 }),
     woodDoor: new THREE.MeshStandardMaterial({ color: 0x8b4c24, roughness: 0.72 }),
-    boardArt: new THREE.MeshStandardMaterial({ color: 0xe9eef2, roughness: 0.65 }),
+    boardArt: new THREE.MeshStandardMaterial({ color: 0xe2e7eb, roughness: 0.65 }),
     vineGreen: new THREE.MeshStandardMaterial({ color: 0x336524, roughness: 0.92 }),
     flowerRed: new THREE.MeshStandardMaterial({ color: 0x912832, roughness: 0.88 }),
     flowerYellow: new THREE.MeshStandardMaterial({ color: 0xd9c236, roughness: 0.88 }),
@@ -115,7 +116,7 @@ function buildArtCollegeLOD2(artConfig) {
     sculptureStone: new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: 0.84 }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x5c4938, roughness: 0.90 }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x3b762d, roughness: 0.85 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffe49c, emissiveIntensity: 0.5, roughness: 0.3 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffd782, emissiveIntensity: 0.62, roughness: 0.25 }),
     mainSign: new THREE.MeshStandardMaterial({ map: mainSignTex, transparent: true, alphaTest: 0.05, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }),
     museumSign: new THREE.MeshStandardMaterial({ map: museumSignTex, transparent: true, alphaTest: 0.05, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }),
     artLogo: new THREE.MeshStandardMaterial({ map: artLogoTex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, roughness: 0.4 }),
@@ -182,12 +183,13 @@ function buildArtCollegeLOD2(artConfig) {
   addBox(-25.8, -1.5, elevY + 0.01, elevY + 0.14, -12.8, -9.8, mats.greenRoof, '临街前景生态草坪带');
   addBox(9.8, 25.5, elevY + 0.01, elevY + 0.14, -12.8, -10.4, mats.greenRoof, '美术馆东侧临街草坪');
   const flwOuter = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.24, 18), mats.flowerRed);
-  flwOuter.position.set(-14.5, elevY + 0.14, -11.3); flwOuter.scale.set(1.6, 1, 0.55); group.add(flwOuter);
+  flwOuter.position.set(-14.5, elevY + 0.14, -11.3); flwOuter.scale.set(1.6, 1, 0.55); flwOuter.castShadow = true; flwOuter.receiveShadow = true; group.add(flwOuter);
   const flwInner = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.28, 16), mats.flowerYellow);
-  flwInner.position.set(-14.5, elevY + 0.16, -11.3); flwInner.scale.set(1.5, 1, 0.50); group.add(flwInner);
+  flwInner.position.set(-14.5, elevY + 0.16, -11.3); flwInner.scale.set(1.5, 1, 0.50); flwInner.castShadow = true; flwInner.receiveShadow = true; group.add(flwInner);
 
   addBox(-11.0, -1.6, elevY, roofY + 0.35, -9.8, -8.8, mats.rubbleStone, '主入口毛石肌理长墙', 0.28);
   addBox(-1.6, 1.4, roofY - 1.15, roofY + 0.35, -9.8, -5.2, mats.rubbleStone, '主入口方正通透门廊过梁', 0.28);
+  addBox(-1.7, 1.5, roofY - 1.24, roofY - 1.12, -9.95, -9.62, mats.steelDark, '主入口金属挑檐雨篷收口');
   addBox(-14.2, -12.6, elevY, 1.85, -9.84, -9.62, mats.woodDoor, '毛石墙内凹木质侧门');
 
   const slopeWallMesh = new THREE.Mesh(makeHexGeoShared([
@@ -241,10 +243,13 @@ function buildArtCollegeLOD2(artConfig) {
   slopeTurfMesh.userData = { info: `${infoBase}<br>子构件: 缓坡覆土草坪屋面 (15.74° 落地)` };
   group.add(slopeTurfMesh);
 
-  group.add(new THREE.Mesh(makeHexGeoShared([
+  const slopeCurbMesh = new THREE.Mesh(makeHexGeoShared([
     [slX0, slY0, 2.05], [slX1, slY1, 9.45], [slX1, slY1 + 0.42, 9.45], [slX0, slY0 + 0.42, 2.05],
     [slX0, slY0, 2.35], [slX1, slY1, 9.75], [slX1, slY1 + 0.42, 9.75], [slX0, slY0 + 0.42, 2.35]
-  ], 0.25), mats.concrete));
+  ], 0.25), mats.concrete);
+  slopeCurbMesh.castShadow = true; slopeCurbMesh.receiveShadow = true;
+  slopeCurbMesh.userData = { info: `${infoBase}<br>子构件: 斜坡草坪南侧混凝土收边压顶` };
+  group.add(slopeCurbMesh);
 
   addBox(-10.8, 3.4, roofY + 0.15, roofY + 0.22, 0.6, 1.5, mats.roofPath, '屋顶草坪横向石材步道', 0.4);
   addBox(-4.2, -3.3, roofY + 0.15, roofY + 0.22, -8.2, 9.4, mats.roofPath, '屋顶草坪纵向石材步道', 0.4);
@@ -288,17 +293,19 @@ function buildArtCollegeLOD2(artConfig) {
     outer.position.y = hCyl * 0.5; inner.position.y = hCyl * 0.5;
     rim.position.y = hCyl; glassDisk.position.y = 0.22;
     outer.castShadow = true; outer.receiveShadow = true;
+    inner.receiveShadow = true; rim.castShadow = true; rim.receiveShadow = true;
+    glassDisk.receiveShadow = true;
     outer.userData = { info: `${infoBase}<br>子构件: ${isHalf ? '半圆形' : '圆形'}屋顶混凝土采光井 (R=${radius}u)` };
     wg.add(outer, inner, rim, glassDisk);
     if (isHalf) {
       const backFlat = new THREE.Mesh(new THREE.BoxGeometry(radius * 2, hCyl, 0.22), mats.concrete);
-      backFlat.position.set(0, hCyl * 0.5, 0); backFlat.castShadow = true; wg.add(backFlat);
+      backFlat.position.set(0, hCyl * 0.5, 0); backFlat.castShadow = true; backFlat.receiveShadow = true; wg.add(backFlat);
     }
     group.add(wg);
     if (hasCourtColumn) {
       pillars.push({ x: wx, y: (elevY + roofY - 0.42) * 0.5, z: wz, r: 0.30, h: roofY - 0.42 - elevY });
       const ringP = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius * 0.76, 0.22, 18), mats.curbRed);
-      ringP.position.set(wx, elevY + 0.11, wz); ringP.receiveShadow = true; group.add(ringP);
+      ringP.position.set(wx, elevY + 0.11, wz); ringP.castShadow = true; ringP.receiveShadow = true; group.add(ringP);
     }
   }
 
@@ -317,6 +324,9 @@ function buildArtCollegeLOD2(artConfig) {
   addBox(ctX0, ctX0 + cp, openBotY, openTopY, ctZ1 - cp, ctZ1, mats.concrete, '钟楼顶镂空角柱');
   addBox(ctX1 - cp, ctX1, openBotY, openTopY, ctZ1 - cp, ctZ1, mats.concrete, '钟楼顶镂空角柱');
   addBox(ctX0 - 0.06, ctX1 + 0.06, openTopY, towerH, ctZ0 - 0.06, ctZ1 + 0.06, mats.concrete, '钟楼顶盖');
+  addBox(ctX0 - 0.12, ctX1 + 0.12, towerH, towerH + 0.14, ctZ0 - 0.12, ctZ1 + 0.12, mats.steelDark, '钟楼金属顶压顶');
+  addBox(ctX0 - 0.08, ctX1 + 0.08, elevY, elevY + 0.55, ctZ0 - 0.08, ctZ1 + 0.08, mats.plinthDark, '钟楼石材勒脚基座');
+  addBox(ctX0 + 0.58, ctX1 - 0.58, openBotY + 0.25, openTopY - 0.25, ctZ0 + 0.58, ctZ1 - 0.58, mats.lampGlow, '钟楼顶层镂空暖光核');
   for (let s = 0; s < 5; s++) {
     addBox(ctX0 - 0.04, ctX0 + 0.14, 1.5 + s * 2.15, 2.95 + s * 2.15, ctZ0 + 1.15, ctZ0 + 1.65, mats.darkGlass, '钟楼竖向窄条窗');
     addBox(ctX0 + 1.15, ctX0 + 1.65, 1.5 + s * 2.15, 2.95 + s * 2.15, ctZ0 - 0.04, ctZ0 + 0.14, mats.darkGlass, '钟楼临街窄条窗');
@@ -339,6 +349,12 @@ function buildArtCollegeLOD2(artConfig) {
     }
   }
   addBox(twX0, twX1, teachH - 0.85, teachH + 0.15, twZ0, twZ1, mats.concrete, '教学翼顶部清水混凝土檐口');
+  // Perimeter metal coping around teaching wing roof (keeps interior roof unobstructed)
+  addBox(twX0 - 0.08, twX1 + 0.08, teachH + 0.15, teachH + 0.26, twZ0 - 0.08, twZ0 + 0.26, mats.steelDark, '教学翼北金属压顶');
+  addBox(twX0 - 0.08, twX1 + 0.08, teachH + 0.15, teachH + 0.26, twZ1 - 0.26, twZ1 + 0.08, mats.steelDark, '教学翼南金属压顶');
+  addBox(twX0 - 0.08, twX0 + 0.26, teachH + 0.15, teachH + 0.26, twZ0 + 0.26, twZ1 - 0.26, mats.steelDark, '教学翼西金属压顶');
+  addBox(twX1 - 0.26, twX1 + 0.08, teachH + 0.15, teachH + 0.26, twZ0 + 0.26, twZ1 - 0.26, mats.steelDark, '教学翼东金属压顶');
+  addBox(twX0 + 1.72, twX1 + 0.08, elevY, elevY + 0.52, twZ0 - 0.08, twZ1 + 0.08, mats.plinthDark, '教学翼石材勒脚基座');
   addBox(12.2, 16.4, elevY, teachH + 0.25, 4.6, 10.2, mats.rubbleStone, '毛石边框通高玻璃幕墙体块', 0.26);
   addBox(12.6, 16.0, elevY + 0.2, teachH - 0.35, 4.35, 4.65, mats.darkGlass, '四层通高深青灰网格玻璃幕墙');
   for (let mx = 12.8; mx <= 15.8; mx += 0.6) mullions.push({ x: mx, y: (elevY + teachH - 0.15) * 0.5, z: 4.32, w: 0.06, h: teachH - elevY - 0.5, d: 0.08 });
@@ -378,17 +394,23 @@ function buildArtCollegeLOD2(artConfig) {
   [-4.20, -1.80].forEach(hz => {
     const bar = new THREE.Mesh(new THREE.BoxGeometry(hLen, 0.08, 0.08), mats.railMetal);
     bar.position.set(6.9, (elevY + roofY) * 0.5 + 0.55, hz);
-    bar.rotation.z = -hAng; bar.castShadow = true; group.add(bar);
+    bar.rotation.z = -hAng; bar.castShadow = true; bar.receiveShadow = true; group.add(bar);
   });
 
   const cPlanter = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 2.75, 0.36, 24), mats.curbRed);
   cPlanter.position.set(7.4, elevY + 0.18, 1.4); cPlanter.castShadow = true; cPlanter.receiveShadow = true;
   cPlanter.userData = { info: `${infoBase}<br>子构件: 内庭院中心圆形树池` }; group.add(cPlanter);
   const cGrass = new THREE.Mesh(new THREE.CylinderGeometry(2.42, 2.42, 0.40, 22), mats.greenRoof);
-  cGrass.position.set(7.4, elevY + 0.18, 1.4); group.add(cGrass);
+  cGrass.position.set(7.4, elevY + 0.18, 1.4); cGrass.receiveShadow = true; group.add(cGrass);
 
   const mX0 = 1.2, mX1 = 10.6, mZ0 = -11.4, mZ1 = -4.6;
   addBox(mX0, mX1, elevY, roofY + 0.35, mZ0, mZ1, mats.concrete, '四川大学美术馆展厅主体', 0.16);
+  addBox(mX0 - 0.06, mX1 + 0.06, elevY, elevY + 0.42, mZ0 - 0.06, mZ1 + 0.06, mats.plinthDark, '美术馆石材勒脚');
+  // Hollow perimeter coping so museum green roof remains visible
+  addBox(mX0 - 0.08, mX1 + 0.08, roofY + 0.35, roofY + 0.56, mZ0 - 0.08, mZ0 + 0.24, mats.steelDark, '美术馆北金属压顶');
+  addBox(mX0 - 0.08, mX1 + 0.08, roofY + 0.35, roofY + 0.56, mZ1 - 0.24, mZ1 + 0.08, mats.steelDark, '美术馆南金属压顶');
+  addBox(mX0 - 0.08, mX0 + 0.24, roofY + 0.35, roofY + 0.56, mZ0 + 0.24, mZ1 - 0.24, mats.steelDark, '美术馆西金属压顶');
+  addBox(mX1 - 0.24, mX1 + 0.08, roofY + 0.35, roofY + 0.56, mZ0 + 0.24, mZ1 - 0.24, mats.steelDark, '美术馆东金属压顶');
   addBox(mX0 + 0.2, mX1 - 0.2, roofY + 0.35, roofY + 0.50, mZ0 + 0.2, mZ1 - 0.2, mats.greenRoof, '美术馆覆土屋面草坪');
   addBox(mX0 + 1.0, mX1 - 1.2, elevY + 0.12, roofY - 0.65, mZ0 - 0.08, mZ0 + 0.12, mats.museumGlass, '美术馆通高竖向分隔玻璃幕墙');
   for (let mx = mX0 + 1.0; mx <= mX1 - 1.2 + 0.05; mx += 0.90) mullions.push({ x: mx, y: (elevY + roofY - 0.52) * 0.5, z: mZ0 - 0.10, w: 0.07, h: roofY - elevY - 0.72, d: 0.10 });
@@ -400,9 +422,9 @@ function buildArtCollegeLOD2(artConfig) {
 
   addBox(9.8, 10.6, elevY, elevY + 1.35, -12.3, -11.6, mats.sculptureStone, '美术馆门前石质艺术人物胸像雕塑');
   const bustHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), mats.sculptureStone);
-  bustHead.position.set(10.2, elevY + 1.68, -11.95); bustHead.castShadow = true; group.add(bustHead);
+  bustHead.position.set(10.2, elevY + 1.68, -11.95); bustHead.castShadow = true; bustHead.receiveShadow = true; group.add(bustHead);
   const rockA = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), mats.sculptureStone);
-  rockA.position.set(9.4, elevY + 0.18, -12.0); group.add(rockA);
+  rockA.position.set(9.4, elevY + 0.18, -12.0); rockA.castShadow = true; rockA.receiveShadow = true; group.add(rockA);
 
   addInst(railPosts, new THREE.BoxGeometry(0.05, 1, 0.05), mats.railMetal, (p, d) => {
     d.position.set(p.x, p.y, p.z); d.rotation.set(0, 0, 0); d.scale.set(1, p.h, 1);

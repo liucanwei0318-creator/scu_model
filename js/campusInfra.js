@@ -78,26 +78,95 @@ function buildCampusInfra() {
     new THREE.MeshStandardMaterial({ color: 0xc2c8c0, roughness: 0.98 })
   );
   outerApron.rotation.x = -Math.PI / 2;
-  outerApron.position.set(-120, -0.15, -100);
+  outerApron.position.set(-120, -0.8, -100);
   groundGroup.add(outerApron);
 
   // ---------------------------------------------------------------------------
   // 2. Exact OSM Water Polygons (crisp dark-stone embankment rims + reflective water)
   // ---------------------------------------------------------------------------
+  // Procedural seamless tileable water ripple normal map (256x256, zero external assets)
+  function makeWaterNormalCanvas() {
+    const sz = 256;
+    const c = document.createElement("canvas");
+    c.width = sz;
+    c.height = sz;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(sz, sz);
+    const data = img.data;
+    const TAU = Math.PI * 2;
+
+    // Gentle low-frequency periodic waves avoid distance aliasing/moiré on world-space UVs
+    const waves = [
+      { kx: 1, ky: 1, amp: 0.30, ph: 0.4 },
+      { kx: -1, ky: 2, amp: 0.24, ph: 1.7 },
+      { kx: 2, ky: -1, amp: 0.18, ph: 2.9 },
+      { kx: 2, ky: 2, amp: 0.10, ph: 0.8 },
+      { kx: -2, ky: -1, amp: 0.08, ph: 4.1 }
+    ];
+
+    for (let y = 0; y < sz; y++) {
+      const v = y / sz;
+      for (let x = 0; x < sz; x++) {
+        const u = x / sz;
+        let dx = 0;
+        let dy = 0;
+        for (let i = 0; i < waves.length; i++) {
+          const w = waves[i];
+          const phase = (w.kx * u + w.ky * v) * TAU + w.ph;
+          const dc = Math.cos(phase) * w.amp;
+          dx += dc * w.kx;
+          dy += dc * w.ky;
+        }
+        const scale = 0.10;
+        let nx = -dx * scale;
+        let ny = -dy * scale;
+        let nz = 1.0;
+        const inv = 1.0 / Math.hypot(nx, ny, nz);
+        nx *= inv;
+        ny *= inv;
+        nz *= inv;
+        const idx = (y * sz + x) * 4;
+        data[idx] = Math.max(0, Math.min(255, Math.round((nx * 0.5 + 0.5) * 255)));
+        data[idx + 1] = Math.max(0, Math.min(255, Math.round((ny * 0.5 + 0.5) * 255)));
+        data[idx + 2] = Math.max(0, Math.min(255, Math.round((nz * 0.5 + 0.5) * 255)));
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  function makeWaterNormalTex(canvas, repeatScale) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatScale, repeatScale);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  const waterNormalCanvas = makeWaterNormalCanvas();
+  const lakeNormalTex = makeWaterNormalTex(waterNormalCanvas, 0.011);
+  const riverNormalTex = makeWaterNormalTex(waterNormalCanvas, 0.013);
+  const canalNormalTex = makeWaterNormalTex(waterNormalCanvas, 0.016);
+
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x857f74, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -1 });
   const lakeMat = new THREE.MeshStandardMaterial({
-    color: 0x2d6d82, roughness: 0.11, metalness: 0.38,
-    envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.25, side: THREE.DoubleSide,
+    color: 0x2d6e84, roughness: 0.28, metalness: 0.14,
+    normalMap: lakeNormalTex, normalScale: new THREE.Vector2(0.055, 0.055),
+    envMap: U.SHARED_SKY_ENV, envMapIntensity: 0.58, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   const riverMat = new THREE.MeshStandardMaterial({
-    color: 0x3b7f92, roughness: 0.14, metalness: 0.30,
-    envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.05, side: THREE.DoubleSide,
+    color: 0x38798e, roughness: 0.30, metalness: 0.12,
+    normalMap: riverNormalTex, normalScale: new THREE.Vector2(0.065, 0.065),
+    envMap: U.SHARED_SKY_ENV, envMapIntensity: 0.52, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   const canalMat = new THREE.MeshStandardMaterial({
-    color: 0x3b86a6, roughness: 0.08, metalness: 0.45,
-    envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.50, side: THREE.DoubleSide,
+    color: 0x357e9d, roughness: 0.26, metalness: 0.16,
+    normalMap: canalNormalTex, normalScale: new THREE.Vector2(0.050, 0.050),
+    envMap: U.SHARED_SKY_ENV, envMapIntensity: 0.65, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
   });
 
@@ -556,5 +625,7 @@ function buildCampusInfra() {
     treesGroup.add(im);
   });
 
-  return { groundGroup, waterGroup, roadsGroup, sportsGroup, hillsGroup, treesGroup };
+  const waterMaterials = { lakeMat, riverMat, canalMat, rimMat, poolMat };
+
+  return { groundGroup, waterGroup, roadsGroup, sportsGroup, hillsGroup, treesGroup, waterMaterials };
 }

@@ -135,19 +135,19 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
   const rubblePillarTex = makeGridTex('#6a4a3b', 'rgba(32,20,14,0.45)', 6, 8, 26, 128);
 
   const mats = {
-    bridgeBody: new THREE.MeshStandardMaterial({ map: stoneBodyTex, roughness: 0.84, metalness: 0.05 }),
-    archRing: new THREE.MeshStandardMaterial({ color: 0xaab0b6, roughness: 0.72, metalness: 0.06 }),
-    archTrim: new THREE.MeshStandardMaterial({ color: 0xcfd4d9, roughness: 0.68, metalness: 0.06 }),
-    pierFoot: new THREE.MeshStandardMaterial({ color: 0x555b61, roughness: 0.90, metalness: 0.04 }),
-    corniceWhite: new THREE.MeshStandardMaterial({ map: whiteGraniteTex, roughness: 0.62, metalness: 0.05 }),
+    bridgeBody: new THREE.MeshStandardMaterial({ map: stoneBodyTex, roughness: 0.86, metalness: 0.05 }),
+    archRing: new THREE.MeshStandardMaterial({ color: 0xa2a9b0, roughness: 0.72, metalness: 0.06 }),
+    archTrim: new THREE.MeshStandardMaterial({ color: 0xd0d4d8, roughness: 0.66, metalness: 0.06 }),
+    pierFoot: new THREE.MeshStandardMaterial({ color: 0x454c54, roughness: 0.92, metalness: 0.04 }),
+    corniceWhite: new THREE.MeshStandardMaterial({ map: whiteGraniteTex, color: 0xe8e5dd, roughness: 0.64, metalness: 0.05 }),
     asphalt: new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.88, metalness: 0.03 }),
-    curbGrey: new THREE.MeshStandardMaterial({ color: 0x9fa6ad, roughness: 0.78, metalness: 0.05 }),
+    curbGrey: new THREE.MeshStandardMaterial({ color: 0x929aa2, roughness: 0.78, metalness: 0.05 }),
     sidewalkBrick: new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.82, metalness: 0.03 }),
-    railStone: new THREE.MeshStandardMaterial({ map: whiteGraniteTex, color: 0xf6f4ee, roughness: 0.56, metalness: 0.05 }),
-    railRelief: new THREE.MeshStandardMaterial({ color: 0xe2dfd6, roughness: 0.64, metalness: 0.05 }),
-    lampPole: new THREE.MeshStandardMaterial({ color: 0xd0d6dc, roughness: 0.34, metalness: 0.72 }),
-    lampHead: new THREE.MeshStandardMaterial({ color: 0x454e58, roughness: 0.42, metalness: 0.68 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff5d6, emissive: 0xffd27d, emissiveIntensity: 0.68, roughness: 0.22 }),
+    railStone: new THREE.MeshStandardMaterial({ map: whiteGraniteTex, color: 0xeae7df, roughness: 0.58, metalness: 0.05 }),
+    railRelief: new THREE.MeshStandardMaterial({ color: 0xdad7ce, roughness: 0.66, metalness: 0.05 }),
+    lampPole: new THREE.MeshStandardMaterial({ color: 0xc2cad2, roughness: 0.32, metalness: 0.76 }),
+    lampHead: new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.40, metalness: 0.74 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff5d6, emissive: 0xffcf70, emissiveIntensity: 0.72, roughness: 0.22 }),
     shorePost: new THREE.MeshStandardMaterial({ map: rubblePillarTex, roughness: 0.88, metalness: 0.04 }),
     chainBlack: new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.48, metalness: 0.78 }),
     hedge: new THREE.MeshStandardMaterial({ color: 0x35682a, roughness: 0.92 }),
@@ -299,6 +299,18 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
     d.position.set(it.x, it.y, it.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
   }, '两侧8个半圆小拱洞石材拱券线脚 (16 处)');
 
+  // Carved keystone blocks on central arch crown + 8 small arch crowns (single InstancedMesh)
+  const keystones = [
+    { x: 0, y: (mainInY(0) + mainExY(0)) * 0.5 + 0.02, z: -(bodyWidth * 0.5 + 0.14), w: 0.52, h: 0.54, d: 0.22 },
+    { x: 0, y: (mainInY(0) + mainExY(0)) * 0.5 + 0.02, z:  (bodyWidth * 0.5 + 0.14), w: 0.52, h: 0.54, d: 0.22 }
+  ];
+  smallArchList.forEach(it => {
+    keystones.push({ x: it.x, y: it.y + rSmall + 0.09, z: it.z + Math.sign(it.z) * 0.05, w: 0.26, h: 0.28, d: 0.16 });
+  });
+  addInst(keystones, new THREE.BoxGeometry(1, 1, 1), mats.corniceWhite, (k, d) => {
+    d.position.set(k.x, k.y, k.z); d.rotation.set(0, 0, 0); d.scale.set(k.w, k.h, k.d);
+  }, '主副拱券顶拱心石');
+
   // 桥墩起拱线横向墩帽线脚 + 水下扩大基础承台（InstancedMesh）
   const pierCenters = [];
   [-1, 1].forEach((sgn) => {
@@ -353,7 +365,8 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
   [-1, 1].forEach((side) => {
     const sideName = side < 0 ? '北侧' : '南侧';
     const za = side < 0 ? -zCurbOut : hCar, zb = side < 0 ? -hCar : zCurbOut;
-    addMesh(buildCamberStrip(za, zb, 0.10, 0.26, 64, 0, 0), mats.curbGrey, `${sideName}花岗岩路缘石`);
+    // Slight +0.03 reveal over sidewalk brick to avoid coplanar side flicker and sharpen shadow line
+    addMesh(buildCamberStrip(za, zb, 0.13, 0.28, 64, 0, 0), mats.curbGrey, `${sideName}花岗岩路缘石`);
 
     const wa = side < 0 ? -zWalkOut : zCurbOut, wb = side < 0 ? -zCurbOut : zWalkOut;
     addMesh(buildCamberStrip(wa, wb, 0.10, 0.26, 64, 34, 2.2), mats.sidewalkBrick, `${sideName}暖褐砖红色方砖人行步道`);
@@ -433,6 +446,20 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
     d.position.set(b.s, b.yBase + 0.365, b.z); d.rotation.set(0, 0, b.pitch); d.scale.set(1, 1, 1);
   });
 
+  // Four carved terminal abutment piers anchoring the balustrades at both bridge ends
+  const endPiers = [];
+  [-1, 1].forEach((endSgn) => {
+    [-1, 1].forEach((side) => {
+      endPiers.push({ x: endSgn * (halfL - 0.12), z: side * zRailCenter, yBase: deckY(halfL - 0.12) });
+    });
+  });
+  addInst(endPiers, new THREE.BoxGeometry(0.56, 1.48, 0.54), mats.corniceWhite, (p, d) => {
+    d.position.set(p.x, p.yBase + 0.32, p.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+  }, '桥头两端栏杆端柱墩台 (4 座)');
+  addInst(endPiers, new THREE.BoxGeometry(0.68, 0.12, 0.66), mats.pierFoot, (p, d) => {
+    d.position.set(p.x, p.yBase + 1.08, p.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+  });
+
   // === 5. 组件四：现代单臂高杆路灯 + 桥头滨水石柱铁链护栏与垂柳景观 ===
   const lampList = [];
   [-21.0, -10.5, 0.0, 10.5, 21.0].forEach((s) => {
@@ -445,9 +472,12 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
   addInst(lampList, new THREE.CylinderGeometry(0.045, 0.085, 4.15, 10), mats.lampPole, (l, d) => {
     d.position.set(l.s, l.yBase + 2.075, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
   }, `现代单臂高杆路灯阵列 (${lampList.length} 盏)`);
-  // 路灯底座法兰
+  // 路灯石质基座与金属法兰
+  addInst(lampList, new THREE.CylinderGeometry(0.16, 0.19, 0.16, 10), mats.curbGrey, (l, d) => {
+    d.position.set(l.s, l.yBase + 0.06, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+  });
   addInst(lampList, new THREE.CylinderGeometry(0.11, 0.14, 0.22, 10), mats.lampHead, (l, d) => {
-    d.position.set(l.s, l.yBase + 0.11, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+    d.position.set(l.s, l.yBase + 0.18, l.z); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
   });
   // 上扬单臂挑梁
   addInst(lampList, new THREE.CylinderGeometry(0.032, 0.042, 1.38, 8), mats.lampPole, (l, d) => {

@@ -80,20 +80,20 @@ function buildLibraryLOD2(anchorConfig) {
   })();
 
   const mats = {
-    plinth: new THREE.MeshStandardMaterial({ map: makeGridTex('#6d6459','rgba(35,30,25,0.55)',10,4,24,256), roughness: 0.88, metalness: 0.05 }),
-    granite: new THREE.MeshStandardMaterial({ map: makeGridTex('#a29182','rgba(65,56,48,0.40)',6,8,18,256), roughness: 0.72, metalness: 0.06 }),
-    terracotta: new THREE.MeshStandardMaterial({ map: makeGridTex('#c48e6a','rgba(110,65,42,0.35)',8,8,22,256), roughness: 0.68, metalness: 0.05 }),
-    crown: new THREE.MeshStandardMaterial({ map: makeGridTex('#b89c78','rgba(90,72,50,0.32)',12,6,16,256), roughness: 0.60, metalness: 0.08 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x8e867d, roughness: 0.85, metalness: 0.05 }),
-    glass: new THREE.MeshStandardMaterial({ map: glassTex, color: 0xa4c6dc, roughness: 0.14, metalness: 0.68, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25 }),
-    hopperGlass: new THREE.MeshStandardMaterial({ color: 0xcbe5f5, roughness: 0.10, metalness: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.55 }),
-    doorGlass: new THREE.MeshStandardMaterial({ color: 0x22323d, emissive: 0x3b2a14, emissiveIntensity: 0.45, roughness: 0.18, metalness: 0.65, envMap: SHARED_SKY_ENV, envMapIntensity: 0.9 }),
-    mullion: new THREE.MeshStandardMaterial({ color: 0x3a454f, roughness: 0.42, metalness: 0.62 }),
-    spandrelBand: new THREE.MeshStandardMaterial({ color: 0xcfd7de, roughness: 0.35, metalness: 0.45 }),
-    railing: new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.38, metalness: 0.65 }),
+    plinth: new THREE.MeshStandardMaterial({ map: makeGridTex('#5f574e','rgba(32,27,22,0.55)',10,4,24,256), roughness: 0.90, metalness: 0.05 }),
+    granite: new THREE.MeshStandardMaterial({ map: makeGridTex('#9b8a7a','rgba(60,52,44,0.42)',6,8,18,256), roughness: 0.74, metalness: 0.06 }),
+    terracotta: new THREE.MeshStandardMaterial({ map: makeGridTex('#bd8762','rgba(104,60,38,0.38)',8,8,22,256), roughness: 0.70, metalness: 0.05 }),
+    crown: new THREE.MeshStandardMaterial({ map: makeGridTex('#b09470','rgba(84,68,46,0.35)',12,6,16,256), roughness: 0.56, metalness: 0.12 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x807970, roughness: 0.88, metalness: 0.05 }),
+    glass: new THREE.MeshStandardMaterial({ map: glassTex, color: 0x9ec0d6, emissive: 0x5c3f1c, emissiveIntensity: 0.18, roughness: 0.13, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.32 }),
+    hopperGlass: new THREE.MeshStandardMaterial({ color: 0xc2dfef, emissive: 0x423018, emissiveIntensity: 0.12, roughness: 0.09, metalness: 0.84, envMap: SHARED_SKY_ENV, envMapIntensity: 1.55 }),
+    doorGlass: new THREE.MeshStandardMaterial({ color: 0x22323d, emissive: 0x5a3e1a, emissiveIntensity: 0.42, roughness: 0.16, metalness: 0.68, envMap: SHARED_SKY_ENV, envMapIntensity: 0.95 }),
+    mullion: new THREE.MeshStandardMaterial({ color: 0x333e47, roughness: 0.36, metalness: 0.74 }),
+    spandrelBand: new THREE.MeshStandardMaterial({ color: 0xc3cbd2, roughness: 0.38, metalness: 0.48 }),
+    railing: new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.34, metalness: 0.72 }),
     darkRecess: new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: 0.9, metalness: 0.1 }),
-    sconceWarm: new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xffb85c, emissiveIntensity: 0.45, roughness: 0.4 }),
-    signage: new THREE.MeshStandardMaterial({ map: signTex, transparent: true, alphaTest: 0.05, roughness: 0.25, metalness: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.2, polygonOffset: true, polygonOffsetFactor: -2 })
+    sconceWarm: new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xffb85c, emissiveIntensity: 0.55, roughness: 0.35 }),
+    signage: new THREE.MeshStandardMaterial({ map: signTex, transparent: true, alphaTest: 0.05, emissive: 0x5a3e14, emissiveIntensity: 0.18, roughness: 0.24, metalness: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25, polygonOffset: true, polygonOffsetFactor: -2 })
   };
 
   function pushQuad(pos, uvs, idx, p0, p1, p2, p3, uv0, uv1, uv2, uv3, expN) {
@@ -188,9 +188,13 @@ function buildLibraryLOD2(anchorConfig) {
   }
   const bez = (a,b,c,d,u) => { const k=1-u; return k*k*k*a+3*k*k*u*b+3*k*u*u*c+u*u*u*d; };
 
-  addBox(-18.2,17.5,0,1.2,-19.6,19.6,mats.plinth,'花岗岩台基平台',0.16);
-  for(let s=0;s<6;s++) addBox(-20.8+(s/6)*2.6,-18.2,(s/6)*1.2,((s+1)/6)*1.2,-15.5,17.5,mats.plinth,'主入口大台阶',0.18);
-  addBox(-18.2,-6.5,0,0.7,-20.5,-19.4,mats.plinth,'前左入口侧步级',0.18);
+  // Grounded deep into peninsula (y=-0.55) to prevent shoreline floating gaps
+  addBox(-18.2,17.5,-0.55,1.2,-19.6,19.6,mats.plinth,'花岗岩台基平台',0.16);
+  addBox(-18.30,17.60,1.10,1.26,-19.70,19.70,mats.crown,'台基石材压顶收边',0.18);
+  for(let s=0;s<6;s++) addBox(-20.8+(s/6)*2.6,-18.2,-0.25,((s+1)/6)*1.2,-15.5,17.5,mats.plinth,'主入口大台阶',0.18);
+  addBox(-20.85,-18.2,-0.25,1.24,-15.95,-15.50,mats.granite,'主入口左侧台阶挡墙',0.18);
+  addBox(-20.85,-18.2,-0.25,1.24,17.50,17.95,mats.granite,'主入口右侧台阶挡墙',0.18);
+  addBox(-18.2,-6.5,-0.35,0.7,-20.5,-19.4,mats.plinth,'前左入口侧步级',0.18);
   addBox(-17.0,-5.8,1.2,2.95,-18.4,-7.0,mats.doorGlass,'前左一层玻璃幕墙厅',0.25);
   addBox(-18.0,-5.5,2.92,3.22,-19.4,-6.8,mats.crown,'前左一层外挑薄屋面檐口',0.2);
   addBox(-18.05,-5.45,3.16,3.26,-19.45,-6.75,mats.granite,'一层露台压顶线条',0.2);
@@ -203,6 +207,8 @@ function buildLibraryLOD2(anchorConfig) {
   addMesh(createStripSolid(pRF,pRB,pRF.map(()=>1.2),pRF.map(()=>6.4),0.16,0.16),mats.granite,'弧形花岗岩门厅右墩');
   addMesh(createStripSolid(pCF,pCB,pCF.map(()=>4.1),pCF.map(()=>6.4),0.16,0.16),mats.granite,'弧形主入口深挑檐门楣');
   addBox(-13.2,-11.5,1.2,4.12,-3.5,2.9,mats.doorGlass,'主入口内凹玻璃门廊',0.35);
+  addBox(-13.38,-13.15,3.96,4.08,-3.55,2.95,mats.mullion,'主入口门廊金属收口楣框');
+  addBox(-13.45,-12.65,3.92,3.98,-3.25,2.65,mats.sconceWarm,'主入口门楣暖光洗墙灯带');
   addBox(-13.35,-13.15,1.2,4.1,-1.35,-1.15,mats.mullion,'主入口门柱'); addBox(-13.35,-13.15,1.2,4.1,0.65,0.85,mats.mullion,'主入口门柱');
 
   const sF=[],sB=[]; for(let i=0;i<=14;i++){ const u=(i/14)*(4.8/13.2)+(4.3/13.2), lx=bez(-14.6,-17.6,-15.6,-14.3,u), lz=-7.0+u*13.2; sF.push([lx-0.05,lz]); sB.push([lx+0.02,lz]); }
@@ -217,11 +223,11 @@ function buildLibraryLOD2(anchorConfig) {
   addBox(3.5,16.2,3.4,5.5,10.0,19.6,mats.granite,'右后悬挑方盒雨篷',0.16);
   addBox(3.45,16.25,5.36,5.58,9.95,19.66,mats.plinth,'悬挑方盒檐口线',0.18);
 
-  addBox(-10.0,13.5,1.2,14.5,-13.8,14.0,mats.terracotta,'主体核心阅览体量',0.16); addBox(-9.8,13.3,14.5,14.7,-13.6,13.8,mats.roofDeck,'主体屋面');
-  addBox(-11.8,-5.8,3.2,16.2,-16.2,-13.2,mats.terracotta,'前左陶土墙墩',0.16); addBox(-11.9,-5.7,16.05,16.28,-16.3,-13.1,mats.crown,'前左压顶'); addBox(-9.2,-8.3,4.0,15.2,-16.28,-16.05,mats.doorGlass,'左侧竖窗');
+  addBox(-10.0,13.5,1.2,14.5,-13.8,14.0,mats.terracotta,'主体核心阅览体量',0.16); addBox(-9.8,13.3,14.52,14.72,-13.6,13.8,mats.roofDeck,'主体屋面');
+  addBox(-11.8,-5.8,3.2,16.2,-16.2,-13.2,mats.terracotta,'前左陶土墙墩',0.16); addBox(-11.95,-5.65,16.05,16.32,-16.35,-13.05,mats.mullion,'前左金属压顶'); addBox(-9.2,-8.3,4.0,15.2,-16.32,-16.05,mats.doorGlass,'左侧竖窗');
   addBox(-10.6,-7.8,14.5,16.0,-13.4,-1.6,mats.terracotta,'前左高位陶土女儿墙',0.16);
-  addBox(-11.2,-5.5,5.4,15.0,14.0,16.6,mats.terracotta,'前右陶土墙墩',0.16); addBox(-11.3,-5.4,14.85,15.08,13.9,16.7,mats.crown,'前右压顶');
-  addBox(12.5,16.8,1.2,15.2,-18.5,-13.2,mats.terracotta,'后左陶土锚固角墩',0.16); addBox(12.4,16.9,15.05,15.28,-18.6,-13.1,mats.crown,'后左压顶'); addBox(14.3,15.1,2.2,14.2,-18.58,-18.35,mats.doorGlass,'后左竖窗');
+  addBox(-11.2,-5.5,5.4,15.0,14.0,16.6,mats.terracotta,'前右陶土墙墩',0.16); addBox(-11.35,-5.35,14.85,15.12,13.85,16.75,mats.mullion,'前右金属压顶');
+  addBox(12.5,16.8,1.2,15.2,-18.5,-13.2,mats.terracotta,'后左陶土锚固角墩',0.16); addBox(12.35,16.95,15.05,15.32,-18.65,-13.05,mats.mullion,'后左金属压顶'); addBox(14.3,15.1,2.2,14.2,-18.62,-18.35,mats.doorGlass,'后左竖窗');
   addBox(11.5,16.0,1.2,15.6,7.0,9.6,mats.terracotta,'后右中隔陶土墙墩',0.16); addBox(8.5,14.0,5.5,15.2,16.5,19.0,mats.terracotta,'后右外端角墩',0.16); addBox(8.2,12.8,5.5,14.7,9.2,17.0,mats.terracotta,'后右内衬体块',0.16);
 
   const addWing = (pts, back, yb, yt, hx, hz, name) => {
@@ -257,10 +263,14 @@ function buildLibraryLOD2(anchorConfig) {
   for(let i=0;i<=20;i++){ const u=i/20, a=THREE.MathUtils.degToRad(-125+u*235); atrP.push([-0.5+8.8*Math.cos(a),-2.2+8.6*Math.sin(a)]); atrB.push([-0.5,-2.2]); atrYb.push(14.2); atrYt.push(17.6+1.9*Math.max(0,Math.sin(u*Math.PI))); }
   addWing(atrP,atrB,atrYb,atrYt,-1,0,'中央采光玻璃中庭');
   addMesh(new THREE.CylinderGeometry(7.2,7.2,1.8,28),mats.crown,'屋顶圆环鼓座',0.2,15.6,-2.8);
+  addMesh(new THREE.CylinderGeometry(7.35,7.35,0.22,28),mats.mullion,'屋顶圆环金属压顶',0.2,16.56,-2.8);
 
   const spP=[],spB=[],spYb=[],spYt=[];
   for(let i=0;i<=24;i++){ const u=i/24, a=THREE.MathUtils.degToRad(50-u*255); spP.push([-0.2+6.2*Math.cos(a),-2.2+6.2*Math.sin(a)]); spB.push([-0.2+4.0*Math.cos(a),-2.2+4.0*Math.sin(a)]); spYb.push(15.5); spYt.push(16.6+Math.pow(u,1.15)*5.4); }
   addMesh(createStripSolid(spP,spB,spYb,spYt,0.16,0.16),mats.crown,'螺旋上升塔冠石材墙');
+  const spCapO=[],spCapI=[];
+  for(let i=0;i<=24;i++){ const u=i/24, a=THREE.MathUtils.degToRad(50-u*255); spCapO.push([-0.2+6.32*Math.cos(a),-2.2+6.32*Math.sin(a)]); spCapI.push([-0.2+3.88*Math.cos(a),-2.2+3.88*Math.sin(a)]); }
+  addMesh(createStripSolid(spCapO,spCapI,spYt,spYt.map(y=>y+0.18),0.16,0.16),mats.mullion,'螺旋塔冠金属压顶');
   const pk=spP[spP.length-1], pkb=spB[spB.length-1];
   addBox(Math.min(pk[0],pkb[0])-0.15,Math.max(pk[0],pkb[0])+0.15,15.5,22.05,Math.min(pk[1],pkb[1])-0.15,Math.max(pk[1],pkb[1])+0.15,mats.crown,'螺旋塔冠收口墙');
   addMesh(new THREE.CylinderGeometry(0.05,0.11,2.0,8),mats.mullion,'顶冠避雷针塔尖',(pk[0]+pkb[0])*0.5,23.0,(pk[1]+pkb[1])*0.5);

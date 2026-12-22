@@ -144,27 +144,43 @@ function buildMigratedLOD3Heroes() {
   audGroup.rotation.y = THREE.MathUtils.degToRad(A.waterfrontAud.rotDeg);
   const audInfo = U.makeInfo("【精细地标】水上报告厅", "紧贴 OSM 实测一教A 西北滨水外立面，斜切楔形悬挑体量+全景落地幕墙+不规则跳跃条窗+水中圆柱（零穿模衔接一教A与长桥）。", A.waterfrontAud.cx, A.waterfrontAud.cz, 12);
 
-  const whiteMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#eaedf0", "rgba(120,128,136,0.3)", 6, 4, 8, 256), roughness: 0.50, metalness: 0.14 });
-  const concMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#d0d5da", "rgba(105,112,120,0.32)", 6, 6, 10, 256), roughness: 0.72 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x3b6e84, roughness: 0.12, metalness: 0.76, envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.45 });
-  const steelDark = new THREE.MeshStandardMaterial({ color: 0x38424b, roughness: 0.42, metalness: 0.72 });
-  const yellowMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#e5c85b", "rgba(135,108,32,0.34)", 8, 8, 12, 256), roughness: 0.56 });
-  const warmMat = new THREE.MeshStandardMaterial({ color: 0x4b3b28, emissive: 0x7c5424, emissiveIntensity: 0.35, roughness: 0.78 });
+  const whiteMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#e2e5e8", "rgba(110,118,126,0.3)", 6, 4, 8, 256), roughness: 0.56, metalness: 0.10 });
+  const concMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#c2c8ce", "rgba(92,98,106,0.36)", 6, 6, 10, 256), roughness: 0.78, metalness: 0.05 });
+  const plinthMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#52565a", "rgba(28,30,34,0.45)", 8, 4, 14, 256), roughness: 0.88, metalness: 0.05 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x3b6e84, emissive: 0x263f4e, emissiveIntensity: 0.16, roughness: 0.12, metalness: 0.78, envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.48 });
+  const steelDark = new THREE.MeshStandardMaterial({ color: 0x323b44, roughness: 0.38, metalness: 0.76 });
+  const yellowMat = new THREE.MeshStandardMaterial({ map: U.makeGridTex("#dcc056", "rgba(128,100,28,0.36)", 8, 8, 12, 256), roughness: 0.62, metalness: 0.05 });
+  const warmMat = new THREE.MeshStandardMaterial({ color: 0x4b3b28, emissive: 0x8a5b24, emissiveIntensity: 0.32, roughness: 0.78 });
+  const soffitGlowMat = new THREE.MeshStandardMaterial({ color: 0xfff0cc, emissive: 0xffd27a, emissiveIntensity: 0.45, roughness: 0.30 });
 
-  // Embankment wall + 2x2 cylindrical concrete water piers
-  const emb = new THREE.Mesh(new THREE.BoxGeometry(10, 3.2, 26), new THREE.MeshStandardMaterial({ color: 0x5c5b58, roughness: 0.9 }));
-  emb.position.set(1, -0.5, 0); emb.receiveShadow = true; audGroup.add(emb);
+  function tagShadow(m, cast, recv) {
+    m.castShadow = cast !== false;
+    m.receiveShadow = recv !== false;
+    m.userData = { info: audInfo };
+    return m;
+  }
+
+  // Embankment wall + dark stone coping + 2x2 submerged cylindrical concrete water piers with waterline collars
+  const emb = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(10.2, 3.6, 26.2), plinthMat), true, true);
+  emb.position.set(1, -0.7, 0); audGroup.add(emb);
+  const embCap = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.28, 26.6), concMat), true, true);
+  embCap.position.set(1, 1.24, 0); audGroup.add(embCap);
   [[-15, -7.2], [-15, 7.2], [-27, -7.2], [-27, 7.2]].forEach(([px, pz]) => {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.05, 8.8, 16), concMat);
-    col.position.set(px, 3.8, pz); col.castShadow = true; col.userData = { info: audInfo };
-    audGroup.add(col);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 2.6), concMat);
-    cap.position.set(px, 0.35, pz); audGroup.add(cap);
+    const col = tagShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.06, 9.2, 16), concMat), true, true);
+    col.position.set(px, 3.6, pz); audGroup.add(col);
+    const cap = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.6, 2.7), plinthMat), true, true);
+    cap.position.set(px, -0.35, pz); audGroup.add(cap);
+    const collar = tagShadow(new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.18, 0.34, 16), steelDark), true, true);
+    collar.position.set(px, 0.62, pz); audGroup.add(collar);
   });
 
-  // Ground-floor recessed glass foyer under cantilever
-  const gfGlass = new THREE.Mesh(new THREE.BoxGeometry(12, 5.4, 15.6), glassMat);
+  // Ground-floor recessed glass foyer under cantilever + plinth & entrance canopy trim
+  const gfPlinth = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.65, 16.2), plinthMat), true, true);
+  gfPlinth.position.set(-6, 0.32, 0); audGroup.add(gfPlinth);
+  const gfGlass = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(12, 5.4, 15.6), glassMat), true, true);
   gfGlass.position.set(-6, 2.7, 0); audGroup.add(gfGlass);
+  const gfCanopy = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.22, 16.2), steelDark), true, true);
+  gfCanopy.position.set(-12.6, 4.35, 0); audGroup.add(gfCanopy);
 
   // Sloped cantilevered wedge shell (side walls + bottom soffit + rising roof)
   const wedgeShell = [
@@ -173,37 +189,54 @@ function buildMigratedLOD3Heroes() {
     new THREE.Mesh(U.makeHexGeoShared([[-33, 8.0, -9.8], [0, 5.2, -9.8], [0, 6.4, -9.8], [-33, 9.1, -9.8], [-33, 8.0, 9.8], [0, 5.2, 9.8], [0, 6.4, 9.8], [-33, 9.1, 9.8]], 0.14), whiteMat),
     new THREE.Mesh(U.makeHexGeoShared([[-34, 15.8, -9.8], [0, 14.2, -9.8], [0, 15.2, -9.8], [-34, 16.8, -9.8], [-34, 15.8, 9.8], [0, 14.2, 9.8], [0, 15.2, 9.8], [-34, 16.8, 9.8]], 0.14), whiteMat)
   ];
-  wedgeShell.forEach(m => { m.castShadow = true; m.receiveShadow = true; m.userData = { info: audInfo }; audGroup.add(m); });
+  wedgeShell.forEach(m => { tagShadow(m, true, true); audGroup.add(m); });
+
+  // Dark metallic sloped roof coping trim + subtle warm linear soffit lights under cantilever
+  const roofTrim = tagShadow(new THREE.Mesh(U.makeHexGeoShared([[-34.15, 16.65, -9.95], [0.05, 15.05, -9.95], [0.05, 15.32, -9.95], [-34.15, 16.92, -9.95], [-34.15, 16.65, 9.95], [0.05, 15.05, 9.95], [0.05, 15.32, 9.95], [-34.15, 16.92, 9.95]], 0.14), steelDark), true, true);
+  audGroup.add(roofTrim);
+  [-11, -18.5, -26].forEach(lx => {
+    const sy = 5.2 + (-lx / 33) * 2.8 - 0.08;
+    const strip = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 13.8), soffitGlowMat), false, true);
+    strip.position.set(lx, sy, 0); audGroup.add(strip);
+  });
 
   // Warm interior auditorium backing + recessed panoramic glass curtain wall with mullions
-  const innerHall = new THREE.Mesh(new THREE.BoxGeometry(28, 7.6, 16.8), warmMat);
+  const innerHall = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(28, 7.6, 16.8), warmMat), true, true);
   innerHall.position.set(-15, 11.4, 0); audGroup.add(innerHall);
-  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7.0, 17.0), glassMat);
-  frontGlass.position.set(-31.8, 12.5, 0); frontGlass.userData = { info: audInfo }; audGroup.add(frontGlass);
+  const frontGlass = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(0.4, 7.0, 17.0), glassMat), true, true);
+  frontGlass.position.set(-31.8, 12.5, 0); audGroup.add(frontGlass);
   for (let i = -3; i <= 3; i++) {
-    const mull = new THREE.Mesh(new THREE.BoxGeometry(0.55, 7.2, 0.25), steelDark);
+    const mull = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(0.55, 7.2, 0.25), steelDark), true, true);
     mull.position.set(-31.95, 12.5, i * 2.7); audGroup.add(mull);
   }
-  const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 17.2), steelDark);
+  const hBar = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 17.2), steelDark), true, true);
   hBar.position.set(-31.95, 12.4, 0); audGroup.add(hBar);
 
-  // Irregular jumping slot windows along both exterior side walls
+  // Irregular jumping slot windows along both exterior side walls (offset cleanly outside ±9.80 with frames)
   const slots = [[-26, 11.8, 2.2, 0.8], [-22, 13.6, 1.4, 1.2], [-17, 10.6, 2.6, 0.75], [-12, 12.8, 1.8, 1.0], [-7, 9.8, 2.4, 0.75], [-28, 14.2, 1.5, 0.9]];
   slots.forEach(([sx, sy, sw, sh]) => {
-    [-9.86, 9.86].forEach(sz => {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.16), glassMat);
-      win.position.set(sx, sy, sz); audGroup.add(win);
+    [-1, 1].forEach(side => {
+      const fr = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(sw + 0.22, sh + 0.18, 0.14), steelDark), true, true);
+      fr.position.set(sx, sy, side * 9.87); audGroup.add(fr);
+      const win = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.10), glassMat), true, true);
+      win.position.set(sx, sy, side * 9.93); audGroup.add(win);
     });
   });
 
   // Yellow tiled corner stairwell tower docked cleanly flush to 一教A exterior wall (zero interior intrusion)
-  const yTower = new THREE.Mesh(new THREE.BoxGeometry(6.5, 18.8, 19.6), yellowMat);
-  yTower.position.set(1.25, 9.4, 0); yTower.castShadow = true; yTower.receiveShadow = true;
-  yTower.userData = { info: audInfo }; audGroup.add(yTower);
+  const yPlinth = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(6.75, 1.4, 19.9), plinthMat), true, true);
+  yPlinth.position.set(1.25, 0.5, 0); audGroup.add(yPlinth);
+  const yTower = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(6.5, 18.8, 19.6), yellowMat), true, true);
+  yTower.position.set(1.25, 9.4, 0); audGroup.add(yTower);
+  const yCoping = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.34, 19.9), steelDark), true, true);
+  yCoping.position.set(1.25, 18.92, 0); audGroup.add(yCoping);
   for (let f = 0; f < 4; f++) {
-    const sw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.25), steelDark);
-    sw.position.set(1.25, 3.2 + f * 3.8, -9.85); audGroup.add(sw);
-    const sw2 = sw.clone(); sw2.position.z = 9.85; audGroup.add(sw2);
+    const sw = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.22), steelDark), true, true);
+    sw.position.set(1.25, 3.2 + f * 3.8, -9.90); audGroup.add(sw);
+    const sg = tagShadow(new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.94, 0.08), glassMat), true, true);
+    sg.position.set(1.25, 3.2 + f * 3.8, -9.98); audGroup.add(sg);
+    const sw2 = tagShadow(sw.clone(), true, true); sw2.position.z = 9.90; audGroup.add(sw2);
+    const sg2 = tagShadow(sg.clone(), true, true); sg2.position.z = 9.98; audGroup.add(sg2);
   }
   heroGroup.add(audGroup);
 

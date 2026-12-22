@@ -68,19 +68,19 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   })();
 
   const mats = {
-    brickWall: new THREE.MeshStandardMaterial({ map: fineTileTex, roughness: 0.78, metalness: 0.04 }),
-    concreteSlab: new THREE.MeshStandardMaterial({ color: 0xc2c5c8, roughness: 0.72, metalness: 0.06 }),
-    concreteDark: new THREE.MeshStandardMaterial({ color: 0x767c82, roughness: 0.82, metalness: 0.05 }),
-    spandrelGrey: new THREE.MeshStandardMaterial({ color: 0x9aa2a9, roughness: 0.65, metalness: 0.08 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x8e9296, roughness: 0.88, metalness: 0.04 }),
-    winGlass: new THREE.MeshStandardMaterial({ color: 0x2a4052, roughness: 0.14, metalness: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.38 }),
-    boxGlass: new THREE.MeshStandardMaterial({ color: 0x456b82, roughness: 0.12, metalness: 0.74, transparent: true, opacity: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.48 }),
-    atriumGlass: new THREE.MeshStandardMaterial({ color: 0x568cb8, roughness: 0.10, metalness: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.62 }),
-    canopyGlass: new THREE.MeshStandardMaterial({ color: 0xa2c6db, roughness: 0.16, metalness: 0.45, transparent: true, opacity: 0.62, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25 }),
-    mullionDark: new THREE.MeshStandardMaterial({ color: 0x3b444d, roughness: 0.40, metalness: 0.74 }),
-    louverDark: new THREE.MeshStandardMaterial({ color: 0x434b52, roughness: 0.44, metalness: 0.70 }),
-    steelBlueGrey: new THREE.MeshStandardMaterial({ color: 0x4a5b6c, roughness: 0.44, metalness: 0.68 }),
-    railWhite: new THREE.MeshStandardMaterial({ color: 0xe9eef2, roughness: 0.34, metalness: 0.56 }),
+    brickWall: new THREE.MeshStandardMaterial({ map: fineTileTex, color: 0xf4f3ef, roughness: 0.80, metalness: 0.04 }),
+    concreteSlab: new THREE.MeshStandardMaterial({ color: 0xbac0c5, roughness: 0.74, metalness: 0.06 }),
+    concreteDark: new THREE.MeshStandardMaterial({ color: 0x626970, roughness: 0.84, metalness: 0.05 }),
+    spandrelGrey: new THREE.MeshStandardMaterial({ color: 0x9099a2, roughness: 0.66, metalness: 0.10 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x7e848a, roughness: 0.88, metalness: 0.04 }),
+    winGlass: new THREE.MeshStandardMaterial({ color: 0x2a4052, emissive: 0x4b381e, emissiveIntensity: 0.16, roughness: 0.13, metalness: 0.78, envMap: SHARED_SKY_ENV, envMapIntensity: 1.40 }),
+    boxGlass: new THREE.MeshStandardMaterial({ color: 0x456b82, emissive: 0x5c4424, emissiveIntensity: 0.22, roughness: 0.11, metalness: 0.76, transparent: true, opacity: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.50 }),
+    atriumGlass: new THREE.MeshStandardMaterial({ color: 0x4f84b0, emissive: 0x3b5368, emissiveIntensity: 0.22, roughness: 0.10, metalness: 0.80, envMap: SHARED_SKY_ENV, envMapIntensity: 1.62 }),
+    canopyGlass: new THREE.MeshStandardMaterial({ color: 0x9ec2d8, roughness: 0.16, metalness: 0.45, transparent: true, opacity: 0.62, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25 }),
+    mullionDark: new THREE.MeshStandardMaterial({ color: 0x343d46, roughness: 0.38, metalness: 0.76 }),
+    louverDark: new THREE.MeshStandardMaterial({ color: 0x3b434b, roughness: 0.42, metalness: 0.72 }),
+    steelBlueGrey: new THREE.MeshStandardMaterial({ color: 0x435466, roughness: 0.42, metalness: 0.72 }),
+    railWhite: new THREE.MeshStandardMaterial({ color: 0xdce2e8, roughness: 0.34, metalness: 0.58 }),
     plazaPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#c5c6c4', 'rgba(92,94,96,0.28)', 8, 8, 10, 256), roughness: 0.84, metalness: 0.03 }),
     pathPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#d6d5d0', 'rgba(105,105,102,0.24)', 6, 6, 8, 256), roughness: 0.82, metalness: 0.03 }),
     lawn: new THREE.MeshStandardMaterial({ color: 0x538c34, roughness: 0.94 }),
@@ -195,7 +195,7 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   [[12.6, -18.2], [12.6, -8.8], [12.6, 2.2], [-2.5, -20.8]].forEach(([bx, bz]) => {
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), mats.hedge);
     bush.position.set(bx, elevY + 0.38, bz); bush.scale.set(1.2, 0.82, 1.2);
-    bush.castShadow = true; group.add(bush);
+    bush.castShadow = true; bush.receiveShadow = true; group.add(bush);
   });
 
   // =========================================================================
@@ -204,11 +204,18 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   const bX0 = -2.0, bX1 = 9.6, bZ0 = -18.5, bZ1 = 12.5;
   // 内核实墙体略内退 0.24u，使竖向细砖肋柱与深凹长条窗产生真实的建筑阴影层次
   addBox(bX0 + 0.24, bX1 - 0.24, elevY, bodyTopY, bZ0, bZ1, mats.brickWall, '综合楼B座6层浅灰白细砖主体核心', 0.22);
-  // 屋顶女儿墙与压顶
+  // 屋顶女儿墙与压顶 + 底层花岗岩勒脚基座
+  addBox(bX0 - 0.06, bX1 + 0.06, elevY, elevY + 0.56, bZ0 - 0.06, bZ1 + 0.06, mats.concreteDark, 'B座花岗岩勒脚基座');
   addBox(bX0, bX1, bodyTopY, roofTopY, bZ0, bZ1, mats.brickWall, '综合楼B座屋顶浅灰白女儿墙', 0.22);
+  // Hollow perimeter coping strips so recessed roofDeck remains visible
+  addBox(bX0 - 0.08, bX1 + 0.08, roofTopY, roofTopY + 0.14, bZ0 - 0.08, bZ0 + 0.38, mats.mullionDark, 'B座北女儿墙金属压顶');
+  addBox(bX0 - 0.08, bX1 + 0.08, roofTopY, roofTopY + 0.14, bZ1 - 0.38, bZ1 + 0.08, mats.mullionDark, 'B座南女儿墙金属压顶');
+  addBox(bX0 - 0.08, bX0 + 0.38, roofTopY, roofTopY + 0.14, bZ0 + 0.38, bZ1 - 0.38, mats.mullionDark, 'B座西女儿墙金属压顶');
+  addBox(bX1 - 0.38, bX1 + 0.08, roofTopY, roofTopY + 0.14, bZ0 + 0.38, bZ1 - 0.38, mats.mullionDark, 'B座东女儿墙金属压顶');
   addBox(bX0 + 0.35, bX1 - 0.35, bodyTopY + 0.15, roofTopY - 0.12, bZ0 + 0.35, bZ1 - 0.35, mats.roofDeck, '综合楼B座上人平屋面');
   // 屋顶突出电梯/楼梯小机房（图3屋顶可见）
   addBox(0.2, 2.4, roofTopY, roofTopY + 1.05, -16.8, -14.2, mats.concreteSlab, 'B座屋顶楼梯间出屋面小机房');
+  addBox(0.12, 2.48, roofTopY + 1.05, roofTopY + 1.16, -16.88, -14.12, mats.mullionDark, 'B座屋顶机房金属压顶');
 
   // B座 +X 主立面 & -X 背立面高密度规整竖向窄长条双层窗洞阵列（18 列 × 6 层）
   const nColsB = 18;
@@ -323,7 +330,7 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
 
   // 山墙底部入口平顶金属雨篷、入口抬高平台与无障碍斜坡/护栏（图3右下角）
   addBox(stX0 - 0.45, stX1 + 0.45, elevY + 2.15, elevY + 2.30, bZ0 - 1.45, bZ0, mats.mullionDark, 'B座端头入口平顶金属雨篷');
-  addBox(stX0 - 0.35, stX1 + 0.35, elevY + 2.28, elevY + 2.32, bZ0 - 1.38, bZ0, mats.canopyGlass, 'B座入口雨篷玻璃面板');
+  addBox(stX0 - 0.35, stX1 + 0.35, elevY + 2.29, elevY + 2.35, bZ0 - 1.38, bZ0 - 0.04, mats.canopyGlass, 'B座入口雨篷玻璃面板');
   // 入口平台与无障碍斜坡
   addBox(-1.4, stX1 + 0.6, elevY, elevY + 0.80, bZ0 - 2.10, bZ0, mats.concreteSlab, 'B座山墙入口抬高平台');
   const rampMesh = new THREE.Mesh(makeHexGeoShared([
@@ -345,6 +352,13 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   // C座左翼（含「逸夫教学楼」竖向标识实墙）与右翼（含规整竖向窗阵列）
   addBox(cX0, atrX0, elevY, roofTopY, cZ0, cZ1, mats.brickWall, '综合楼C座(逸夫教学楼)西翼细砖主体', 0.22);
   addBox(atrX1, cX1, elevY, roofTopY, cZ0, cZ1, mats.brickWall, '综合楼C座东翼教学体量', 0.22);
+  addBox(cX0 - 0.06, atrX0 + 0.04, elevY, elevY + 0.56, cZ0 - 0.06, cZ1 + 0.06, mats.concreteDark, 'C座西翼花岗岩勒脚基座');
+  addBox(atrX1 - 0.04, cX1 + 0.06, elevY, elevY + 0.56, cZ0 - 0.06, cZ1 + 0.06, mats.concreteDark, 'C座东翼花岗岩勒脚基座');
+  addBox(cX0 - 0.08, cX1 + 0.08, roofTopY, roofTopY + 0.14, cZ0 - 0.08, cZ0 + 0.36, mats.mullionDark, 'C座北屋顶金属压顶');
+  addBox(cX0 - 0.08, atrX0 + 0.04, roofTopY, roofTopY + 0.14, cZ1 - 0.36, cZ1 + 0.08, mats.mullionDark, 'C座西翼南金属压顶');
+  addBox(atrX1 - 0.04, cX1 + 0.08, roofTopY, roofTopY + 0.14, cZ1 - 0.36, cZ1 + 0.08, mats.mullionDark, 'C座东翼南金属压顶');
+  addBox(cX0 - 0.08, cX0 + 0.36, roofTopY, roofTopY + 0.14, cZ0 + 0.36, cZ1 - 0.36, mats.mullionDark, 'C座西端金属压顶');
+  addBox(cX1 - 0.36, cX1 + 0.08, roofTopY, roofTopY + 0.14, cZ0 + 0.36, cZ1 - 0.36, mats.mullionDark, 'C座东端金属压顶');
   // 中央中庭后部主体楼体（内退至 atrZ = 20.8）
   addBox(atrX0, atrX1, elevY, roofTopY, cZ0, atrZ, mats.brickWall, '综合楼C座中庭核心体量', 0.22);
   addBox(cX0 + 0.35, cX1 - 0.35, bodyTopY + 0.15, roofTopY - 0.12, cZ0 + 0.35, atrZ - 0.35, mats.roofDeck, 'C座平屋面');
@@ -476,6 +490,9 @@ function buildComprehensiveBuildingLOD2(buildingConfig) {
   addInst(steelCols, new THREE.CylinderGeometry(1, 1, 1, 10), mats.steelBlueGrey, (c, d) => {
     d.position.set(c.x, c.y, c.z); d.rotation.set(0, 0, 0); d.scale.set(c.r, c.h, c.r);
   }, `C座架空平台与玻璃雨篷钢圆管柱 (${steelCols.length} 根)`);
+  addInst(steelCols, new THREE.CylinderGeometry(1, 1, 1, 10), mats.concreteDark, (c, d) => {
+    d.position.set(c.x, c.y - c.h * 0.5 + 0.10, c.z); d.rotation.set(0, 0, 0); d.scale.set(c.r * 1.45, 0.20, c.r * 1.45);
+  });
 
   addInst(railPosts, new THREE.BoxGeometry(0.042, 1, 0.042), mats.railWhite, (p, d) => {
     d.position.set(p.x, p.y, p.z); d.rotation.set(0, 0, 0); d.scale.set(1, p.h, 1);
