@@ -1306,22 +1306,22 @@ function buildCampusInfra() {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rot);
-    // Petiole stem
-    ctx.strokeStyle = `rgb(${Math.round(140 * shade)},${Math.round(138 * shade)},${Math.round(126 * shade)})`;
+    // Petiole stem (soft warm ochre)
+    ctx.strokeStyle = `rgb(${Math.round(176 * shade)},${Math.round(162 * shade)},${Math.round(126 * shade)})`;
     ctx.lineWidth = Math.max(1.2, size * 0.06);
     ctx.beginPath();
     ctx.moveTo(0, size * 0.38);
     ctx.lineTo(0, 0);
     ctx.stroke();
 
-    // Neutral bright bilobed fan silhouette (multiplied cleanly by sprayMat.color per season)
+    // Neutral luminous bilobed fan silhouette (multiplied cleanly by pure-gold sprayMat.color per season)
     const r = size;
-    const baseV = Math.round(228 * shade);
-    const hiV = Math.min(255, Math.round(252 * shade));
+    const baseV = Math.min(255, Math.round(244 * shade));
+    const hiV = Math.min(255, Math.round(255 * shade));
     const g = ctx.createRadialGradient(0, -r * 0.08, r * 0.06, 0, -r * 0.15, r * 1.05);
-    g.addColorStop(0.0, `rgb(${Math.round(baseV * 0.90)},${Math.round(baseV * 0.90)},${Math.round(baseV * 0.86)})`);
-    g.addColorStop(0.65, `rgb(${hiV},${hiV},${Math.round(hiV * 0.97)})`);
-    g.addColorStop(1.0, `rgb(${Math.round(baseV * 0.95)},${Math.round(baseV * 0.94)},${Math.round(baseV * 0.90)})`);
+    g.addColorStop(0.0, `rgb(${Math.min(255, Math.round(baseV * 0.96))},${Math.min(255, Math.round(baseV * 0.95))},${Math.min(255, Math.round(baseV * 0.91))})`);
+    g.addColorStop(0.62, `rgb(${hiV},${hiV},${Math.min(255, Math.round(hiV * 0.98))})`);
+    g.addColorStop(1.0, `rgb(${Math.min(255, Math.round(baseV * 0.98))},${Math.min(255, Math.round(baseV * 0.97))},${Math.min(255, Math.round(baseV * 0.94))})`);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -1343,8 +1343,8 @@ function buildCampusInfra() {
     ctx.closePath();
     ctx.fill();
 
-    // Dichotomous radiating veins
-    ctx.strokeStyle = `rgba(110, 108, 96, ${0.38})`;
+    // Dichotomous radiating veins (soft warm ochre, sunlit translucent look)
+    ctx.strokeStyle = `rgba(185, 165, 118, 0.28)`;
     ctx.lineWidth = Math.max(0.8, size * 0.025);
     for (let v = 0; v < 9; v++) {
       const a = -Math.PI * 0.80 + (v / 8) * (Math.PI * 0.60);
@@ -1363,8 +1363,8 @@ function buildCampusInfra() {
     c.width = sz; c.height = sz;
     const ctx = c.getContext("2d");
     ctx.clearRect(0, 0, sz, sz);
-    // Fine branching woody twig skeleton
-    ctx.strokeStyle = "rgba(108, 94, 78, 0.90)";
+    // Fine branching woody twig skeleton (warm lightened tone so foliage never reads muddy)
+    ctx.strokeStyle = "rgba(138, 120, 92, 0.78)";
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(sz * 0.5, sz * 0.92);
@@ -1393,7 +1393,7 @@ function buildCampusInfra() {
       const ly = sz * (0.10 + t * 0.78) + (lr() - 0.5) * 20;
       const lSize = 14 + lr() * 9;
       const rot = (side / 190) * 0.95 + (lr() - 0.5) * 0.9;
-      const shade = 0.74 + lr() * 0.32;
+      const shade = 0.88 + lr() * 0.14;
       drawBilobedFanLeaf(ctx, lx, ly, lSize, rot, shade);
     }
     const tex = new THREE.CanvasTexture(c);
@@ -1561,6 +1561,8 @@ function buildCampusInfra() {
   const ginkgoSprayMat = new THREE.MeshStandardMaterial({
     map: ginkgoSprayTex,
     color: 0x5da246,
+    emissive: new THREE.Color(0x000000),
+    emissiveIntensity: 0.0,
     alphaTest: 0.30,
     side: THREE.DoubleSide,
     roughness: 0.68,
@@ -1612,7 +1614,7 @@ function buildCampusInfra() {
   const shedSeeds = new Float32Array(ginkgoShedCount * 3); // speed, phase, scale
   const shedRest = new Float32Array(ginkgoShedCount);
   const shedTreeIdx = new Int32Array(ginkgoShedCount);
-  const shedPalette = [0xf8da4c, 0xf0be2c, 0xe49f24, 0xd48e24];
+  const shedPalette = [0xffe033, 0xffcc18, 0xf7b810, 0xffe85c, 0xf2a90e];
   for (let i = 0; i < ginkgoShedCount; i++) {
     // Weight 60% of falling leaves to the scenic History Corridor ginkgo avenue
     const srcTree = (i % 5 < 3 && avenueGinkgos.length)
@@ -2876,7 +2878,7 @@ function buildCampusInfra() {
   fallenGinkgoIm.receiveShadow = true;
   fallenGinkgoIm.castShadow = false;
   fallenGinkgoIm.visible = false;
-  const carpetPalette = [0xf0be24, 0xe2a018, 0xd48b14, 0xc27612, 0xe8ad1e];
+  const carpetPalette = [0xffe033, 0xffcc18, 0xf7b810, 0xffe85c, 0xf2a90e];
   fallenGinkgoItems.forEach((it, i) => {
     dummy.position.set(it.x, it.y, it.z);
     dummy.rotation.set((rand() - 0.5) * 0.14, it.yaw, (rand() - 0.5) * 0.14);
@@ -2902,7 +2904,7 @@ function buildCampusInfra() {
     ctx.clearRect(0, 0, sz, sz);
     let cs = 4421;
     const cr = () => { cs = (cs * 16807) % 2147483647; return (cs - 1) / 2147483646; };
-    const cols = ["#f2c534", "#e3a21a", "#d68d14", "#c57812", "#ebaf1e"];
+    const cols = ["#ffe033", "#ffcc18", "#f7b810", "#ffe85c", "#f2a90e"];
     for (let i = 0; i < 820; i++) {
       const u = cr();
       const v = cr();

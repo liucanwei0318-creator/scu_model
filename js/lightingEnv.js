@@ -422,6 +422,8 @@ window.SCU_LIGHTING = (function () {
       foliage: [0x4c8a42, 0x5ea04f, 0x3f7837, 0xebb2c5],
       ginkgo: [0x7eb050, 0x8fc05b],
       ginkgoSprayColor: 0x8ec050,
+      ginkgoEmissive: 0x000000,
+      ginkgoEmissiveInt: 0.0,
       ginkgoSprayScale: 0.90,
       ginkgoActiveShed: false,
       willowColor: 0x7ab858,
@@ -470,6 +472,8 @@ window.SCU_LIGHTING = (function () {
       foliage: [0x336629, 0x3f7a31, 0x2b5723, 0x4f8a39],
       ginkgo: [0xc9a82b, 0xdfb834],
       ginkgoSprayColor: 0x5da246,
+      ginkgoEmissive: 0x000000,
+      ginkgoEmissiveInt: 0.0,
       ginkgoSprayScale: 1.0,
       ginkgoActiveShed: false,
       willowColor: 0x679a4e,
@@ -515,9 +519,11 @@ window.SCU_LIGHTING = (function () {
       fogTintMix: 0.16,
       waterTint: 0x9eb6be,
       waterTintMix: 0.18,
-      foliage: [0x8c7a38, 0xb87638, 0x6f7332, 0xc9933a],
-      ginkgo: [0xe0b228, 0xefc63c],
-      ginkgoSprayColor: 0xf0be2c,
+      foliage: [0x5d8236, 0xe6a825, 0xd97a28, 0xf2be32],
+      ginkgo: [0xf5cb24, 0xffdc3c],
+      ginkgoSprayColor: 0xffd21e,
+      ginkgoEmissive: 0x7a4f00,
+      ginkgoEmissiveInt: 0.28,
       ginkgoSprayScale: 1.0,
       ginkgoActiveShed: true,
       willowColor: 0xa89b44,
@@ -566,6 +572,8 @@ window.SCU_LIGHTING = (function () {
       foliage: [0x8d9e9b, 0x9eb0b0, 0x738485, 0xc4cfd9],
       ginkgo: [0xadb6be, 0xbcc4cc],
       ginkgoSprayColor: 0x9aa4ad,
+      ginkgoEmissive: 0x000000,
+      ginkgoEmissiveInt: 0.0,
       ginkgoSprayScale: 0.12,
       ginkgoActiveShed: false,
       willowColor: 0x8d9c96,
@@ -627,6 +635,7 @@ window.SCU_LIGHTING = (function () {
     shrubGold: new THREE.Color(),
     shrubGreen: new THREE.Color(),
     ginkgoSprayColor: new THREE.Color(),
+    ginkgoEmissive: new THREE.Color(0x000000),
     snowColor: new THREE.Color(0xdde4ec),
     particleColor: new THREE.Color(),
     particleEmissive: new THREE.Color(),
@@ -667,6 +676,7 @@ window.SCU_LIGHTING = (function () {
     targetExposure: PRESETS.day.exposure,
     targetFogDensity: PRESETS.day.fogDensity,
     targetParticleEmissive: 0.0,
+    targetGinkgoEmissiveInt: 0.0,
     targetParticleScale: [0.42, 0.42, 0.42],
     pRestTimer: null,
     pVel: null,
@@ -912,6 +922,8 @@ window.SCU_LIGHTING = (function () {
             mat.needsUpdate = true;
           }
           if (!ginkgoMatSet.has(mat)) {
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0.0;
             ginkgoMatSet.add(mat);
             syn.ginkgoMats.push(mat);
             injectGinkgoSprayShader({ sprayMat: mat });
@@ -1353,6 +1365,10 @@ window.SCU_LIGHTING = (function () {
     targets.shrubGold.setHex(s.shrubGold);
     targets.shrubGreen.setHex(s.shrubGreen);
     targets.ginkgoSprayColor.setHex(s.ginkgoSprayColor);
+    targets.ginkgoEmissive.setHex(s.ginkgoEmissive || 0x000000);
+    const gkEmPresetScale = state.currentPreset === "night" ? (0.06 / 0.28)
+      : state.currentPreset === "dusk" ? (0.22 / 0.28) : 1.0;
+    state.targetGinkgoEmissiveInt = (s.ginkgoEmissiveInt || 0.0) * gkEmPresetScale;
     for (let i = 0; i < 4; i++) targets.leafTargets[i].setHex(s.foliage[i]);
     for (let i = 0; i < 2; i++) targets.leafTargets[4 + i].setHex(s.ginkgo[i]);
 
@@ -1543,7 +1559,12 @@ window.SCU_LIGHTING = (function () {
       }
       // Hero ginkgos (eastGate & interdisciplinary)
       for (let i = 0; i < syn.ginkgoMats.length; i++) {
-        syn.ginkgoMats[i].color.lerp(targets.ginkgoSprayColor, t);
+        const gmat = syn.ginkgoMats[i];
+        gmat.color.lerp(targets.ginkgoSprayColor, t);
+        gmat.emissive.lerp(targets.ginkgoEmissive, t);
+        gmat.emissiveIntensity = isSnap
+          ? state.targetGinkgoEmissiveInt
+          : lerpVal(gmat.emissiveIntensity, state.targetGinkgoEmissiveInt, t);
       }
       const showHeroGinkgo = s.ginkgoSprayScale > 0.2;
       for (let i = 0; i < syn.ginkgos.length; i++) {
@@ -1657,9 +1678,13 @@ window.SCU_LIGHTING = (function () {
           }
         }
       }
-      // Round 11: Real fan-leaf ginkgo seasonal color & winter bare-skeleton thinning
+      // Round 11 & 16: Real fan-leaf ginkgo seasonal pure-gold color, backlit glow & winter bare-skeleton thinning
       if (sa.ginkgo && sa.ginkgo.sprayMat) {
         sa.ginkgo.sprayMat.color.lerp(targets.ginkgoSprayColor, t);
+        sa.ginkgo.sprayMat.emissive.lerp(targets.ginkgoEmissive, t);
+        sa.ginkgo.sprayMat.emissiveIntensity = isSnap
+          ? state.targetGinkgoEmissiveInt
+          : lerpVal(sa.ginkgo.sprayMat.emissiveIntensity, state.targetGinkgoEmissiveInt, t);
         const gk = sa.ginkgo;
         const targetS = s.ginkgoSprayScale;
         if (gk.sprayIm && gk.sprayItems && (Math.abs(state.curGinkgoSprayScale - targetS) > 0.01 || isSnap)) {

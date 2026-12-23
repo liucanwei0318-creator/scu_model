@@ -92,6 +92,101 @@ window.SCU_UI_NAV = (function () {
   let dirButtons = [];
   let selectedLedgerId = null;
 
+  // Forza Horizon 4-style season-change cinematic overlay
+  let cinematicEl = null;
+  let cinematicTitleEl = null;
+  let cinematicSubEl = null;
+  let cinematicVerseEl = null;
+  let cinematicTimer = null;
+  const SEASON_CINEMATIC_MS = 2420;
+  const SEASON_META = {
+    spring: {
+      title: "春 · 樱落明远",
+      sub: "SPRING · BLOSSOM",
+      verse: "三月海棠染碧岸，落樱轻点明远波"
+    },
+    summer: {
+      title: "夏 · 荷风满塘",
+      sub: "SUMMER · LOTUS",
+      verse: "晴波漾绿盖，白鹭掠荷影"
+    },
+    autumn: {
+      title: "秋 · 金杏漫渠",
+      sub: "AUTUMN · GOLDEN GINKGO",
+      verse: "金风拂长渠，十里杏叶黄"
+    },
+    winter: {
+      title: "冬 · 瑞雪江安",
+      sub: "WINTER · SNOWFALL",
+      verse: "轻雪覆琉瓦，长桥静含霜"
+    }
+  };
+
+  function ensureSeasonCinematic() {
+    if (cinematicEl && cinematicEl.parentNode) return cinematicEl;
+    if (!document.body) return null;
+    const el = document.createElement("div");
+    el.id = "season-cinematic";
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = [
+      '<div class="sc-backdrop"></div>',
+      '<div class="sc-wipe"></div>',
+      '<div class="sc-glow"></div>',
+      '<div class="sc-streaks">',
+      '<span class="sc-streak sc-s1"></span>',
+      '<span class="sc-streak sc-s2"></span>',
+      '<span class="sc-streak sc-s3"></span>',
+      '<span class="sc-streak sc-s4"></span>',
+      '<span class="sc-streak sc-s5"></span>',
+      '<span class="sc-streak sc-s6"></span>',
+      '<span class="sc-streak sc-s7"></span>',
+      '<span class="sc-streak sc-s8"></span>',
+      '</div>',
+      '<div class="sc-bar sc-bar-top"></div>',
+      '<div class="sc-bar sc-bar-bottom"></div>',
+      '<div class="sc-stage">',
+      '<div class="sc-eyebrow">SCU JIANG\'AN · SEASON CHANGE</div>',
+      '<div class="sc-title"></div>',
+      '<div class="sc-horizon"></div>',
+      '<div class="sc-sub"></div>',
+      '<div class="sc-verse"></div>',
+      '</div>'
+    ].join("");
+    document.body.appendChild(el);
+    cinematicEl = el;
+    cinematicTitleEl = el.querySelector(".sc-title");
+    cinematicSubEl = el.querySelector(".sc-sub");
+    cinematicVerseEl = el.querySelector(".sc-verse");
+    return el;
+  }
+
+  function triggerSeasonCinematic(seasonId) {
+    const key = SEASON_META[seasonId] ? seasonId : "summer";
+    const meta = SEASON_META[key];
+    const el = ensureSeasonCinematic();
+    if (!el) return;
+
+    if (cinematicTimer) {
+      clearTimeout(cinematicTimer);
+      cinematicTimer = null;
+    }
+
+    el.classList.remove("is-playing");
+    el.setAttribute("data-season", key);
+    cinematicTitleEl.textContent = meta.title;
+    cinematicSubEl.textContent = meta.sub;
+    cinematicVerseEl.textContent = meta.verse;
+
+    // Force reflow so rapid consecutive clicks cleanly restart GPU animations from t=0
+    void el.offsetWidth;
+    el.classList.add("is-playing");
+
+    cinematicTimer = setTimeout(() => {
+      el.classList.remove("is-playing");
+      cinematicTimer = null;
+    }, SEASON_CINEMATIC_MS);
+  }
+
   function escapeHtml(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -366,6 +461,7 @@ window.SCU_UI_NAV = (function () {
     const seasonBtns = [];
     function applySeason(season, skipControllerCall) {
       const target = (season === "spring" || season === "autumn" || season === "winter") ? season : "summer";
+      const prevSeason = currentSeasonId;
       currentSeasonId = target;
       if (!skipControllerCall && lightingController && typeof lightingController.setSeason === "function") {
         lightingController.setSeason(target);
@@ -377,6 +473,9 @@ window.SCU_UI_NAV = (function () {
         b.setAttribute("aria-pressed", active ? "true" : "false");
       });
       updateEnvLabels();
+      if (!skipControllerCall && target !== prevSeason) {
+        triggerSeasonCinematic(target);
+      }
     }
     SEASONS.forEach(s => {
       const btn = document.createElement("button");
@@ -898,6 +997,7 @@ window.SCU_UI_NAV = (function () {
 
     controls.addEventListener("change", () => scheduleMapsSync());
     window.addEventListener("resize", handleResize);
+    ensureSeasonCinematic();
     return api;
   }
 
@@ -1099,6 +1199,6 @@ window.SCU_UI_NAV = (function () {
     updateProjectedPins();
   }
 
-  const api = { init, update };
+  const api = { init, update, triggerSeasonCinematic };
   return api;
 })();

@@ -101,10 +101,11 @@ function buildMigratedLOD3Heroes() {
   );
 
   // 5. 综合楼 B座与C座·逸夫教学楼 (js/lod3/comprehensive.js)
-  // Round 13: rotDeg 127° aligns with scu_index -18°+145°=127° and OSM 604461377; anchor (222,174) keeps 9.9m clearance from 行政楼
+  // Round 16: rotDeg -53° (+180° flip) so L-arms embrace 行政楼 (182.7, 236.0) from NE matching OSM 604461377,
+  // C座「逸夫教学楼」glass atrium/steps/canopy face SW (-0.80, +0.60) toward 行政楼/明远广场/南门 (plaza apron min dist 7.7m, building >10m)
   const compObj = buildComprehensiveBuildingLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    compObj, 222, 174, 127, 1.72,
+    compObj, 222, 174, -53, 1.72,
     "【LOD3 原版迁移】综合楼 B/C 座（逸夫教学楼）",
     "完整保留 scu_index 4 组悬挑百叶玻璃盒、蓝玻中庭与二层钢桁架雨篷，精准落位 OSM 综合楼轮廓并避让行政楼。"
   );

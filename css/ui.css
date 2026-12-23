@@ -658,3 +658,310 @@ body.maps-open .bottom-hud {
   .explorer-panel { top: 122px; max-height: calc(100vh - 224px); }
   .info-card { top: 122px; }
 }
+
+/* ============================================================================
+ * Forza Horizon 4-style Season-Change Cinematic Overlay (~2.4s, pure GPU)
+ * Strictly pointer-events: none; auto-resets via .is-playing toggle.
+ * ============================================================================ */
+#season-cinematic {
+  --sc-accent: #f5be18;
+  --sc-glow: rgba(245, 190, 24, 0.34);
+  --sc-wipe: rgba(245, 190, 24, 0.24);
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  visibility: hidden;
+  overflow: hidden;
+  user-select: none;
+}
+#season-cinematic[data-season="spring"] {
+  --sc-accent: #f29cb8;
+  --sc-glow: rgba(242, 156, 184, 0.34);
+  --sc-wipe: rgba(242, 156, 184, 0.22);
+}
+#season-cinematic[data-season="summer"] {
+  --sc-accent: #38b280;
+  --sc-glow: rgba(56, 178, 128, 0.32);
+  --sc-wipe: rgba(56, 178, 128, 0.22);
+}
+#season-cinematic[data-season="autumn"] {
+  --sc-accent: #f5be18;
+  --sc-glow: rgba(245, 190, 24, 0.38);
+  --sc-wipe: rgba(245, 190, 24, 0.24);
+}
+#season-cinematic[data-season="winter"] {
+  --sc-accent: #84b6f0;
+  --sc-glow: rgba(132, 182, 240, 0.34);
+  --sc-wipe: rgba(132, 182, 240, 0.22);
+}
+#season-cinematic.is-playing { visibility: visible; }
+
+/* Subtle vignette scrim so monumental typography pops over day/snow/night */
+.sc-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 54% at 50% 50%, rgba(10, 14, 22, 0.56) 0%, rgba(10, 14, 22, 0.24) 62%, rgba(10, 14, 22, 0.08) 100%);
+  opacity: 0;
+  will-change: opacity;
+}
+#season-cinematic.is-playing .sc-backdrop {
+  animation: scBackdrop 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Oblique diagonal light curtain sweep */
+.sc-wipe {
+  position: absolute;
+  top: -12vh;
+  bottom: -12vh;
+  left: -45vw;
+  width: 68vw;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    var(--sc-wipe) 44%,
+    rgba(255, 255, 255, 0.34) 50%,
+    var(--sc-wipe) 56%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-40vw, 0, 0) skewX(-18deg);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+#season-cinematic.is-playing .sc-wipe {
+  animation: scWipe 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Soft seasonal radial bloom */
+.sc-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, var(--sc-glow) 0%, rgba(0, 0, 0, 0) 56%);
+  opacity: 0;
+  transform: scale(0.84);
+  will-change: transform, opacity;
+}
+#season-cinematic.is-playing .sc-glow {
+  animation: scGlow 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Cinema letterbox bars (~6vh) */
+.sc-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6vh;
+  background: rgba(9, 13, 20, 0.94);
+  will-change: transform;
+}
+.sc-bar-top {
+  top: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  transform: translate3d(0, -100%, 0);
+}
+.sc-bar-bottom {
+  bottom: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  transform: translate3d(0, 100%, 0);
+}
+#season-cinematic.is-playing .sc-bar-top {
+  animation: scBarTop 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+#season-cinematic.is-playing .sc-bar-bottom {
+  animation: scBarBottom 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 8 lightweight drifting seasonal light/petal/snow streaks */
+.sc-streaks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sc-streak {
+  position: absolute;
+  left: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), var(--sc-accent), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0));
+  opacity: 0;
+  transform: translate3d(-32vw, 0, 0) rotate(-4deg);
+  will-change: transform, opacity;
+}
+.sc-s1 { top: 14%; width: 22vw; height: 1.5px; }
+.sc-s2 { top: 24%; width: 14vw; height: 2px; }
+.sc-s3 { top: 34%; width: 28vw; height: 1.5px; }
+.sc-s4 { top: 44%; width: 18vw; height: 2px; }
+.sc-s5 { top: 58%; width: 26vw; height: 1.5px; }
+.sc-s6 { top: 67%; width: 16vw; height: 2px; }
+.sc-s7 { top: 76%; width: 24vw; height: 1.5px; }
+.sc-s8 { top: 86%; width: 15vw; height: 1.5px; }
+
+#season-cinematic.is-playing .sc-s1 { animation: scStreak 1.15s cubic-bezier(0.2, 0.8, 0.3, 1) 0.04s forwards; }
+#season-cinematic.is-playing .sc-s2 { animation: scStreak 1.00s cubic-bezier(0.2, 0.8, 0.3, 1) 0.16s forwards; }
+#season-cinematic.is-playing .sc-s3 { animation: scStreak 1.25s cubic-bezier(0.2, 0.8, 0.3, 1) 0.08s forwards; }
+#season-cinematic.is-playing .sc-s4 { animation: scStreak 1.05s cubic-bezier(0.2, 0.8, 0.3, 1) 0.22s forwards; }
+#season-cinematic.is-playing .sc-s5 { animation: scStreak 1.18s cubic-bezier(0.2, 0.8, 0.3, 1) 0.12s forwards; }
+#season-cinematic.is-playing .sc-s6 { animation: scStreak 0.96s cubic-bezier(0.2, 0.8, 0.3, 1) 0.26s forwards; }
+#season-cinematic.is-playing .sc-s7 { animation: scStreak 1.22s cubic-bezier(0.2, 0.8, 0.3, 1) 0.10s forwards; }
+#season-cinematic.is-playing .sc-s8 { animation: scStreak 1.08s cubic-bezier(0.2, 0.8, 0.3, 1) 0.20s forwards; }
+
+/* Centered Monumental Horizon-style Typography */
+.sc-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 24px;
+}
+
+.sc-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  color: rgba(248, 250, 252, 0.82);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42);
+  will-change: transform, opacity;
+}
+#season-cinematic.is-playing .sc-eyebrow {
+  animation: scFadeSlideUp 2.25s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+}
+
+.sc-title {
+  font-family: var(--serif);
+  font-size: clamp(2.25rem, 5.2vw, 4.35rem);
+  font-weight: 600;
+  line-height: 1.12;
+  color: #f9fafb;
+  letter-spacing: 0.06em;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.48), 0 0 36px var(--sc-glow);
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.96);
+  will-change: transform, opacity, letter-spacing;
+}
+#season-cinematic.is-playing .sc-title {
+  animation: scTitle 2.30s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
+}
+
+/* Expanding horizontal horizon light beam */
+.sc-horizon {
+  width: min(360px, 56vw);
+  height: 2px;
+  margin: 18px 0 15px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, var(--sc-accent) 26%, #ffffff 50%, var(--sc-accent) 74%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+  box-shadow: 0 0 18px var(--sc-glow);
+  will-change: transform, opacity;
+}
+#season-cinematic.is-playing .sc-horizon {
+  animation: scHorizon 2.20s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+}
+
+.sc-sub {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.30em;
+  color: var(--sc-accent);
+  text-transform: uppercase;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  will-change: transform, opacity;
+}
+#season-cinematic.is-playing .sc-sub {
+  animation: scFadeSlideUp 2.15s cubic-bezier(0.22, 1, 0.36, 1) 0.20s forwards;
+}
+
+.sc-verse {
+  margin-top: 11px;
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  color: rgba(241, 245, 249, 0.88);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.52);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  will-change: transform, opacity;
+}
+#season-cinematic.is-playing .sc-verse {
+  animation: scFadeSlideUp 2.08s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
+}
+
+@keyframes scBackdrop {
+  0%   { opacity: 0; }
+  16%  { opacity: 1; }
+  74%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes scWipe {
+  0%   { transform: translate3d(-40vw, 0, 0) skewX(-18deg); opacity: 0; }
+  18%  { opacity: 0.92; }
+  72%  { opacity: 0.45; }
+  100% { transform: translate3d(175vw, 0, 0) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes scGlow {
+  0%   { opacity: 0; transform: scale(0.84); }
+  22%  { opacity: 1; transform: scale(1.0); }
+  72%  { opacity: 0.85; transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1.16); }
+}
+
+@keyframes scBarTop {
+  0%   { transform: translate3d(0, -100%, 0); }
+  15%  { transform: translate3d(0, 0, 0); }
+  76%  { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, -100%, 0); }
+}
+
+@keyframes scBarBottom {
+  0%   { transform: translate3d(0, 100%, 0); }
+  15%  { transform: translate3d(0, 0, 0); }
+  76%  { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, 100%, 0); }
+}
+
+@keyframes scStreak {
+  0%   { transform: translate3d(-32vw, 0, 0) rotate(-4deg); opacity: 0; }
+  20%  { opacity: 0.72; }
+  78%  { opacity: 0.36; }
+  100% { transform: translate3d(124vw, -38px, 0) rotate(-4deg); opacity: 0; }
+}
+
+@keyframes scTitle {
+  0%   { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.95); letter-spacing: 0.04em; }
+  22%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1.0); letter-spacing: 0.11em; }
+  74%  { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.015); letter-spacing: 0.15em; }
+  100% { opacity: 0; transform: translate3d(0, -14px, 0) scale(1.03); letter-spacing: 0.19em; }
+}
+
+@keyframes scHorizon {
+  0%   { opacity: 0; transform: scaleX(0); }
+  22%  { opacity: 1; transform: scaleX(1); }
+  74%  { opacity: 0.92; transform: scaleX(1.06); }
+  100% { opacity: 0; transform: scaleX(1.22); }
+}
+
+@keyframes scFadeSlideUp {
+  0%   { opacity: 0; transform: translate3d(0, 10px, 0); }
+  20%  { opacity: 1; transform: translate3d(0, 0, 0); }
+  74%  { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -8px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-wipe, .sc-streaks { display: none; }
+  #season-cinematic.is-playing .sc-title { letter-spacing: 0.10em; }
+}
