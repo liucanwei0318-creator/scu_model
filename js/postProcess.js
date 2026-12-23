@@ -1,6 +1,7 @@
 // Modern Three.js r170 HDR Post-Processing Pipeline:
 // RenderPass -> GTAOPass (Ground Truth AO) -> UnrealBloomPass (HDR threshold) -> OutputPass (AgX + sRGB) -> SMAAPass.
-// Exposes window.SCU_POST = { init, setQuality, getQuality, getConfig, resize, render, onPresetChange }.
+// In "fast" mode, bypasses EffectComposer directly to renderer.render() for cool, quiet integrated-GPU operation.
+// Exposes window.SCU_POST = { init, setQuality, getQuality, getConfig, resize, render, onPresetChange, updateForCamera }.
 window.SCU_POST = (function () {
   const QUALITY_PRESETS = {
     high: {
@@ -37,9 +38,10 @@ window.SCU_POST = (function () {
       gtaoEnabled: false,
       gtaoScale: 0.5,
       gtaoSamples: 4,
-      bloomEnabled: true,
+      bloomEnabled: false,
       smaaEnabled: false,
       reflectorEnabled: false,
+      bypassComposer: true,
       maxDynamicLamps: 6
     }
   };
@@ -54,8 +56,9 @@ window.SCU_POST = (function () {
   let bloomPass = null;
   let outputPass = null;
   let smaaPass = null;
-  let currentQuality = "high";
+  let currentQuality = "fast";
   let currentPreset = "day";
+  let lastCamDist = 0;
 
   const BLOOM_BY_PRESET = {
     day: { strength: 0.14, radius: 0.35, threshold: 1.25 },
@@ -140,13 +143,18 @@ window.SCU_POST = (function () {
     sceneRef = ctx.scene;
     cameraRef = ctx.camera;
     containerRef = ctx.container;
-    currentQuality = (ctx.initialQuality && QUALITY_PRESETS[ctx.initialQuality]) ? ctx.initialQuality : "high";
+    currentQuality = (ctx.initialQuality && QUALITY_PRESETS[ctx.initialQuality]) ? ctx.initialQuality : "fast";
     const cfg = QUALITY_PRESETS[currentQuality];
     const w = containerRef ? containerRef.clientWidth : window.innerWidth;
     const h = containerRef ? containerRef.clientHeight : window.innerHeight;
 
     if (window.EffectComposer && !THREE.EffectComposer) THREE.EffectComposer = window.EffectComposer;
-    buildComposer(w, h, cfg);
+    const dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap);
+    rendererRef.setPixelRatio(dpr);
+    rendererRef.setSize(w, h);
+    if (!cfg.bypassComposer) {
+      buildComposer(w, h, cfg);
+    }
     applySideEffects(cfg);
     return api;
   }
@@ -170,12 +178,16 @@ window.SCU_POST = (function () {
       const dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap);
       rendererRef.setPixelRatio(dpr);
       rendererRef.setSize(w, h);
+      if (!cfg.bypassComposer && !composer) {
+        buildComposer(w, h, cfg);
+      }
       if (composer) {
         composer.setPixelRatio(dpr);
         composer.setSize(w, h);
       }
       if (gtaoPass) {
-        gtaoPass.enabled = cfg.gtaoEnabled;
+        const allowGtao = lastCamDist > 0 ? (lastCamDist < 650) : true;
+        gtaoPass.enabled = cfg.gtaoEnabled && allowGtao;
         gtaoPass.setSize(Math.max(1, Math.floor(w * dpr * cfg.gtaoScale)), Math.max(1, Math.floor(h * dpr * cfg.gtaoScale)));
         gtaoPass.updateGtaoMaterial({ samples: cfg.gtaoSamples });
       }
@@ -189,6 +201,16 @@ window.SCU_POST = (function () {
     return cfg;
   }
 
+  function updateForCamera(camDist) {
+    lastCamDist = camDist;
+    if (!gtaoPass) return;
+    const cfg = QUALITY_PRESETS[currentQuality];
+    const nextEnabled = !!cfg.gtaoEnabled && (camDist < 650);
+    if (gtaoPass.enabled !== nextEnabled) {
+      gtaoPass.enabled = nextEnabled;
+    }
+  }
+
   function onPresetChange(presetName) {
     currentPreset = presetName;
     if (bloomPass) {
@@ -200,11 +222,12 @@ window.SCU_POST = (function () {
   }
 
   function resize(w, h) {
-    if (!composer || !rendererRef) return;
+    if (!rendererRef) return;
     const cfg = QUALITY_PRESETS[currentQuality];
     const dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap);
     rendererRef.setPixelRatio(dpr);
     rendererRef.setSize(w, h);
+    if (!composer) return;
     composer.setPixelRatio(dpr);
     composer.setSize(w, h);
     if (gtaoPass) {
@@ -216,7 +239,8 @@ window.SCU_POST = (function () {
   }
 
   function render() {
-    if (composer) {
+    const cfg = QUALITY_PRESETS[currentQuality];
+    if (composer && !cfg.bypassComposer) {
       composer.render();
     } else if (rendererRef && sceneRef && cameraRef) {
       rendererRef.render(sceneRef, cameraRef);
@@ -230,7 +254,8 @@ window.SCU_POST = (function () {
     getConfig: () => QUALITY_PRESETS[currentQuality],
     resize,
     render,
-    onPresetChange
+    onPresetChange,
+    updateForCamera
   };
   return api;
 })();

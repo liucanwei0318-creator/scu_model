@@ -139,7 +139,7 @@ window.SCU_WATER = (function () {
         "  vec3 bodyCol = mix(uDeepColor, uShallowColor, edgeT);",
         "",
         "  // HDR-safe planar Reflector sample with ripple distortion + pre-bloom clamp",
-        "  vec3 reflCol = mix(uDeepColor, uShallowColor, 0.45);",
+        "  vec3 reflCol = mix(uShallowColor * 1.25, uFogColor, 0.52);",
         "  if (uHasLiveReflect > 0.5) {",
         "    vec4 projUv = vUvRefl;",
         "    projUv.xy += N.xz * (0.31 * projUv.w);",
@@ -177,6 +177,8 @@ window.SCU_WATER = (function () {
         "  col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));",
         "",
         "  gl_FragColor = vec4(col, 1.0);",
+        "  #include <tonemapping_fragment>",
+        "  #include <colorspace_fragment>",
         "}"
       ].join("\n")
     };
@@ -378,6 +380,8 @@ window.SCU_WATER = (function () {
         "  col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));",
         "",
         "  gl_FragColor = vec4(col, 1.0);",
+        "  #include <tonemapping_fragment>",
+        "  #include <colorspace_fragment>",
         "}"
       ].join("\n")
     });

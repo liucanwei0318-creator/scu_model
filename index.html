@@ -174,8 +174,8 @@
       scene.background = new THREE.Color(0xbecad4);
       scene.fog = new THREE.FogExp2(0xbecad4, 0.00022);
 
-      // Tight near/far ratio (no logarithmicDepthBuffer) for clean GTAOPass & WebGL2 depth precision
-      const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 1.5, 5600);
+      // Dynamic camera.near scaling (2.5..45m) gives high 24-bit depth precision without logarithmicDepthBuffer Early-Z penalty
+      const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 2.5, 5600);
       camera.position.set(-480, 680, 920);
 
       const renderer = new THREE.WebGLRenderer({
@@ -233,7 +233,7 @@
         scene,
         camera,
         container,
-        initialQuality: (qParam === "balanced" || qParam === "fast" || qParam === "high") ? qParam : "high"
+        initialQuality: (qParam === "balanced" || qParam === "fast" || qParam === "high") ? qParam : "fast"
       });
 
       // Initialize lighting (r170 physical units + DynamicLampLightPool)
@@ -329,13 +329,35 @@
       if (scEl) scEl.classList.remove("is-playing");
 
       const clock = new THREE.Clock();
-      let fpsCap = 60;
+      let fpsCap = 30;
       let renderPaused = false;
       let lastFrameTime = 0;
+      let lastInteractionTs = performance.now();
       let rafId = 0;
       let fpsAccum = 0;
       let fpsFrames = 0;
       let measuredFps = 0;
+      const prevCamPos = camera.position.clone();
+      const prevTgtPos = controls.target.clone();
+
+      function notifyActivity() {
+        lastInteractionTs = performance.now();
+      }
+      window.addEventListener("pointerdown", notifyActivity, { passive: true });
+      window.addEventListener("pointermove", (e) => {
+        if (e.buttons > 0) notifyActivity();
+      }, { passive: true });
+      window.addEventListener("wheel", notifyActivity, { passive: true });
+      window.addEventListener("keydown", notifyActivity, { passive: true });
+      window.addEventListener("touchstart", notifyActivity, { passive: true });
+      window.addEventListener("click", notifyActivity, { passive: true });
+
+      const btnFpsEl = document.getElementById("btn-fps");
+      if (btnFpsEl) {
+        btnFpsEl.textContent = `${fpsCap}fps`;
+        btnFpsEl.classList.toggle("active", fpsCap >= 60);
+        btnFpsEl.setAttribute("aria-pressed", fpsCap >= 60 ? "true" : "false");
+      }
 
       window.SCU_RENDER_CTRL = {
         getFpsCap: () => fpsCap,
@@ -344,8 +366,10 @@
           const next = Number(v) >= 60 ? 60 : 30;
           fpsCap = next;
           lastFrameTime = 0;
+          notifyActivity();
           return fpsCap;
         },
+        notifyActivity,
         isPaused: () => renderPaused,
         requestShadowUpdate: () => {
           renderer.shadowMap.needsUpdate = true;
@@ -360,7 +384,12 @@
         }
         rafId = requestAnimationFrame(animate);
         const ts = typeof now === "number" ? now : performance.now();
-        const minInterval = 1000 / fpsCap - 1.5;
+        const camMoved =
+          camera.position.distanceToSquared(prevCamPos) > 0.01 ||
+          controls.target.distanceToSquared(prevTgtPos) > 0.01;
+        if (camMoved) lastInteractionTs = ts;
+        const isIdle = (ts - lastInteractionTs) > 2500 && !camMoved;
+        const minInterval = isIdle ? 98.5 : (1000 / fpsCap - 1.5);
         if (lastFrameTime > 0 && ts - lastFrameTime < minInterval) return;
         const frameMs = lastFrameTime > 0 ? (ts - lastFrameTime) : 16.7;
         lastFrameTime = ts;
@@ -376,6 +405,20 @@
         uiController.update(dt);
         lightingController.update(dt, elapsed);
         controls.update();
+
+        // Distance-adaptive camera.near eliminates zoomed-out Z-fighting flicker while keeping Early-Z
+        const camDist = camera.position.distanceTo(controls.target);
+        const targetNear = Math.max(2.5, Math.min(45.0, camDist * 0.025));
+        if (Math.abs(camera.near - targetNear) / camera.near > 0.04) {
+          camera.near = targetNear;
+          camera.updateProjectionMatrix();
+        }
+        if (postController && typeof postController.updateForCamera === "function") {
+          postController.updateForCamera(camDist);
+        }
+
+        prevCamPos.copy(camera.position);
+        prevTgtPos.copy(controls.target);
         postController.render();
       }
 
