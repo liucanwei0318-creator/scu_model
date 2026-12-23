@@ -70,7 +70,7 @@ window.SCU_LIGHTING = (function () {
             "if (uSnowCover > 0.005) {",
             "  float gkUp = smoothstep(0.45, 0.88, normalize(vGkWorldNormal).y);",
             "  float gkSnow = clamp(uSnowCover * gkUp * 0.85, 0.0, 0.88);",
-            "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.94, 0.98), gkSnow);",
+            "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.71, 0.77), gkSnow);",
             "}"
           ].join("\n")
         );
@@ -171,7 +171,7 @@ window.SCU_LIGHTING = (function () {
           if (!mat || patched.has(mat) || skipMatSet.has(mat)) continue;
           if (!mat.isMeshStandardMaterial) continue;
           const ud = mat.userData || {};
-          if (ud.__scuSnowPatched || ud.isLampGlobe || ud.isWindowEmissive || ud.isLightPool) continue;
+          if (ud.__scuSnowPatched || ud.isLampGlobe || ud.isWindowEmissive) continue;
           if (mat.transparent && typeof mat.opacity === "number" && mat.opacity < 0.85) continue;
           if (typeof THREE.BackSide !== "undefined" && mat.side === THREE.BackSide) continue;
           ud.__scuSnowPatched = true;
@@ -232,8 +232,8 @@ window.SCU_LIGHTING = (function () {
                   "  float scuN2 = scuSnowNoise(vSnowWorldPos.xz * 0.19 + vec2(13.7, -7.3));",
                   "  float scuDrift = clamp(0.62 + 0.34 * scuN1 + 0.22 * scuN2, 0.0, 1.15);",
                   "  scuSnowMask = clamp(uSnowCover * scuUp * scuDrift, 0.0, 0.94);",
-                  "  float scuSparkle = smoothstep(0.88, 0.99, scuSnowNoise(vSnowWorldPos.xz * 1.45 + vec2(uSnowTime * 0.18, -uSnowTime * 0.12))) * 0.06 * scuSnowMask;",
-                  "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.94, 0.98) + vec3(scuSparkle), scuSnowMask);",
+                  "  float scuSparkle = smoothstep(0.88, 0.99, scuSnowNoise(vSnowWorldPos.xz * 1.45 + vec2(uSnowTime * 0.18, -uSnowTime * 0.12))) * 0.04 * scuSnowMask;",
+                  "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.71, 0.77) + vec3(scuSparkle), scuSnowMask);",
                   "}"
                 ].join("\n")
               )
@@ -280,117 +280,117 @@ window.SCU_LIGHTING = (function () {
 
   const PRESETS = {
     day: {
-      bgColor: 0xcce2f5,
-      fogColor: 0xd4e5f4,
-      fogDensity: 0.00015,
-      exposure: 0.96,
-      skyTop: 0x3574b8,
-      skyMid: 0x7cb2df,
-      skyBottom: 0xe6f0fa,
-      sunColor: 0xfff3dc,
-      sunDirColor: 0xfff2d6,
+      bgColor: 0xbecad4,
+      fogColor: 0xbecad4,
+      fogDensity: 0.00022,
+      exposure: 1.02,
+      skyTop: 0x2b5280,
+      skyMid: 0x6e92b5,
+      skyBottom: 0xc4d2de,
+      sunColor: 0xfff0d8,
+      sunDirColor: 0xfff2dc,
       sunStrength: 0.56,
-      sunIntensity: 1.08,
+      sunIntensity: 2.85,
       shadowBias: -0.00034,
       shadowNormalBias: 0.09,
-      fillColor: 0xb6d4f2,
+      fillColor: 0x8eaac7,
       fillPos: [-780, 440, -680],
-      fillIntensity: 0.24,
-      hemiSky: 0xd4eaff,
-      hemiGround: 0x7e8f72,
-      hemiIntensity: 0.48,
-      ambientColor: 0xeef5fc,
-      ambientIntensity: 0.19,
+      fillIntensity: 0.35,
+      hemiSky: 0xa4c0dc,
+      hemiGround: 0x4c5446,
+      hemiIntensity: 0.62,
+      ambientColor: 0xd8e2ec,
+      ambientIntensity: 0.14,
       starIntensity: 0.0,
       dayFactor: 1.0,
-      emissiveScale: 0.45,
+      emissiveScale: 0.35,
       windowEmissive: 0.0,
-      lampEmissive: 0.08,
-      pointLightIntensity: 0.0,
-      lightPoolOpacity: 0.0,
-      lightPoolEmissive: 0.0,
+      lampEmissive: 0.06,
+      dynamicLampIntensity: 0.0,
+      waterLampStrength: 0.0,
+      waterSunSpec: 0.72,
       water: {
-        lake: { color: 0x2d6e84, roughness: 0.28, metalness: 0.14, envMapIntensity: 0.58, normalScale: 0.055 },
-        river: { color: 0x38798e, roughness: 0.30, metalness: 0.12, envMapIntensity: 0.52, normalScale: 0.065 },
-        canal: { color: 0x357e9d, roughness: 0.26, metalness: 0.16, envMapIntensity: 0.65, normalScale: 0.050 },
-        rim: { color: 0x857f74, roughness: 0.86 },
-        pool: { color: 0x36b2c9, roughness: 0.24, metalness: 0.12 }
+        lake: { color: 0x253e4a, roughness: 0.10, metalness: 0.06, envMapIntensity: 1.25, normalScale: 0.055 },
+        river: { color: 0x2a4552, roughness: 0.12, metalness: 0.06, envMapIntensity: 1.20, normalScale: 0.065 },
+        canal: { color: 0x274352, roughness: 0.10, metalness: 0.06, envMapIntensity: 1.35, normalScale: 0.050 },
+        rim: { color: 0x706c64, roughness: 0.88 },
+        pool: { color: 0x2e5e6b, roughness: 0.10, metalness: 0.08 }
       }
     },
     dusk: {
-      bgColor: 0xb77e78,
-      fogColor: 0xc88972,
-      fogDensity: 0.00027,
-      exposure: 1.02,
-      skyTop: 0x222d5e,
-      skyMid: 0x8f5378,
-      skyBottom: 0xf49352,
-      sunColor: 0xffa44c,
-      sunDirColor: 0xffc67c,
-      sunStrength: 0.96,
-      sunIntensity: 1.26,
+      bgColor: 0x624d4e,
+      fogColor: 0x866256,
+      fogDensity: 0.00032,
+      exposure: 0.98,
+      skyTop: 0x18223d,
+      skyMid: 0x4c5573,
+      skyBottom: 0xd18a5c,
+      sunColor: 0xffa860,
+      sunDirColor: 0xffbe78,
+      sunStrength: 0.88,
+      sunIntensity: 2.40,
       shadowBias: -0.00042,
       shadowNormalBias: 0.14,
-      fillColor: 0x6f73b0,
+      fillColor: 0x55648a,
       fillPos: [920, 460, -600],
-      fillIntensity: 0.34,
-      hemiSky: 0xa279a6,
-      hemiGround: 0x604a3e,
-      hemiIntensity: 0.48,
-      ambientColor: 0x584960,
-      ambientIntensity: 0.21,
+      fillIntensity: 0.28,
+      hemiSky: 0x6d7798,
+      hemiGround: 0x2b2421,
+      hemiIntensity: 0.42,
+      ambientColor: 0x302e3b,
+      ambientIntensity: 0.09,
       starIntensity: 0.24,
       dayFactor: 0.42,
-      emissiveScale: 1.30,
-      windowEmissive: 0.65,
-      lampEmissive: 1.15,
-      pointLightIntensity: 0.45,
-      lightPoolOpacity: 0.32,
-      lightPoolEmissive: 0.85,
+      emissiveScale: 1.35,
+      windowEmissive: 1.25,
+      lampEmissive: 2.35,
+      dynamicLampIntensity: 110.0,
+      waterLampStrength: 0.85,
+      waterSunSpec: 0.95,
       water: {
-        lake: { color: 0x334c66, roughness: 0.26, metalness: 0.18, envMapIntensity: 0.72, normalScale: 0.060 },
-        river: { color: 0x3c556e, roughness: 0.28, metalness: 0.15, envMapIntensity: 0.66, normalScale: 0.070 },
-        canal: { color: 0x3e5974, roughness: 0.24, metalness: 0.20, envMapIntensity: 0.78, normalScale: 0.055 },
-        rim: { color: 0x7c6f66, roughness: 0.86 },
-        pool: { color: 0x348ea8, roughness: 0.24, metalness: 0.14 }
+        lake: { color: 0x1f3142, roughness: 0.09, metalness: 0.06, envMapIntensity: 1.35, normalScale: 0.060 },
+        river: { color: 0x233748, roughness: 0.11, metalness: 0.06, envMapIntensity: 1.30, normalScale: 0.070 },
+        canal: { color: 0x213548, roughness: 0.09, metalness: 0.06, envMapIntensity: 1.40, normalScale: 0.055 },
+        rim: { color: 0x625a54, roughness: 0.88 },
+        pool: { color: 0x244958, roughness: 0.10, metalness: 0.08 }
       }
     },
     night: {
-      bgColor: 0x101c32,
-      fogColor: 0x132139,
-      fogDensity: 0.00023,
-      exposure: 0.88,
-      skyTop: 0x060d1c,
-      skyMid: 0x101f3b,
-      skyBottom: 0x223a60,
-      sunColor: 0x8db2e8,
-      sunDirColor: 0xb8d4fa,
-      sunStrength: 0.48,
-      sunIntensity: 0.36,
+      bgColor: 0x070d19,
+      fogColor: 0x091120,
+      fogDensity: 0.00032,
+      exposure: 0.94,
+      skyTop: 0x030710,
+      skyMid: 0x081224,
+      skyBottom: 0x112036,
+      sunColor: 0x7ea2d4,
+      sunDirColor: 0xa4c2ea,
+      sunStrength: 0.34,
+      sunIntensity: 0.34,
       shadowBias: -0.00034,
       shadowNormalBias: 0.10,
-      fillColor: 0x4b6a9e,
+      fillColor: 0x2d3e5e,
       fillPos: [-680, 420, 620],
-      fillIntensity: 0.18,
-      hemiSky: 0x33507d,
-      hemiGround: 0x1d2738,
-      hemiIntensity: 0.28,
-      ambientColor: 0x203456,
-      ambientIntensity: 0.17,
+      fillIntensity: 0.12,
+      hemiSky: 0x2c4470,
+      hemiGround: 0x141c2c,
+      hemiIntensity: 0.23,
+      ambientColor: 0x14223a,
+      ambientIntensity: 0.065,
       starIntensity: 1.0,
-      dayFactor: 0.05,
-      emissiveScale: 2.20,
-      windowEmissive: 1.45,
-      lampEmissive: 2.40,
-      pointLightIntensity: 1.25,
-      lightPoolOpacity: 0.62,
-      lightPoolEmissive: 1.45,
+      dayFactor: 0.04,
+      emissiveScale: 1.95,
+      windowEmissive: 1.65,
+      lampEmissive: 3.40,
+      dynamicLampIntensity: 210.0,
+      waterLampStrength: 1.45,
+      waterSunSpec: 0.28,
       water: {
-        lake: { color: 0x1b3c5e, roughness: 0.28, metalness: 0.16, envMapIntensity: 0.55, normalScale: 0.045 },
-        river: { color: 0x204264, roughness: 0.30, metalness: 0.14, envMapIntensity: 0.50, normalScale: 0.052 },
-        canal: { color: 0x214c74, roughness: 0.26, metalness: 0.18, envMapIntensity: 0.60, normalScale: 0.040 },
-        rim: { color: 0x5c6473, roughness: 0.86 },
-        pool: { color: 0x1f5f7a, roughness: 0.26, metalness: 0.14 }
+        lake: { color: 0x0c1724, roughness: 0.10, metalness: 0.06, envMapIntensity: 0.92, normalScale: 0.045 },
+        river: { color: 0x0e1a28, roughness: 0.12, metalness: 0.06, envMapIntensity: 0.88, normalScale: 0.052 },
+        canal: { color: 0x0d1928, roughness: 0.10, metalness: 0.06, envMapIntensity: 0.98, normalScale: 0.040 },
+        rim: { color: 0x424a56, roughness: 0.88 },
+        pool: { color: 0x122a38, roughness: 0.12, metalness: 0.08 }
       }
     }
   };
@@ -403,45 +403,45 @@ window.SCU_LIGHTING = (function () {
       turbidity: 2.4,
       rayleigh: 1.05,
       mie: 0.88,
-      sunTempTint: 0xfff5e4,
+      sunTempTint: 0xfff3de,
       windSpeed: 1.05,
       windDir: [3.2, -3.4, 1.4],
       waterSpeedMult: 1.0,
       waterRoughShift: 0.0,
       snowAmount: 0.0,
       canopyScale: { foliage: 1.0, ginkgo: 0.94, cherry: 1.06 },
-      groundColor: 0xadc996,
-      parkColor: 0x76aa59,
-      hillTint: 0xc2d8a8,
+      groundColor: 0x9ab384,
+      parkColor: 0x527344,
+      hillTint: 0xb0c29e,
       exposureOffset: 0.0,
-      fogDensityMult: 1.05,
-      fogTint: 0xdfe9e8,
-      fogTintMix: 0.12,
-      waterTint: 0xb6dbe2,
-      waterTintMix: 0.22,
-      foliage: [0x4c8a42, 0x5ea04f, 0x3f7837, 0xebb2c5],
-      ginkgo: [0x7eb050, 0x8fc05b],
-      ginkgoSprayColor: 0x8ec050,
+      fogDensityMult: 1.12,
+      fogTint: 0xc4d0cc,
+      fogTintMix: 0.18,
+      waterTint: 0x9ab8c0,
+      waterTintMix: 0.18,
+      foliage: [0x456b3c, 0x527a46, 0x3a5c33, 0xc99ca8],
+      ginkgo: [0x6d944a, 0x7ca355],
+      ginkgoSprayColor: 0x789e4e,
       ginkgoEmissive: 0x000000,
       ginkgoEmissiveInt: 0.0,
       ginkgoSprayScale: 0.90,
       ginkgoActiveShed: false,
-      willowColor: 0x7ab858,
-      cedarColor: 0x2d5a35,
-      plumColor: 0x733242,
-      shrubRed: 0x7e2e36,
-      shrubGold: 0xaac046,
-      shrubGreen: 0x356430,
+      willowColor: 0xc5d8b2,
+      cedarColor: 0xc0ceb8,
+      plumColor: 0x693a46,
+      shrubRed: 0x6f353b,
+      shrubGold: 0x8f9c46,
+      shrubGreen: 0x35502d,
       flowersVisible: true,
       fallenOpacity: 0.0,
       lotus: {
-        padVisible: true, padScale: 0.64, padColor: 0x9cd486,
+        padVisible: true, padScale: 0.64, padColor: 0x84a874,
         stemVisible: true, pinkVisible: false, whiteVisible: false,
-        budVisible: true, podVisible: false, podColor: 0x7c9648,
-        reedStalk: 0x6f9e52, reedPlume: 0xdccfb4
+        budVisible: true, podVisible: false, podColor: 0x6b7d46,
+        reedStalk: 0x5c7d48, reedPlume: 0xc4b8a0
       },
       p3d: {
-        color: 0xf4b2c8, emissive: 0x2a0f18, emissiveInt: 0.08,
+        color: 0xd9a8b8, emissive: 0x2a0f18, emissiveInt: 0.06,
         scale: [0.95, 0.95, 1.05], dayVisible: true, nightVisible: true,
         speedY: -3.2, driftX: 3.1, driftZ: 1.4, spinMult: 1.15
       }
@@ -453,45 +453,45 @@ window.SCU_LIGHTING = (function () {
       turbidity: 2.8,
       rayleigh: 1.15,
       mie: 0.95,
-      sunTempTint: 0xfffaf0,
+      sunTempTint: 0xfff7ea,
       windSpeed: 0.72,
       windDir: [1.5, 0.9, 1.1],
       waterSpeedMult: 0.85,
-      waterRoughShift: -0.02,
+      waterRoughShift: -0.01,
       snowAmount: 0.0,
       canopyScale: { foliage: 1.0, ginkgo: 1.0, cherry: 1.0 },
-      groundColor: 0xffffff,
-      parkColor: 0x628c4a,
+      groundColor: 0x8ea67c,
+      parkColor: 0x4b683e,
       hillTint: 0xffffff,
       exposureOffset: 0.0,
       fogDensityMult: 1.0,
-      fogTint: 0xd4e5f4,
+      fogTint: 0xbecad4,
       fogTintMix: 0.0,
       waterTint: 0xffffff,
       waterTintMix: 0.0,
-      foliage: [0x336629, 0x3f7a31, 0x2b5723, 0x4f8a39],
-      ginkgo: [0xc9a82b, 0xdfb834],
-      ginkgoSprayColor: 0x5da246,
+      foliage: [0x364d2f, 0x425c38, 0x2c4027, 0x4d663e],
+      ginkgo: [0x8b8a42, 0x99984c],
+      ginkgoSprayColor: 0x4d733c,
       ginkgoEmissive: 0x000000,
       ginkgoEmissiveInt: 0.0,
       ginkgoSprayScale: 1.0,
       ginkgoActiveShed: false,
-      willowColor: 0x679a4e,
-      cedarColor: 0x264d2f,
-      plumColor: 0x6b2f3d,
-      shrubRed: 0x742a32,
-      shrubGold: 0x9eb242,
-      shrubGreen: 0x2f5a2b,
+      willowColor: 0xb8c8a8,
+      cedarColor: 0xb8c8b0,
+      plumColor: 0x5f343d,
+      shrubRed: 0x693137,
+      shrubGold: 0x829140,
+      shrubGreen: 0x2f4828,
       flowersVisible: true,
       fallenOpacity: 0.0,
       lotus: {
         padVisible: true, padScale: 1.0, padColor: 0xffffff,
         stemVisible: true, pinkVisible: true, whiteVisible: true,
-        budVisible: true, podVisible: true, podColor: 0x7e8a42,
-        reedStalk: 0x5c7f43, reedPlume: 0xd9cbb0
+        budVisible: true, podVisible: true, podColor: 0x6d7840,
+        reedStalk: 0x526b3e, reedPlume: 0xc2b69e
       },
       p3d: {
-        color: 0xf7e08a, emissive: 0xffcf5a, emissiveInt: 0.0, nightEmissiveInt: 1.85,
+        color: 0xdcb862, emissive: 0xd9a848, emissiveInt: 0.0, nightEmissiveInt: 1.45,
         scale: [0.42, 0.42, 0.42], nightScale: [0.72, 0.72, 0.72], dayVisible: true, nightVisible: true,
         speedY: 0.9, driftX: 1.3, driftZ: 0.9, spinMult: 0.55
       }
@@ -503,45 +503,45 @@ window.SCU_LIGHTING = (function () {
       turbidity: 2.6,
       rayleigh: 0.96,
       mie: 1.18,
-      sunTempTint: 0xffdfa8,
+      sunTempTint: 0xffd9a3,
       windSpeed: 1.25,
       windDir: [3.8, -4.2, -1.6],
       waterSpeedMult: 1.18,
-      waterRoughShift: 0.02,
+      waterRoughShift: 0.01,
       snowAmount: 0.0,
       canopyScale: { foliage: 0.94, ginkgo: 0.98, cherry: 0.90 },
-      groundColor: 0xdcc492,
-      parkColor: 0x8f8a4c,
-      hillTint: 0xd6c08c,
-      exposureOffset: 0.01,
-      fogDensityMult: 1.12,
-      fogTint: 0xe3cfb2,
-      fogTintMix: 0.16,
-      waterTint: 0x9eb6be,
-      waterTintMix: 0.18,
-      foliage: [0x5d8236, 0xe6a825, 0xd97a28, 0xf2be32],
-      ginkgo: [0xf5cb24, 0xffdc3c],
-      ginkgoSprayColor: 0xffd21e,
-      ginkgoEmissive: 0x7a4f00,
-      ginkgoEmissiveInt: 0.28,
+      groundColor: 0x9fa374,
+      parkColor: 0x626c42,
+      hillTint: 0xc0ae82,
+      exposureOffset: -0.02,
+      fogDensityMult: 1.18,
+      fogTint: 0xcab89e,
+      fogTintMix: 0.22,
+      waterTint: 0x8ea2aa,
+      waterTintMix: 0.16,
+      foliage: [0x596e3c, 0xcaa03b, 0xb56d34, 0xd6ad48],
+      ginkgo: [0xcaa03b, 0xd6ad48],
+      ginkgoSprayColor: 0xcfa43e,
+      ginkgoEmissive: 0x000000,
+      ginkgoEmissiveInt: 0.0,
       ginkgoSprayScale: 1.0,
       ginkgoActiveShed: true,
-      willowColor: 0xa89b44,
-      cedarColor: 0x2e4a2f,
-      plumColor: 0x6d3330,
-      shrubRed: 0x7c332d,
-      shrubGold: 0xb59c38,
-      shrubGreen: 0x3d552c,
+      willowColor: 0xd4c486,
+      cedarColor: 0xb8c4a8,
+      plumColor: 0x623632,
+      shrubRed: 0x6e3630,
+      shrubGold: 0x9e8b3c,
+      shrubGreen: 0x3b4d2b,
       flowersVisible: true,
-      fallenOpacity: 0.96,
+      fallenOpacity: 0.94,
       lotus: {
-        padVisible: true, padScale: 0.88, padColor: 0xc2b06a,
+        padVisible: true, padScale: 0.88, padColor: 0xa89862,
         stemVisible: true, pinkVisible: false, whiteVisible: false,
-        budVisible: false, podVisible: true, podColor: 0x8a6d36,
-        reedStalk: 0x94824a, reedPlume: 0xdcc89b
+        budVisible: false, podVisible: true, podColor: 0x786036,
+        reedStalk: 0x827446, reedPlume: 0xc2b28c
       },
       p3d: {
-        color: 0xebb836, emissive: 0x332005, emissiveInt: 0.05,
+        color: 0xcfa43e, emissive: 0x000000, emissiveInt: 0.0,
         scale: [1.18, 1.05, 1.18], dayVisible: true, nightVisible: true,
         speedY: -4.1, driftX: 3.6, driftZ: -1.5, spinMult: 1.45
       }
@@ -553,45 +553,45 @@ window.SCU_LIGHTING = (function () {
       turbidity: 1.9,
       rayleigh: 1.12,
       mie: 0.65,
-      sunTempTint: 0xeaf2ff,
+      sunTempTint: 0xdce8f8,
       windSpeed: 1.45,
       windDir: [2.2, -5.6, 1.8],
       waterSpeedMult: 1.32,
-      waterRoughShift: 0.06,
+      waterRoughShift: 0.03,
       snowAmount: 1.0,
       canopyScale: { foliage: 0.68, ginkgo: 0.58, cherry: 0.60 }, // Deciduous thinning; cedars stay 1.0!
-      groundColor: 0xd8dfe8,
-      parkColor: 0xbcc7d4,
-      hillTint: 0xbec8d6,
-      exposureOffset: -0.04,
-      fogDensityMult: 1.32,
-      fogTint: 0xd3dce8,
-      fogTintMix: 0.24,
-      waterTint: 0x8ea6bd,
-      waterTintMix: 0.28,
-      foliage: [0x8d9e9b, 0x9eb0b0, 0x738485, 0xc4cfd9],
-      ginkgo: [0xadb6be, 0xbcc4cc],
-      ginkgoSprayColor: 0x9aa4ad,
+      groundColor: 0xb0bcc0,
+      parkColor: 0x94a2a8,
+      hillTint: 0xb0bac8,
+      exposureOffset: -0.05,
+      fogDensityMult: 1.35,
+      fogTint: 0xaebac8,
+      fogTintMix: 0.28,
+      waterTint: 0x7f95a8,
+      waterTintMix: 0.24,
+      foliage: [0x768584, 0x849494, 0x617072, 0xa8b4be],
+      ginkgo: [0x99a2aa, 0xa6afb8],
+      ginkgoSprayColor: 0x8d979f,
       ginkgoEmissive: 0x000000,
       ginkgoEmissiveInt: 0.0,
       ginkgoSprayScale: 0.12,
       ginkgoActiveShed: false,
-      willowColor: 0x8d9c96,
-      cedarColor: 0x264d2f,    // Evergreen conifers remain rich dark green!
-      plumColor: 0x7d6b74,
-      shrubRed: 0x826f73,
-      shrubGold: 0xa2a594,
-      shrubGreen: 0x5a6e65,
+      willowColor: 0xaab4b0,
+      cedarColor: 0xb0beb0,    // Evergreen conifers remain rich dark green!
+      plumColor: 0x6e5f66,
+      shrubRed: 0x736366,
+      shrubGold: 0x909384,
+      shrubGreen: 0x50625a,
       flowersVisible: false,
       fallenOpacity: 0.0,
       lotus: {
-        padVisible: false, padScale: 0.5, padColor: 0x6f685a,
+        padVisible: false, padScale: 0.5, padColor: 0x645e52,
         stemVisible: true, pinkVisible: false, whiteVisible: false,
-        budVisible: false, podVisible: true, podColor: 0x5c4c3c,
-        reedStalk: 0x8d8676, reedPlume: 0xcbc7bc
+        budVisible: false, podVisible: true, podColor: 0x524538,
+        reedStalk: 0x7d776a, reedPlume: 0xb5b1a8
       },
       p3d: {
-        color: 0xf2f6fb, emissive: 0x263242, emissiveInt: 0.14,
+        color: 0xd8e0e8, emissive: 0x1c2633, emissiveInt: 0.10,
         scale: [0.85, 0.85, 0.85], dayVisible: true, nightVisible: true,
         speedY: -5.6, driftX: 2.0, driftZ: 1.5, spinMult: 0.95
       }
@@ -665,7 +665,6 @@ window.SCU_LIGHTING = (function () {
     emissiveCache: [],
     windowEmissiveCache: [],
     lampGlobeCache: [],
-    nightPointLights: [],
     transitioning: false,
     targetPreset: PRESETS.day,
     targetSeason: SEASONS.summer,
@@ -703,43 +702,61 @@ window.SCU_LIGHTING = (function () {
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(28, 24);
     t.anisotropy = 4;
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
 
-  function makeSkyCubeEnv(topHex, midHex, horizHex, groundTop, groundBot, orbColor, orbAlpha) {
+  function makeSkyCubeEnv(topHex, midHex, horizHex, groundTop, groundBot, orbColor, orbAlpha, size) {
+    const sz = size || 256;
     const mk = fn => {
       const c = document.createElement("canvas");
-      c.width = 64; c.height = 64;
+      c.width = sz; c.height = sz;
       fn(c.getContext("2d"));
       return c;
     };
     const side = withOrb => mk(ctx => {
-      const g = ctx.createLinearGradient(0, 0, 0, 64);
+      const g = ctx.createLinearGradient(0, 0, 0, sz);
       g.addColorStop(0.0, topHex);
       g.addColorStop(0.32, midHex);
       g.addColorStop(0.50, horizHex);
       g.addColorStop(0.58, groundTop);
       g.addColorStop(1.0, groundBot);
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 64, 64);
+      ctx.fillRect(0, 0, sz, sz);
+      // Soft procedural cloud wisps in upper sky band so PMREM & water reflections match sky dome
+      const isNightEnv = topHex === "#03070e" || topHex === "#030710";
+      ctx.save();
+      const cloudCol = isNightEnv ? "rgba(42,60,92,0.12)" : (horizHex === "#d18a5c" ? "rgba(255,186,132,0.18)" : "rgba(240,245,252,0.20)");
+      ctx.fillStyle = cloudCol;
+      const wisps = [
+        [0.18, 0.24, 0.26, 0.045], [0.58, 0.18, 0.30, 0.05], [0.80, 0.32, 0.22, 0.036],
+        [0.34, 0.36, 0.28, 0.038], [0.68, 0.39, 0.19, 0.028]
+      ];
+      for (let wi = 0; wi < wisps.length; wi++) {
+        const [wx, wy, rx, ry] = wisps[wi];
+        ctx.beginPath();
+        ctx.ellipse(wx * sz, wy * sz, rx * sz, ry * sz, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
       if (withOrb && orbAlpha > 0) {
-        const rg = ctx.createRadialGradient(32, 26, 2, 32, 26, 26);
+        const rg = ctx.createRadialGradient(sz * 0.5, sz * 0.40, sz * 0.03, sz * 0.5, sz * 0.40, sz * 0.42);
         rg.addColorStop(0, orbColor);
         rg.addColorStop(1, "rgba(0,0,0,0)");
         ctx.save();
         ctx.globalAlpha = orbAlpha;
         ctx.fillStyle = rg;
-        ctx.fillRect(0, 0, 64, 64);
+        ctx.fillRect(0, 0, sz, sz);
         ctx.restore();
       }
     });
     const cube = new THREE.CubeTexture([
       side(false), side(true),
-      mk(ctx => { ctx.fillStyle = topHex; ctx.fillRect(0, 0, 64, 64); }),
-      mk(ctx => { ctx.fillStyle = groundBot; ctx.fillRect(0, 0, 64, 64); }),
+      mk(ctx => { ctx.fillStyle = topHex; ctx.fillRect(0, 0, sz, sz); }),
+      mk(ctx => { ctx.fillStyle = groundBot; ctx.fillRect(0, 0, sz, sz); }),
       side(false), side(true)
     ]);
+    cube.colorSpace = THREE.SRGBColorSpace;
     cube.needsUpdate = true;
     return cube;
   }
@@ -759,7 +776,6 @@ window.SCU_LIGHTING = (function () {
           const mat = mats[m];
           if (!mat || seen.has(mat)) continue;
           const ud = mat.userData || {};
-          if (ud.isLightPool) continue;
           if (ud.isLampGlobe) {
             seen.add(mat);
             lampMats.push(mat);
@@ -1007,30 +1023,80 @@ window.SCU_LIGHTING = (function () {
     };
   }
 
+  function bakePmremEnv(renderer, topHex, midHex, horizHex, groundTop, groundBot, orbColor, orbAlpha) {
+    const cube = makeSkyCubeEnv(topHex, midHex, horizHex, groundTop, groundBot, orbColor, orbAlpha, 256);
+    if (!renderer || typeof THREE.PMREMGenerator !== "function") return cube;
+    let pmrem = null;
+    try {
+      pmrem = new THREE.PMREMGenerator(renderer);
+      if (typeof pmrem.compileCubemapShader === "function") pmrem.compileCubemapShader();
+      const rt = pmrem.fromCubemap(cube);
+      cube.dispose();
+      pmrem.dispose();
+      return (rt && rt.texture) ? rt.texture : cube;
+    } catch (e) {
+      if (pmrem) pmrem.dispose();
+      return cube;
+    }
+  }
+
+  function clearLegacySharedEnv(groups) {
+    const legacyEnv = (window.SCU_UTILS && window.SCU_UTILS.SHARED_SKY_ENV) || window.SHARED_SKY_ENV;
+    if (!legacyEnv) return;
+    for (let i = 0; i < groups.length; i++) {
+      const grp = groups[i];
+      if (!grp) continue;
+      grp.traverse(obj => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (let m = 0; m < mats.length; m++) {
+          const mat = mats[m];
+          if (mat && mat.envMap === legacyEnv) {
+            mat.envMap = null;
+            mat.needsUpdate = true;
+          }
+        }
+      });
+    }
+  }
+
   function init(ctx) {
     state.scene = ctx.scene;
     state.renderer = ctx.renderer;
+    state.camera = ctx.camera || null;
     state.infra = ctx.infra;
     state.osmBuildingsGroup = ctx.osmBuildingsGroup;
     state.heroesGroup = ctx.heroesGroup;
+    state.maxDynamicLamps = 10;
+    state.lastLampCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+    state.activeLampPosList = [];
+    state.lampCandidateIdx = [];
 
     if (state.infra && state.infra.seasonalAssets && state.infra.seasonalAssets.groundMat) {
       state.baseGroundTex = state.infra.seasonalAssets.groundMat.map;
       state.snowGroundTex = makeSnowGroundTex();
     }
 
-    state.envMaps.day = (window.SCU_UTILS && window.SCU_UTILS.SHARED_SKY_ENV) || makeSkyCubeEnv(
-      "#3470a8", "#8ec0e6", "#e4f0fa", "#7b8a72", "#414e48", "#fff5df", 0.9
+    state.envMaps.day = bakePmremEnv(
+      state.renderer, "#2b5280", "#6e92b5", "#c4d2de", "#4c5446", "#333930", "#fff0d8", 0.78
     );
-    state.envMaps.dusk = makeSkyCubeEnv(
-      "#283466", "#9a5d7f", "#f29a5e", "#5b4844", "#2f262c", "#ffd28a", 0.55
+    state.envMaps.dusk = bakePmremEnv(
+      state.renderer, "#18223d", "#4c5573", "#d18a5c", "#2b2421", "#1a1514", "#ffbe78", 0.72
     );
-    state.envMaps.night = makeSkyCubeEnv(
-      "#091224", "#152645", "#294169", "#182130", "#0e1522", "#a8c6f2", 0.32
+    // Darker night PMREM (~55% dimmed) so unlit plaza tiles & asphalt stay genuinely dark
+    state.envMaps.night = bakePmremEnv(
+      state.renderer, "#03070e", "#08101f", "#101b2e", "#0a0f18", "#05080f", "#7a98c4", 0.22
     );
 
-    // Physical Rayleigh + Mie Atmospheric Scattering Sky Dome (logDepthBuf compatible)
-    const skyGeo = new THREE.SphereGeometry(4200, 40, 24);
+    clearLegacySharedEnv([
+      state.heroesGroup,
+      state.osmBuildingsGroup,
+      state.infra && state.infra.waterGroup,
+      state.infra && state.infra.sportsGroup
+    ]);
+
+    // Physical Rayleigh + Mie Atmospheric Scattering Sky Dome (radius 3200 fits well inside far=4200!)
+    const skyGeo = new THREE.SphereGeometry(3200, 40, 24);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -1081,6 +1147,27 @@ window.SCU_LIGHTING = (function () {
         "  p += dot(p, p + 45.32);",
         "  return fract(p.x * p.y);",
         "}",
+        "float valueNoise(vec2 p) {",
+        "  vec2 i = floor(p);",
+        "  vec2 f = fract(p);",
+        "  f = f * f * (3.0 - 2.0 * f);",
+        "  float a = hash21(i);",
+        "  float b = hash21(i + vec2(1.0, 0.0));",
+        "  float c = hash21(i + vec2(0.0, 1.0));",
+        "  float d = hash21(i + vec2(1.0, 1.0));",
+        "  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);",
+        "}",
+        "float fbmClouds(vec2 p) {",
+        "  float v = 0.0;",
+        "  float a = 0.50;",
+        "  mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);",
+        "  for (int i = 0; i < 4; i++) {",
+        "    v += a * valueNoise(p);",
+        "    p = rot * p * 2.03 + vec2(1.7, 9.2);",
+        "    a *= 0.50;",
+        "  }",
+        "  return v;",
+        "}",
         "void main() {",
         "  vec3 d = normalize(vDir);",
         "  vec3 sd = normalize(sunDir);",
@@ -1106,6 +1193,30 @@ window.SCU_LIGHTING = (function () {
         "  float mieGlow = min(miePhase * 0.14, 1.2) * uMie * (0.45 + 0.22 * uTurbidity) * sunStrength;",
         "  float disk = smoothstep(0.9986, 0.9994, max(cosTheta, 0.0)) * 1.15 * sunStrength;",
         "  col += sunColor * (mieGlow + disk) * horizonMask;",
+        "  // Restrained multi-layer procedural FBM clouds (altocumulus + wispy cirrus)",
+        "  if (d.y > 0.025) {",
+        "    float cFade = smoothstep(0.03, 0.24, d.y) * (1.0 - smoothstep(0.90, 1.0, d.y) * 0.18);",
+        "    vec2 cuv = d.xz / (d.y + 0.18) * 1.45 + vec2(uTime * 0.004, -uTime * 0.0025);",
+        "    float nAlto = fbmClouds(cuv);",
+        "    float nCirrus = fbmClouds(cuv * vec2(2.4, 0.95) + vec2(7.3, -4.1) + vec2(uTime * 0.002, 0.0));",
+        "    float cAlto = smoothstep(0.41, 0.72, nAlto) * 0.74;",
+        "    float cCirrus = smoothstep(0.52, 0.80, nCirrus) * 0.38;",
+        "    float cDensity = clamp(cAlto + cCirrus * (1.0 - cAlto * 0.55), 0.0, 0.78) * cFade;",
+        "    float sunCatch = smoothstep(-0.15, 0.85, cosTheta);",
+        "    // Sample slightly toward sun for soft underside shading",
+        "    float nShade = fbmClouds(cuv + sd.xz * 0.08);",
+        "    float lit = clamp(0.58 + (nAlto - nShade) * 2.5, 0.22, 1.0);",
+        "    vec3 dayCloud = mix(midColor * 1.12, vec3(0.95, 0.96, 0.99), 0.76 * lit);",
+        "    vec3 duskCloudBase = mix(midColor * 0.88, vec3(0.36, 0.33, 0.44), 0.45);",
+        "    vec3 duskCloudLit = mix(duskCloudBase, sunColor * 1.14, clamp(0.28 + 0.68 * sunCatch * lit, 0.0, 1.0));",
+        "    vec3 nightCloud = mix(midColor, topColor, 0.40) * 1.25;",
+        "    float duskW = clamp(1.0 - abs(uDayFactor - 0.42) * 2.8, 0.0, 1.0);",
+        "    float dayW = smoothstep(0.45, 0.85, uDayFactor);",
+        "    vec3 cCol = mix(nightCloud, duskCloudLit, duskW);",
+        "    cCol = mix(cCol, dayCloud, dayW);",
+        "    float nightAlphaScale = mix(0.20, 0.78, smoothstep(0.06, 0.36, uDayFactor));",
+        "    col = mix(col, cCol, cDensity * nightAlphaScale);",
+        "  }",
         "  // Atmospheric turbidity horizon haze band",
         "  float band = pow(max(1.0 - min(abs(d.y), 1.0), 0.0001), 6.2) * (0.10 + 0.03 * uTurbidity);",
         "  col = mix(col, bottomColor, min(band, 0.42));",
@@ -1169,28 +1280,91 @@ window.SCU_LIGHTING = (function () {
     state.fill = fill;
     state.scene.add(fill);
 
-    const poolDefs = [
-      { pos: [-95.8, 18, -10], color: 0xffcf86, dist: 175, decay: 1.6 },  // Library plaza
-      { pos: [-252, 16, 127], color: 0xffd28c, dist: 185, decay: 1.6 },   // Long Bridge
-      { pos: [-158, 18, 146], color: 0xffca7a, dist: 170, decay: 1.6 },   // Waterfront Aud / T1
-      { pos: [304, 18, -224], color: 0xffd38e, dist: 215, decay: 1.5 },   // Axial Canal
-      { pos: [601, 20, -443], color: 0xffcf86, dist: 175, decay: 1.6 },   // East Gate
-      { pos: [214, 18, 294], color: 0xffcf86, dist: 165, decay: 1.6 },    // South Gate
-      { pos: [-505, 16, 192], color: 0xffcf86, dist: 185, decay: 1.6 },   // Youth Plaza
-      { pos: [-710, 16, 295], color: 0xffd28c, dist: 195, decay: 1.55 },  // i创街 mid
-      { pos: [-720, 18, 460], color: 0xffc97e, dist: 210, decay: 1.55 },  // West South Dorms
-      { pos: [-840, 18, 80], color: 0xffc97e, dist: 215, decay: 1.55 },   // West North Dorms
-      { pos: [190, 22, -560], color: 0xffcf86, dist: 225, decay: 1.55 },  // East Dorms & Dining
-      { pos: [180, 18, -280], color: 0xffd188, dist: 215, decay: 1.55 }   // Liberal Arts / Academic Core
-    ];
-    state.nightPointLights = poolDefs.map(def => {
-      const pl = new THREE.PointLight(def.color, 0.0, def.dist, def.decay);
-      pl.position.set(def.pos[0], def.pos[1], def.pos[2]);
+    // DynamicLampLightPool: 10 real physical PointLights (decay: 2) snapped to the nearest streetlamps
+    state.dynamicLampLights = [];
+    for (let i = 0; i < 10; i++) {
+      const pl = new THREE.PointLight(0xffb860, 0.0, 42, 2.0);
+      pl.position.set(0, -100, 0);
       pl.castShadow = false;
       pl.visible = false;
       state.scene.add(pl);
-      return pl;
-    });
+      state.dynamicLampLights.push(pl);
+    }
+    state.lampPositions = (state.infra && state.infra.seasonalAssets && state.infra.seasonalAssets.lampPositions) || [];
+
+    // Camera-distance-culled landmark architectural accent wall-wash pool (MAX 6 active PointLights!)
+    state.landmarkAccentLights = [];
+    state.landmarkAccentAnchors = [];
+    state.lastAccentCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+    state.accentCandidateIdx = [];
+    state.activeAccentAnchors = [];
+    const AN = (window.SCU_OSM_DATA && window.SCU_OSM_DATA.anchors) || {};
+    const addAccent = (x, y, z, color, dist, nightI, duskI) => {
+      state.landmarkAccentAnchors.push({ x, y, z, color, dist: dist || 60, nightI, duskI });
+    };
+    const addLocalAccents = (anc, rotDeg, sc, defs) => {
+      if (!anc) return;
+      const rad = THREE.MathUtils.degToRad(rotDeg);
+      const c = Math.cos(rad), s = Math.sin(rad);
+      defs.forEach(d => {
+        addAccent(
+          anc.cx + (d.lx * c + d.lz * s) * sc,
+          d.ly * sc,
+          anc.cz + (-d.lx * s + d.lz * c) * sc,
+          d.color, d.dist, d.nightI, d.duskI
+        );
+      });
+    };
+    // 1. Library (4 exact benchmark anchors)
+    addLocalAccents(AN.library, 136, 2.38, [
+      { lx: -12, ly: 4.2, lz: -22.5, color: 0xffc680, dist: 58, nightI: 260, duskI: 115 },
+      { lx: 12,  ly: 8.5, lz: -23.5, color: 0xffcca0, dist: 62, nightI: 240, duskI: 100 },
+      { lx: -21, ly: 4.0, lz: 0,     color: 0xffbe72, dist: 54, nightI: 250, duskI: 110 },
+      { lx: -4,  ly: 24.5, lz: -18,  color: 0x9ec0e8, dist: 95, nightI: 220, duskI: 90 }
+    ]);
+    // 2. Teaching 1 & Waterfront Auditorium (lakeside front facing Mingyuan Lake)
+    addAccent(-138, 18, 128, 0xffcc8c, 85, 340, 120);
+    addAccent(-84, 18, 138, 0xffcca0, 82, 310, 110);
+    // 3. Comprehensive B/C
+    addAccent(208, 14, 156, 0xffc888, 68, 230, 100);
+    addAccent(242, 14, 186, 0xffca96, 65, 220, 95);
+    // 4. Art College
+    if (AN.artCollege) {
+      addAccent(AN.artCollege.cx - 16, 12, AN.artCollege.cz + 18, 0xffd096, 62, 215, 92);
+      addAccent(AN.artCollege.cx + 18, 12, AN.artCollege.cz - 14, 0xffca90, 60, 205, 88);
+    }
+    // 5. Interdisciplinary 55m
+    if (AN.interdisciplinary) {
+      addAccent(AN.interdisciplinary.cx - 22, 12, AN.interdisciplinary.cz + 18, 0xffca90, 75, 240, 100);
+      addAccent(AN.interdisciplinary.cx + 16, 36, AN.interdisciplinary.cz - 12, 0xa8c6ea, 85, 230, 95);
+    }
+    // 6. East Gate
+    if (AN.eastGate) {
+      addAccent(AN.eastGate.cx - 10, 11, AN.eastGate.cz + 14, 0xffc478, 56, 230, 105);
+      addAccent(AN.eastGate.cx + 12, 9, AN.eastGate.cz - 10, 0xffca8a, 52, 215, 95);
+    }
+    // 7. South Gate
+    addAccent(202, 10, 282, 0xffc478, 54, 215, 95);
+    addAccent(226, 10, 304, 0xffca8a, 54, 205, 90);
+    // 8. Youth Plaza & West Canteen
+    addAccent(-616, 12, 194, 0xffc680, 64, 225, 95);
+    addAccent(-505, 10, 192, 0xffd094, 58, 215, 90);
+    // 9. Long Bridge
+    addAccent(-252, 12, 127, 0xffd29a, 72, 195, 85);
+    addAccent(-130, 10, 96, 0x9ebce4, 68, 185, 80);
+    // 10. Baishi Bridge
+    addAccent(-562, 11, -145, 0xd6e2f2, 58, 195, 82);
+    addAccent(-570, 9, -124, 0xffd4a0, 56, 185, 78);
+
+    for (let i = 0; i < 6; i++) {
+      const pl = new THREE.PointLight(0xffc888, 0.0, 62, 2.0);
+      pl.position.set(0, -100, 0);
+      pl.castShadow = false;
+      pl.visible = false;
+      pl.userData = { nightI: 0, duskI: 0, distFade: 1.0 };
+      state.scene.add(pl);
+      state.landmarkAccentLights.push(pl);
+    }
 
     cacheEmissiveMaterials([
       state.heroesGroup,
@@ -1242,17 +1416,21 @@ window.SCU_LIGHTING = (function () {
   }
 
   function applyWaterEnvMap(presetName) {
-    const wm = state.infra && state.infra.waterMaterials;
-    if (!wm) return;
     const env = state.envMaps[presetName] || state.envMaps.day;
     if (!env) return;
-    [wm.lakeMat, wm.riverMat, wm.canalMat].forEach(mat => {
-      if (mat && mat.envMap !== env) mat.envMap = env;
-    });
+    if (state.scene && state.scene.environment !== env) {
+      state.scene.environment = env;
+    }
+    const wm = state.infra && state.infra.waterMaterials;
+    if (wm) {
+      [wm.lakeMat, wm.riverMat, wm.canalMat].forEach(mat => {
+        if (mat && !mat.isShaderMaterial && mat.envMap !== null) mat.envMap = null;
+      });
+    }
     if (state.heroSynergy && state.heroSynergy.waterMats) {
       const hwm = state.heroSynergy.waterMats;
       for (let i = 0; i < hwm.length; i++) {
-        if (hwm[i] && hwm[i].envMap !== env) hwm[i].envMap = env;
+        if (hwm[i] && !hwm[i].isShaderMaterial && hwm[i].envMap !== null) hwm[i].envMap = null;
       }
     }
   }
@@ -1366,9 +1544,8 @@ window.SCU_LIGHTING = (function () {
     targets.shrubGreen.setHex(s.shrubGreen);
     targets.ginkgoSprayColor.setHex(s.ginkgoSprayColor);
     targets.ginkgoEmissive.setHex(s.ginkgoEmissive || 0x000000);
-    const gkEmPresetScale = state.currentPreset === "night" ? (0.06 / 0.28)
-      : state.currentPreset === "dusk" ? (0.22 / 0.28) : 1.0;
-    state.targetGinkgoEmissiveInt = (s.ginkgoEmissiveInt || 0.0) * gkEmPresetScale;
+    const gkEmPresetScale = 0.0;
+    state.targetGinkgoEmissiveInt = 0.0;
     for (let i = 0; i < 4; i++) targets.leafTargets[i].setHex(s.foliage[i]);
     for (let i = 0; i < 2; i++) targets.leafTargets[4 + i].setHex(s.ginkgo[i]);
 
@@ -1426,6 +1603,7 @@ window.SCU_LIGHTING = (function () {
     } else {
       state.transitioning = true;
     }
+    updateDynamicLampPool(true);
     requestShadowUpdate();
   }
 
@@ -1435,22 +1613,22 @@ window.SCU_LIGHTING = (function () {
     }
   }
 
-  function setPreset(name) {
+  function setPreset(name, instant) {
     if (!state.scene) return;
     if (name !== "day" && name !== "dusk" && name !== "night") return;
     state.currentPreset = name;
-    recomputeTargets(false);
+    recomputeTargets(!!instant);
   }
 
   function getPreset() {
     return state.currentPreset;
   }
 
-  function setSeason(name) {
+  function setSeason(name, instant) {
     if (!state.scene) return;
     if (name !== "spring" && name !== "summer" && name !== "autumn" && name !== "winter") return;
     state.currentSeason = name;
-    recomputeTargets(false);
+    recomputeTargets(!!instant);
   }
 
   function getSeason() {
@@ -1521,14 +1699,14 @@ window.SCU_LIGHTING = (function () {
     if (wm) {
       const rShift = s.waterRoughShift || 0;
       const syncWater = (mat, targetCol, spec) => {
-        if (!mat) return;
-        const targetR = Math.max(0.22, Math.min(0.42, spec.roughness + rShift));
-        mat.color.lerp(targetCol, t);
-        mat.roughness = isSnap ? targetR : lerpVal(mat.roughness, targetR, t);
-        if (typeof spec.metalness === "number") {
+        if (!mat || mat.isShaderMaterial) return;
+        const targetR = Math.max(0.08, Math.min(0.32, spec.roughness + rShift));
+        if (mat.color) mat.color.lerp(targetCol, t);
+        if (typeof mat.roughness === "number") mat.roughness = isSnap ? targetR : lerpVal(mat.roughness, targetR, t);
+        if (typeof spec.metalness === "number" && typeof mat.metalness === "number") {
           mat.metalness = isSnap ? spec.metalness : lerpVal(mat.metalness, spec.metalness, t);
         }
-        if (typeof spec.envMapIntensity === "number") {
+        if (typeof spec.envMapIntensity === "number" && typeof mat.envMapIntensity === "number") {
           mat.envMapIntensity = isSnap ? spec.envMapIntensity : lerpVal(mat.envMapIntensity, spec.envMapIntensity, t);
         }
         if (mat.normalScale && typeof spec.normalScale === "number") {
@@ -1548,6 +1726,7 @@ window.SCU_LIGHTING = (function () {
       // Hero mirror canals & reflecting pools
       for (let i = 0; i < syn.waterMats.length; i++) {
         const wmat = syn.waterMats[i];
+        if (!wmat || wmat.isShaderMaterial) continue;
         wmat.color.lerp(targets.canalColor, t);
         if (typeof p.water.canal.roughness === "number") {
           const goalR = Math.max(0.08, Math.min(0.65, p.water.canal.roughness + s.waterRoughShift));
@@ -1709,18 +1888,6 @@ window.SCU_LIGHTING = (function () {
         pm.emissive.lerp(targets.particleEmissive, t);
         pm.emissiveIntensity = isSnap ? state.targetParticleEmissive : lerpVal(pm.emissiveIntensity, state.targetParticleEmissive, t);
       }
-      if (sa.lightPoolMat) {
-        const nextOp = isSnap ? p.lightPoolOpacity : lerpVal(sa.lightPoolMat.opacity, p.lightPoolOpacity, t);
-        const nextEm = isSnap ? p.lightPoolEmissive : lerpVal(sa.lightPoolMat.emissiveIntensity, p.lightPoolEmissive, t);
-        sa.lightPoolMat.opacity = nextOp;
-        sa.lightPoolMat.emissiveIntensity = nextEm;
-        const showPools = nextOp > 0.015;
-        if (sa.lightPoolMeshes) {
-          for (let i = 0; i < sa.lightPoolMeshes.length; i++) {
-            sa.lightPoolMeshes[i].visible = showPools;
-          }
-        }
-      }
     }
 
     const cache = state.emissiveCache;
@@ -1732,20 +1899,162 @@ window.SCU_LIGHTING = (function () {
     const winMats = state.windowEmissiveCache;
     for (let i = 0; i < winMats.length; i++) {
       const mat = winMats[i];
-      mat.emissiveIntensity = isSnap ? p.windowEmissive : lerpVal(mat.emissiveIntensity, p.windowEmissive, t);
+      const mult = (mat.userData && typeof mat.userData.emissiveMultiplier === "number") ? mat.userData.emissiveMultiplier : 1.0;
+      const goal = p.windowEmissive * mult;
+      mat.emissiveIntensity = isSnap ? goal : lerpVal(mat.emissiveIntensity, goal, t);
     }
     const lampMats = state.lampGlobeCache;
     for (let i = 0; i < lampMats.length; i++) {
       const mat = lampMats[i];
       mat.emissiveIntensity = isSnap ? p.lampEmissive : lerpVal(mat.emissiveIntensity, p.lampEmissive, t);
     }
-    const pls = state.nightPointLights;
-    for (let i = 0; i < pls.length; i++) {
-      const pl = pls[i];
-      const nextI = isSnap ? p.pointLightIntensity : lerpVal(pl.intensity, p.pointLightIntensity, t);
-      pl.intensity = nextI;
-      pl.visible = nextI > 0.02;
+    const dls = state.dynamicLampLights;
+    if (dls) {
+      const targetDynI = p.dynamicLampIntensity || 0.0;
+      for (let i = 0; i < dls.length; i++) {
+        const pl = dls[i];
+        const active = i < (state.maxDynamicLamps || 10) && targetDynI > 0.5 && state.activeLampPosList && i < state.activeLampPosList.length;
+        const nextI = active ? (isSnap ? targetDynI : lerpVal(pl.intensity, targetDynI, t)) : 0.0;
+        pl.intensity = nextI;
+        pl.visible = nextI > 0.5;
+      }
     }
+    const las = state.landmarkAccentLights;
+    if (las && las.length) {
+      const isNight = state.currentPreset === "night";
+      const isDusk = state.currentPreset === "dusk";
+      for (let i = 0; i < las.length; i++) {
+        const pl = las[i];
+        const fade = pl.userData.distFade || 0.0;
+        const goalI = (isNight ? pl.userData.nightI : (isDusk ? pl.userData.duskI : 0.0)) * fade;
+        const nextI = isSnap ? goalI : lerpVal(pl.intensity, goalI, t);
+        pl.intensity = nextI;
+        pl.visible = nextI > 0.5;
+      }
+    }
+    if (window.SCU_WATER && typeof window.SCU_WATER.setStyle === "function") {
+      if (state.currentPreset === "night") {
+        window.SCU_WATER.setStyle({
+          deepColor: 0x050b12, shallowColor: 0x0c1824, reflectMix: 0.90, normalScale: 0.112,
+          skyZenith: 0x030710, skyHorizon: 0x0b1626, skyReflScale: 0.42
+        });
+      } else if (state.currentPreset === "dusk") {
+        window.SCU_WATER.setStyle({
+          deepColor: 0x101c28, shallowColor: 0x1e3446, reflectMix: 0.92, normalScale: 0.116,
+          skyZenith: PRESETS.dusk.skyTop, skyHorizon: PRESETS.dusk.skyBottom, skyReflScale: 0.85
+        });
+      } else {
+        window.SCU_WATER.setStyle({
+          deepColor: 0x18303c, shallowColor: 0x2b4e5e, reflectMix: 0.88, normalScale: 0.108,
+          skyZenith: PRESETS.day.skyTop, skyHorizon: PRESETS.day.skyBottom, skyReflScale: 1.0
+        });
+      }
+    }
+    if (state.lastAccentCamPos) state.lastAccentCamPos.set(1e9, 1e9, 1e9);
+  }
+
+  function updateLandmarkAccentPool(force) {
+    const las = state.landmarkAccentLights;
+    const anchors = state.landmarkAccentAnchors;
+    if (!las || !las.length || !anchors || !anchors.length || !state.camera) return;
+    if (!force && state.lastAccentCamPos.distanceToSquared(state.camera.position) < 9.0) return;
+    state.lastAccentCamPos.copy(state.camera.position);
+
+    const cx = state.camera.position.x;
+    const cy = state.camera.position.y;
+    const cz = state.camera.position.z;
+    const isNight = state.currentPreset === "night";
+    const isDusk = state.currentPreset === "dusk";
+
+    const scored = state.accentCandidateIdx;
+    if (scored.length !== anchors.length) {
+      scored.length = anchors.length;
+      for (let i = 0; i < anchors.length; i++) scored[i] = { idx: i, d2: 0 };
+    }
+    for (let i = 0; i < anchors.length; i++) {
+      const a = anchors[i];
+      const dx = a.x - cx, dy = a.y - cy, dz = a.z - cz;
+      scored[i].idx = i;
+      scored[i].d2 = dx * dx + dy * dy + dz * dz;
+    }
+    scored.sort((a, b) => a.d2 - b.d2);
+
+    const maxDist = 220.0;
+    const fadeStart = 160.0;
+    for (let i = 0; i < las.length; i++) {
+      const pl = las[i];
+      const cand = scored[i];
+      const dist = cand ? Math.sqrt(cand.d2) : 1e9;
+      if (cand && dist < maxDist && (isNight || isDusk)) {
+        const a = anchors[cand.idx];
+        const fade = dist <= fadeStart ? 1.0 : Math.max(0.0, 1.0 - (dist - fadeStart) / (maxDist - fadeStart));
+        pl.position.set(a.x, a.y, a.z);
+        pl.color.setHex(a.color);
+        pl.distance = a.dist;
+        pl.userData.nightI = a.nightI;
+        pl.userData.duskI = a.duskI;
+        pl.userData.distFade = fade;
+        const goalI = (isNight ? a.nightI : a.duskI) * fade;
+        pl.intensity = goalI;
+        pl.visible = goalI > 0.5;
+      } else {
+        pl.userData.distFade = 0.0;
+        pl.intensity = 0.0;
+        pl.visible = false;
+      }
+    }
+  }
+
+  function updateDynamicLampPool(force) {
+    const dls = state.dynamicLampLights;
+    const lamps = state.lampPositions;
+    if (!dls || !lamps || !lamps.length || !state.camera) return;
+    const cx = state.camera.position.x;
+    const cy = state.camera.position.y;
+    const cz = state.camera.position.z;
+    if (!force && state.lastLampCamPos.distanceToSquared(state.camera.position) < 4.0) return;
+    state.lastLampCamPos.copy(state.camera.position);
+
+    const k = Math.min(state.maxDynamicLamps || 10, dls.length, lamps.length);
+    // Select k nearest lamps to camera with minimal allocations
+    const scored = state.lampCandidateIdx;
+    if (scored.length !== lamps.length) {
+      scored.length = lamps.length;
+      for (let i = 0; i < lamps.length; i++) scored[i] = { idx: i, d2: 0 };
+    }
+    for (let i = 0; i < lamps.length; i++) {
+      const lp = lamps[i];
+      const dx = lp.x - cx, dy = lp.y - cy, dz = lp.z - cz;
+      scored[i].idx = i;
+      scored[i].d2 = dx * dx + dy * dy + dz * dz;
+    }
+    scored.sort((a, b) => a.d2 - b.d2);
+
+    const p = state.targetPreset;
+    const intensity = p.dynamicLampIntensity || 0.0;
+    const activePositions = [];
+    for (let i = 0; i < dls.length; i++) {
+      const pl = dls[i];
+      if (i < k) {
+        const lp = lamps[scored[i].idx];
+        pl.position.set(lp.x, lp.y + 0.15, lp.z);
+        pl.intensity = intensity;
+        pl.visible = intensity > 0.5;
+        activePositions.push(lp);
+      } else {
+        pl.intensity = 0;
+        pl.visible = false;
+      }
+    }
+    state.activeLampPosList = activePositions;
+    if (window.SCU_WATER && typeof window.SCU_WATER.updateLamps === "function") {
+      window.SCU_WATER.updateLamps(activePositions, p.waterLampStrength || 0.0, 0xffb860);
+    }
+  }
+
+  function setMaxDynamicLamps(n) {
+    state.maxDynamicLamps = Math.max(0, Math.min(10, Number(n) || 8));
+    updateDynamicLampPool(true);
   }
 
   function update(dt, elapsed) {
@@ -1755,6 +2064,20 @@ window.SCU_LIGHTING = (function () {
     const s = state.targetSeason;
 
     if (state.skyMat) state.skyMat.uniforms.uTime.value = safeElapsed;
+
+    // Keep 10 dynamic physical streetlamp PointLights, 6 distance-culled landmark accents & water streaks synced
+    updateDynamicLampPool(false);
+    updateLandmarkAccentPool(false);
+    if (window.SCU_WATER && typeof window.SCU_WATER.update === "function") {
+      window.SCU_WATER.update(
+        safeElapsed,
+        state.scene,
+        targets.sunDir,
+        targets.sunDirColor,
+        state.targetPreset.waterSunSpec || 0.4,
+        s.waterSpeedMult || 1.0
+      );
+    }
 
     // Physical snowfall accumulation (0 -> 0.92 over ~5.5s in winter) & smooth melt back to 0
     snowUniforms.uSnowTime.value = safeElapsed;
@@ -1784,27 +2107,10 @@ window.SCU_LIGHTING = (function () {
       }
     }
 
-    // Seasonal physical water ripple drift (zero allocations)
-    const wm = state.infra && state.infra.waterMaterials;
-    const wMult = s.waterSpeedMult || 1.0;
-    if (wm) {
-      if (wm.lakeMat && wm.lakeMat.normalMap) {
-        wm.lakeMat.normalMap.offset.x = (safeElapsed * 0.008 * wMult) % 1;
-        wm.lakeMat.normalMap.offset.y = (safeElapsed * 0.005 * wMult) % 1;
-      }
-      if (wm.riverMat && wm.riverMat.normalMap) {
-        wm.riverMat.normalMap.offset.x = (safeElapsed * 0.012 * wMult) % 1;
-        wm.riverMat.normalMap.offset.y = (-safeElapsed * 0.009 * wMult) % 1;
-      }
-      if (wm.canalMat && wm.canalMat.normalMap) {
-        wm.canalMat.normalMap.offset.x = (-safeElapsed * 0.007 * wMult) % 1;
-        wm.canalMat.normalMap.offset.y = (safeElapsed * 0.008 * wMult) % 1;
-      }
-    }
-
     const sa = state.infra && state.infra.seasonalAssets;
     if (sa) {
       const windAmp = s.windSpeed || 1.0;
+      const wMult = s.waterSpeedMult || 1.0;
 
       // 14 soaring egrets circling smoothly above Mingyuan Lake, Long Bridge, 不高山 & Canal
       const egrets = sa.egrets;
@@ -2051,6 +2357,6 @@ window.SCU_LIGHTING = (function () {
     }
   }
 
-  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, getSynergyStats, requestShadowUpdate, update };
+  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, getSynergyStats, requestShadowUpdate, setMaxDynamicLamps, update };
   return api;
 })();

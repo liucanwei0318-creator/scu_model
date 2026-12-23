@@ -21,69 +21,43 @@ function buildFirstTeachingComplexLOD2(complexConfig) {
   const embZ = complexConfig.embankmentLocalZ ?? 16.5;
   const baseInfo = `<strong>【核心地标 LOD3】${complexConfig.name}</strong><br>锚点: (${anc.x}, ${anc.z}), 朝向: ${anc.rotDeg}° | 水上报告厅悬挑 8.3u + 一教 A/B/C/D 白框砖红教学楼 + 双空中玻璃连廊`;
 
-  const plazaTex = (() => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#a39388'; ctx.fillRect(0, 0, 256, 256);
-    let seed = 4219; const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let r = 0; r < 16; r++) for (let col = 0; col < 16; col++) {
-      const d = (rand() - 0.5) * 18;
-      ctx.fillStyle = d >= 0 ? `rgba(255,245,238,${(d / 255).toFixed(3)})` : `rgba(40,32,28,${(-d / 255).toFixed(3)})`;
-      ctx.fillRect(col * 16, r * 16, 16, 16);
-    }
-    ctx.strokeStyle = 'rgba(62,55,50,0.28)'; ctx.lineWidth = 1;
-    for (let i = 0; i <= 256; i += 16) {
-      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(205,212,216,0.72)'; ctx.fillRect(0, 118, 256, 20); ctx.fillRect(118, 0, 20, 256);
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.11, 0.11); t.anisotropy = 4;
-    return t;
-  })();
-
-  const winEmissiveTex = (() => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, 256, 256);
-    const cols = 4, rows = 4, cw = 64, rh = 64;
-    let s = 4817;
-    const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-    for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
-      if (rand() < 0.44) continue;
-      const a = 0.36 + rand() * 0.46;
-      ctx.fillStyle = `rgba(220, 164, 92, ${a.toFixed(2)})`;
-      ctx.fillRect(col * cw + 5, r * rh + 6, cw - 10, rh - 12);
-    }
-    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
-  })();
+  const pbrBrick = window.SCU_PBR ? window.SCU_PBR.getPBRSet("scu_brick", 2, 1) : null;
+  const pbrConc = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 2, 2) : null;
+  const pbrPlaza = window.SCU_PBR ? window.SCU_PBR.getPBRSet("granite_plaza", 4, 4) : null;
+  const pbrEmA = window.SCU_PBR ? window.SCU_PBR.makeSubdividedWindowEmissiveTex({ cols: 8, rows: 5, seed: 4817, litProb: 0.48, mullionPx: 3, transomPx: 4 }) : null;
+  const pbrEmB = window.SCU_PBR ? window.SCU_PBR.makeSubdividedWindowEmissiveTex({ cols: 6, rows: 4, seed: 5903, litProb: 0.42, mullionPx: 3, transomPx: 4 }) : null;
+  const pbrEmWarm = window.SCU_PBR ? window.SCU_PBR.makeSubdividedWindowEmissiveTex({ cols: 6, rows: 3, seed: 6121, litProb: 0.62, coolProb: 0.05, mullionPx: 4, transomPx: 4 }) : null;
 
   const mats = {
-    concreteWhite: new THREE.MeshStandardMaterial({ map: makeGridTex('#dcd7ce', 'rgba(118,114,106,0.28)', 8, 8, 10, 256), roughness: 0.74, metalness: 0.04 }),
-    concreteLight: new THREE.MeshStandardMaterial({ map: makeGridTex('#cbc6bc', 'rgba(98,96,92,0.34)', 8, 6, 12, 256), roughness: 0.78, metalness: 0.04 }),
-    panelWhite: new THREE.MeshStandardMaterial({ map: makeGridTex('#e2ddd3', 'rgba(110,108,102,0.34)', 6, 4, 8, 256), roughness: 0.58, metalness: 0.08 }),
-    brickRed: new THREE.MeshStandardMaterial({ map: makeGridTex('#bc5b45', 'rgba(72,28,20,0.36)', 12, 6, 22, 256), roughness: 0.74, metalness: 0.04 }),
-    yellowTile: new THREE.MeshStandardMaterial({ map: makeGridTex('#dcba4e', 'rgba(122,94,28,0.38)', 10, 10, 14, 256), roughness: 0.60, metalness: 0.06 }),
-    embankment: new THREE.MeshStandardMaterial({ map: makeGridTex('#57544f', 'rgba(30,28,26,0.52)', 8, 4, 20, 256), roughness: 0.90, metalness: 0.04 }),
-    plazaPave: new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.84, metalness: 0.04 }),
-    courtDarkPave: new THREE.MeshStandardMaterial({ map: makeGridTex('#5e6266', 'rgba(36,38,40,0.36)', 10, 10, 16, 256), roughness: 0.86, metalness: 0.04 }),
-    windowGlass: new THREE.MeshStandardMaterial({ color: 0x263844, emissive: 0x624826, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 0.96 }),
-    curtainGlass: new THREE.MeshStandardMaterial({ color: 0x456e78, emissiveMap: winEmissiveTex, emissive: 0x8f6a38, emissiveIntensity: 0.0, roughness: 0.15, metalness: 0.64, transparent: true, opacity: 0.80, envMap: SHARED_SKY_ENV, envMapIntensity: 1.05 }),
-    skybridgeGlass: new THREE.MeshStandardMaterial({ color: 0x7fa5b0, emissive: 0x4d3c26, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.56, transparent: true, opacity: 0.48, envMap: SHARED_SKY_ENV, envMapIntensity: 0.95 }),
-    canopyGlass: new THREE.MeshStandardMaterial({ color: 0xaabfc6, roughness: 0.24, metalness: 0.35, transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 0.90 }),
-    warmInterior: new THREE.MeshStandardMaterial({ color: 0x3b3022, emissive: 0x7a5424, emissiveIntensity: 0.0, roughness: 0.78 }),
-    steelGrey: new THREE.MeshStandardMaterial({ color: 0x646c74, roughness: 0.42, metalness: 0.68 }),
+    concreteWhite: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.48, color: 0xc2bcb2, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.22 } : { map: makeGridTex('#bfb9af', 'rgba(92,88,82,0.28)', 8, 8, 10, 256), roughness: 0.82, metalness: 0.04 }),
+    concreteLight: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.80, 0.80), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.50, color: 0xb6b0a6, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.20 } : { map: makeGridTex('#b4afa5', 'rgba(84,80,76,0.34)', 8, 6, 12, 256), roughness: 0.84, metalness: 0.04 }),
+    panelWhite: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.45, color: 0xc4beb4, roughness: 1.0, metalness: 0.06, envMapIntensity: 1.22 } : { map: makeGridTex('#bfb9af', 'rgba(92,88,82,0.34)', 6, 4, 8, 256), roughness: 0.82, metalness: 0.06 }),
+    brickRed: new THREE.MeshStandardMaterial(pbrBrick ? { map: pbrBrick.map, normalMap: pbrBrick.normalMap, normalScale: new THREE.Vector2(1.0, 1.0), roughnessMap: pbrBrick.roughnessMap, aoMap: pbrBrick.aoMap, aoMapIntensity: 0.50, color: 0xc48b7c, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.30 } : { map: makeGridTex('#8f4c3d', 'rgba(58,24,18,0.36)', 12, 6, 22, 256), roughness: 0.82, metalness: 0.04 }),
+    yellowTile: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: pbrConc.roughnessMap, color: 0xb69e60, roughness: 1.0, metalness: 0.06, envMapIntensity: 1.20 } : { map: makeGridTex('#b39b5d', 'rgba(88,72,34,0.38)', 10, 10, 14, 256), roughness: 0.76, metalness: 0.06 }),
+    embankment: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.55, color: 0x5c5852, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.15 } : { map: makeGridTex('#4f4c47', 'rgba(28,26,24,0.52)', 8, 4, 20, 256), roughness: 0.90, metalness: 0.04 }),
+    plazaPave: new THREE.MeshStandardMaterial(pbrPlaza ? { map: pbrPlaza.map, normalMap: pbrPlaza.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrPlaza.roughnessMap, aoMap: pbrPlaza.aoMap, aoMapIntensity: 0.60, color: 0xbcb8b0, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.15 } : { color: 0xa39388, roughness: 0.86, metalness: 0.04 }),
+    courtDarkPave: new THREE.MeshStandardMaterial(pbrPlaza ? { map: pbrPlaza.map, normalMap: pbrPlaza.normalMap, normalScale: new THREE.Vector2(0.90, 0.90), roughnessMap: pbrPlaza.roughnessMap, aoMap: pbrPlaza.aoMap, aoMapIntensity: 0.60, color: 0x62666b, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.15 } : { map: makeGridTex('#565a5e', 'rgba(34,36,38,0.36)', 10, 10, 16, 256), roughness: 0.86, metalness: 0.04 }),
+    windowGlass: new THREE.MeshStandardMaterial({ color: 0x20323e, emissiveMap: pbrEmB, emissive: 0xdca45c, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 1.15 }),
+    curtainGlass: new THREE.MeshStandardMaterial({ color: 0x355460, emissiveMap: pbrEmA, emissive: 0xdca65e, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.64, transparent: true, opacity: 0.80, envMap: SHARED_SKY_ENV, envMapIntensity: 1.20 }),
+    skybridgeGlass: new THREE.MeshStandardMaterial({ color: 0x5c7d88, emissiveMap: pbrEmB, emissive: 0xb88b4e, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.56, transparent: true, opacity: 0.48, envMap: SHARED_SKY_ENV, envMapIntensity: 1.15 }),
+    canopyGlass: new THREE.MeshStandardMaterial({ color: 0x7c929a, roughness: 0.22, metalness: 0.38, transparent: true, opacity: 0.72, envMap: SHARED_SKY_ENV, envMapIntensity: 1.05 }),
+    warmInterior: new THREE.MeshStandardMaterial({ color: 0x3b3022, emissiveMap: pbrEmWarm, emissive: 0xd09446, emissiveIntensity: 0.0, roughness: 0.78 }),
+    steelGrey: new THREE.MeshStandardMaterial({ color: 0x5c646c, roughness: 0.42, metalness: 0.68 }),
     steelDark: new THREE.MeshStandardMaterial({ color: 0x32373e, roughness: 0.40, metalness: 0.74 }),
-    redAccent: new THREE.MeshStandardMaterial({ color: 0xc2382f, roughness: 0.58, metalness: 0.08 }),
-    lawn: new THREE.MeshStandardMaterial({ color: 0x487a31, roughness: 0.92 }),
-    hedge: new THREE.MeshStandardMaterial({ color: 0x356426, roughness: 0.90 }),
-    trunk: new THREE.MeshStandardMaterial({ color: 0x5b4838, roughness: 0.90 }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0x3d752f, roughness: 0.85 })
+    redAccent: new THREE.MeshStandardMaterial({ color: 0x8c352f, roughness: 0.72, metalness: 0.08 }),
+    lawn: new THREE.MeshStandardMaterial({ color: 0x45633f, roughness: 0.92 }),
+    hedge: new THREE.MeshStandardMaterial({ color: 0x35502d, roughness: 0.90 }),
+    trunk: new THREE.MeshStandardMaterial({ color: 0x524234, roughness: 0.90 }),
+    leaf: new THREE.MeshStandardMaterial({ color: 0x3d5c35, roughness: 0.86 })
   };
   mats.windowGlass.userData.isWindowEmissive = true;
+  mats.windowGlass.userData.emissiveMultiplier = 0.68;
   mats.curtainGlass.userData.isWindowEmissive = true;
+  mats.curtainGlass.userData.emissiveMultiplier = 0.72;
   mats.skybridgeGlass.userData.isWindowEmissive = true;
+  mats.skybridgeGlass.userData.emissiveMultiplier = 0.42;
   mats.warmInterior.userData.isWindowEmissive = true;
+  mats.warmInterior.userData.emissiveMultiplier = 0.48;
 
   const dummy = new THREE.Object3D();
 

@@ -84,76 +84,32 @@ function buildBaishiBridgeLOD2(bridgeConfig) {
 
   const infoBase = `<strong>【核心地标 LOD3】${cfg.name}</strong><br>跨度: ${L.toFixed(1)}u (~${(L * 1.8).toFixed(0)}m) × 宽 ${W.toFixed(1)}u | “4+1+4”敞肩坦拱(主跨 ${(sSpring * 2).toFixed(1)}u) + 三幅桥面 + 圆柱头白石栏杆 + 单臂高杆路灯`;
 
-  // === 1. 程序化 PBR 纹理 ===
-  const asphaltTex = (() => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#32363c'; ctx.fillRect(0, 0, 256, 256);
-    let seed = 7319;
-    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 3600; i++) {
-      const gx = rand() * 256, gy = rand() * 256;
-      const v = 38 + Math.floor(rand() * 34);
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-      ctx.fillRect(gx, gy, 2, 2);
-    }
-    // 两侧白色边缘标线
-    ctx.fillStyle = 'rgba(238,242,246,0.88)';
-    ctx.fillRect(0, 12, 256, 6);
-    ctx.fillRect(0, 238, 256, 6);
-    // 中央白色虚实车道中心线
-    ctx.fillStyle = 'rgba(242,245,248,0.92)';
-    ctx.fillRect(24, 124, 148, 8);
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4;
-    return t;
-  })();
-
-  const brickWalkTex = (() => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#6f5040'; ctx.fillRect(0, 0, 256, 256);
-    let seed = 5104;
-    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const tones = ['#966750', '#8c5f49', '#a07058', '#835844', '#9c6c54', '#8f634d'];
-    const rows = 16, cols = 8;
-    const rh = 256 / rows, cw = 256 / cols;
-    for (let r = 0; r < rows; r++) {
-      const off = (r % 2) * (cw * 0.5);
-      for (let col = -1; col <= cols; col++) {
-        ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
-        ctx.fillRect(col * cw + off + 1, r * rh + 1, cw - 2, rh - 2);
-      }
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    return t;
-  })();
-
-  const stoneBodyTex = makeGridTex('#6c7177', 'rgba(38,42,46,0.34)', 8, 6, 18, 256);
-  const whiteGraniteTex = makeGridTex('#eceae4', 'rgba(150,146,138,0.22)', 6, 6, 10, 256);
-  const rubblePillarTex = makeGridTex('#6a4a3b', 'rgba(32,20,14,0.45)', 6, 8, 26, 128);
+  // === 1. Shared 1K PBR 材质 ===
+  const pbrConc = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 2, 2) : null;
+  const pbrStone = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 2, 2) : null;
+  const pbrAsph = window.SCU_PBR ? window.SCU_PBR.getPBRSet("asphalt_road", 4, 2) : null;
+  const pbrBrick = window.SCU_PBR ? window.SCU_PBR.getPBRSet("scu_brick", 2, 1) : null;
 
   const mats = {
-    bridgeBody: new THREE.MeshStandardMaterial({ map: stoneBodyTex, color: 0xf4f0e8, roughness: 0.86, metalness: 0.04 }),
-    archRing: new THREE.MeshStandardMaterial({ color: 0xa4a098, roughness: 0.74, metalness: 0.05 }),
-    archTrim: new THREE.MeshStandardMaterial({ color: 0xd0cbc0, roughness: 0.68, metalness: 0.05 }),
-    pierFoot: new THREE.MeshStandardMaterial({ color: 0x4d4a46, roughness: 0.92, metalness: 0.04 }),
-    corniceWhite: new THREE.MeshStandardMaterial({ map: whiteGraniteTex, color: 0xe3ded4, roughness: 0.66, metalness: 0.04 }),
-    asphalt: new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.90, metalness: 0.03 }),
-    curbGrey: new THREE.MeshStandardMaterial({ color: 0x8e8a82, roughness: 0.80, metalness: 0.04 }),
-    sidewalkBrick: new THREE.MeshStandardMaterial({ map: brickWalkTex, roughness: 0.84, metalness: 0.03 }),
-    railStone: new THREE.MeshStandardMaterial({ map: whiteGraniteTex, color: 0xe6e0d4, roughness: 0.62, metalness: 0.04 }),
-    railRelief: new THREE.MeshStandardMaterial({ color: 0xd4cec2, roughness: 0.68, metalness: 0.04 }),
-    lampPole: new THREE.MeshStandardMaterial({ color: 0xbac0c5, roughness: 0.36, metalness: 0.74 }),
+    bridgeBody: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.88, 0.88), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.50, color: 0xbcb8b0, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.24 } : { color: 0xb8b4ac, roughness: 0.86, metalness: 0.04 }),
+    archRing: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.80, 0.80), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.48, color: 0x9c9890, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.22 } : { color: 0x928e86, roughness: 0.78, metalness: 0.05 }),
+    archTrim: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.70, 0.70), roughnessMap: pbrConc.roughnessMap, color: 0xc2bdb3, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.24 } : { color: 0xbab5ab, roughness: 0.74, metalness: 0.05 }),
+    pierFoot: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.55, color: 0x56534e, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.18 } : { color: 0x484542, roughness: 0.92, metalness: 0.04 }),
+    corniceWhite: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: pbrConc.roughnessMap, color: 0xcfcac0, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.26 } : { color: 0xcbc6bc, roughness: 0.72, metalness: 0.04 }),
+    asphalt: new THREE.MeshStandardMaterial(pbrAsph ? { map: pbrAsph.map, normalMap: pbrAsph.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrAsph.roughnessMap, aoMap: pbrAsph.aoMap, aoMapIntensity: 0.60, color: 0x585c60, roughness: 1.0, metalness: 0.03, envMapIntensity: 1.10 } : { color: 0x383c42, roughness: 0.88, metalness: 0.03 }),
+    curbGrey: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: pbrConc.roughnessMap, color: 0x8e8a82, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.18 } : { color: 0x827e76, roughness: 0.82, metalness: 0.04 }),
+    sidewalkBrick: new THREE.MeshStandardMaterial(pbrStone ? { map: pbrStone.map, normalMap: pbrStone.normalMap, normalScale: new THREE.Vector2(0.90, 0.90), roughnessMap: pbrStone.roughnessMap, aoMap: pbrStone.aoMap, aoMapIntensity: 0.55, color: 0xb6a496, roughness: 1.0, metalness: 0.03, envMapIntensity: 1.15 } : { color: 0x8e634d, roughness: 0.86, metalness: 0.03 }),
+    railStone: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: pbrConc.roughnessMap, color: 0xcfcac0, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.26 } : { color: 0xcbc6bc, roughness: 0.74, metalness: 0.04 }),
+    railRelief: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.72, 0.72), roughnessMap: pbrConc.roughnessMap, color: 0xc4beb4, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.24 } : { color: 0xbeb8ae, roughness: 0.74, metalness: 0.04 }),
+    lampPole: new THREE.MeshStandardMaterial({ color: 0xa4aaaf, roughness: 0.36, metalness: 0.74 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0x353b42, roughness: 0.40, metalness: 0.74 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.24 }),
-    shorePost: new THREE.MeshStandardMaterial({ map: rubblePillarTex, roughness: 0.88, metalness: 0.04 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xdcd4c4, emissive: 0xffd084, emissiveIntensity: 0.08, roughness: 0.24 }),
+    shorePost: new THREE.MeshStandardMaterial(pbrBrick ? { map: pbrBrick.map, normalMap: pbrBrick.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrBrick.roughnessMap, aoMap: pbrBrick.aoMap, aoMapIntensity: 0.55, color: 0x9c7b6a, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.18 } : { color: 0x6a4a3b, roughness: 0.88, metalness: 0.04 }),
     chainBlack: new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.48, metalness: 0.78 }),
-    hedge: new THREE.MeshStandardMaterial({ color: 0x35682a, roughness: 0.92 }),
-    grassSlope: new THREE.MeshStandardMaterial({ color: 0x4a7f34, roughness: 0.94 }),
-    trunk: new THREE.MeshStandardMaterial({ color: 0x574535, roughness: 0.90 }),
-    willow: new THREE.MeshStandardMaterial({ color: 0x447a34, roughness: 0.86 })
+    hedge: new THREE.MeshStandardMaterial({ color: 0x35502d, roughness: 0.92 }),
+    grassSlope: new THREE.MeshStandardMaterial({ color: 0x45633f, roughness: 0.94 }),
+    trunk: new THREE.MeshStandardMaterial({ color: 0x524234, roughness: 0.90 }),
+    willow: new THREE.MeshStandardMaterial({ color: 0x4d6b41, roughness: 0.86 })
   };
   mats.lampGlow.userData.isLampGlobe = true;
 

@@ -39,30 +39,19 @@ function buildCampusInfra() {
   // ---------------------------------------------------------------------------
   // 1. Campus Datum Ground Plane (Y = 0.0, subtly textured grass/urban campus base)
   // ---------------------------------------------------------------------------
-  const grassTex = (() => {
-    const sz = 512;
-    const c = document.createElement("canvas");
-    c.width = sz; c.height = sz;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#889e76";
-    ctx.fillRect(0, 0, sz, sz);
-    let seed = 9137;
-    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 6500; i++) {
-      const gx = rand() * sz, gy = rand() * sz;
-      const r = 1 + rand() * 5;
-      ctx.fillStyle = rand() > 0.5 ? "rgba(154,178,132,0.18)" : "rgba(92,116,74,0.18)";
-      ctx.fillRect(gx, gy, r, r);
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(36, 30);
-    t.anisotropy = 4;
-    t.encoding = THREE.sRGBEncoding;
-    return t;
-  })();
-
-  const groundMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96, metalness: 0.0 });
+  const grassPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("campus_grass", 58, 50) : null;
+  const groundMat = new THREE.MeshStandardMaterial(grassPBR ? {
+    map: grassPBR.map,
+    normalMap: grassPBR.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: grassPBR.roughnessMap,
+    aoMap: grassPBR.aoMap,
+    aoMapIntensity: 0.65,
+    color: 0x8ea67c,
+    roughness: 1.0,
+    metalness: 0.0,
+    envMapIntensity: 0.85
+  } : { color: 0x5c724c, roughness: 0.94, metalness: 0.0 });
   const groundMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(3400, 2900),
     groundMat
@@ -76,7 +65,7 @@ function buildCampusInfra() {
   // Subtle exterior context apron (urban beige-gray outside campus ring)
   const outerApron = new THREE.Mesh(
     new THREE.PlaneGeometry(7600, 7600),
-    new THREE.MeshStandardMaterial({ color: 0xc2c8c0, roughness: 0.98 })
+    new THREE.MeshStandardMaterial({ color: 0x72767a, roughness: 0.96 })
   );
   outerApron.rotation.x = -Math.PI / 2;
   outerApron.position.set(-120, -2.0, -100);
@@ -85,91 +74,40 @@ function buildCampusInfra() {
   // ---------------------------------------------------------------------------
   // 2. Exact OSM Water Polygons (crisp dark-stone embankment rims + reflective water)
   // ---------------------------------------------------------------------------
-  // Procedural seamless tileable water ripple normal map (256x256, zero external assets)
-  function makeWaterNormalCanvas() {
-    const sz = 256;
-    const c = document.createElement("canvas");
-    c.width = sz;
-    c.height = sz;
-    const ctx = c.getContext("2d");
-    const img = ctx.createImageData(sz, sz);
-    const data = img.data;
-    const TAU = Math.PI * 2;
-
-    // Gentle low-frequency periodic waves avoid distance aliasing/moiré on world-space UVs
-    const waves = [
-      { kx: 1, ky: 1, amp: 0.30, ph: 0.4 },
-      { kx: -1, ky: 2, amp: 0.24, ph: 1.7 },
-      { kx: 2, ky: -1, amp: 0.18, ph: 2.9 },
-      { kx: 2, ky: 2, amp: 0.10, ph: 0.8 },
-      { kx: -2, ky: -1, amp: 0.08, ph: 4.1 }
-    ];
-
-    for (let y = 0; y < sz; y++) {
-      const v = y / sz;
-      for (let x = 0; x < sz; x++) {
-        const u = x / sz;
-        let dx = 0;
-        let dy = 0;
-        for (let i = 0; i < waves.length; i++) {
-          const w = waves[i];
-          const phase = (w.kx * u + w.ky * v) * TAU + w.ph;
-          const dc = Math.cos(phase) * w.amp;
-          dx += dc * w.kx;
-          dy += dc * w.ky;
-        }
-        const scale = 0.10;
-        let nx = -dx * scale;
-        let ny = -dy * scale;
-        let nz = 1.0;
-        const inv = 1.0 / Math.hypot(nx, ny, nz);
-        nx *= inv;
-        ny *= inv;
-        nz *= inv;
-        const idx = (y * sz + x) * 4;
-        data[idx] = Math.max(0, Math.min(255, Math.round((nx * 0.5 + 0.5) * 255)));
-        data[idx + 1] = Math.max(0, Math.min(255, Math.round((ny * 0.5 + 0.5) * 255)));
-        data[idx + 2] = Math.max(0, Math.min(255, Math.round((nz * 0.5 + 0.5) * 255)));
-        data[idx + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return c;
-  }
-
-  function makeWaterNormalTex(canvas, repeatScale) {
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeatScale, repeatScale);
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  const waterNormalCanvas = makeWaterNormalCanvas();
-  const lakeNormalTex = makeWaterNormalTex(waterNormalCanvas, 0.011);
-  const riverNormalTex = makeWaterNormalTex(waterNormalCanvas, 0.013);
-  const canalNormalTex = makeWaterNormalTex(waterNormalCanvas, 0.016);
-
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0x857f74, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -1 });
+  const stoneWalkPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 24, 2) : null;
+  const rimPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 10, 1) : null;
+  const rimMat = new THREE.MeshStandardMaterial(rimPBR ? {
+    map: rimPBR.map, normalMap: rimPBR.normalMap, normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: rimPBR.roughnessMap, aoMap: rimPBR.aoMap, aoMapIntensity: 0.55,
+    color: 0x86817a, roughness: 1.0, metalness: 0.04, polygonOffset: true, polygonOffsetFactor: -1
+  } : { color: 0x706c64, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1 });
   const lakeMat = new THREE.MeshStandardMaterial({
-    color: 0x2d6e84, roughness: 0.28, metalness: 0.14,
-    normalMap: lakeNormalTex, normalScale: new THREE.Vector2(0.055, 0.055),
-    envMap: U.SHARED_SKY_ENV, envMapIntensity: 0.58, side: THREE.DoubleSide,
+    color: 0x253e4a, roughness: 0.11, metalness: 0.06,
+    envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.25, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
-  const riverMat = new THREE.MeshStandardMaterial({
-    color: 0x38798e, roughness: 0.30, metalness: 0.12,
-    normalMap: riverNormalTex, normalScale: new THREE.Vector2(0.065, 0.065),
-    envMap: U.SHARED_SKY_ENV, envMapIntensity: 0.52, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-  });
-  const canalMat = new THREE.MeshStandardMaterial({
-    color: 0x357e9d, roughness: 0.26, metalness: 0.16,
-    normalMap: canalNormalTex, normalScale: new THREE.Vector2(0.050, 0.050),
-    envMap: U.SHARED_SKY_ENV, envMapIntensity: 0.65, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
-  });
+  const riverMat = (window.SCU_WATER && typeof window.SCU_WATER.createLightweightWaterMaterial === "function")
+    ? window.SCU_WATER.createLightweightWaterMaterial({
+        deepColor: 0x162d38, shallowColor: 0x294a58,
+        tileScale: 0.032, normalScale: 0.112, reflectMix: 0.86, lampBoost: 1.15,
+        polygonOffsetFactor: -2, polygonOffsetUnits: -2
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x2a4552, roughness: 0.13, metalness: 0.06,
+        envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.20, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+      });
+  const canalMat = (window.SCU_WATER && typeof window.SCU_WATER.createLightweightWaterMaterial === "function")
+    ? window.SCU_WATER.createLightweightWaterMaterial({
+        deepColor: 0x152c3a, shallowColor: 0x254556,
+        tileScale: 0.045, normalScale: 0.108, reflectMix: 0.88, lampBoost: 1.25,
+        polygonOffsetFactor: -3, polygonOffsetUnits: -3
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x274352, roughness: 0.10, metalness: 0.06,
+        envMap: U.SHARED_SKY_ENV, envMapIntensity: 1.35, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+      });
 
   function addPolylineRim(pts, yTop, h, w, mat) {
     if (!pts || pts.length < 2) return;
@@ -199,12 +137,36 @@ function buildCampusInfra() {
   for (const w of D.waterPolygons) {
     const sh = ptsToShape(w.outer, w.holes);
     const geo = new THREE.ShapeGeometry(sh);
-    geo.rotateX(-Math.PI / 2);
-    const mat = w.kind === "lake" ? lakeMat : (w.kind === "canal" ? canalMat : riverMat);
-    const yLvl = w.kind === "canal" ? 0.16 : (w.kind === "lake" ? 0.12 : 0.08);
-    const m = new THREE.Mesh(geo, mat);
-    m.position.y = yLvl;
-    m.receiveShadow = true;
+    let m;
+    if (w.kind === "lake" && window.SCU_WATER && typeof window.SCU_WATER.createReflectiveWater === "function") {
+      // Note: Reflector expects local plane facing +Z before rotation.x = -PI/2
+      let cx = 0, cz = 0;
+      for (const p of w.outer) { cx += p[0]; cz += p[1]; }
+      cx /= Math.max(1, w.outer.length);
+      cz /= Math.max(1, w.outer.length);
+      m = window.SCU_WATER.createReflectiveWater(geo, {
+        isCircular: false,
+        centerXZ: [cx, cz],
+        radius: 180,
+        maxReflectDist: 560,
+        textureSize: 512,
+        tileScale: 0.042,
+        normalScale: 0.105,
+        deepColor: 0x18303c,
+        shallowColor: 0x2b4b5c,
+        reflectMix: 0.92,
+        lampBoost: 1.15
+      });
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.14;
+    } else {
+      geo.rotateX(-Math.PI / 2);
+      const mat = w.kind === "lake" ? lakeMat : (w.kind === "canal" ? canalMat : riverMat);
+      const yLvl = w.kind === "canal" ? 0.16 : (w.kind === "lake" ? 0.12 : 0.08);
+      m = new THREE.Mesh(geo, mat);
+      m.position.y = yLvl;
+      m.receiveShadow = true;
+    }
     const mid = w.outer[Math.floor(w.outer.length / 2)];
     m.userData = { info: U.makeInfo(`【实测水系】${w.name}`, `OpenStreetMap WGS-84 真实岸线多边形（${w.outer.length} 顶点${w.holes.length ? ` + ${w.holes.length} 湖心岛` : ""}）。`, mid[0], mid[1], -1.8) };
     waterGroup.add(m);
@@ -226,9 +188,18 @@ function buildCampusInfra() {
   cGroup.position.set(cMidX, 0, cMidZ);
   cGroup.rotation.y = THREE.MathUtils.degToRad(ac.angleDeg);
   // Upgraded History & Culture Corridor: 36 sculpted open-calendar granite monoliths (5 chapters)
-  const monolithMat = new THREE.MeshStandardMaterial({ color: 0xcfc8be, roughness: 0.72, metalness: 0.05 });
+  const monolithPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 1, 1) : null;
+  const monolithMat = new THREE.MeshStandardMaterial(monolithPBR ? {
+    map: monolithPBR.map, normalMap: monolithPBR.normalMap, normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: monolithPBR.roughnessMap, aoMap: monolithPBR.aoMap, aoMapIntensity: 0.50,
+    color: 0xcfc8be, roughness: 1.0, metalness: 0.05
+  } : { color: 0xcfc8be, roughness: 0.72, metalness: 0.05 });
   const monolithCapMat = new THREE.MeshStandardMaterial({ color: 0x6c2c24, roughness: 0.62, metalness: 0.12 });
-  const walkwayMat = new THREE.MeshStandardMaterial({ color: 0xd4cdc3, roughness: 0.80 });
+  const walkwayMat = new THREE.MeshStandardMaterial(stoneWalkPBR ? {
+    map: stoneWalkPBR.map, normalMap: stoneWalkPBR.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: stoneWalkPBR.roughnessMap, aoMap: stoneWalkPBR.aoMap, aoMapIntensity: 0.55,
+    color: 0xcac4ba, roughness: 1.0, metalness: 0.04
+  } : { color: 0xd4cdc3, roughness: 0.80 });
   const chapters = [
     { no: "01", title: "源头活水", sub: "1896 — 1949", note: "锦江书院 · 四川大学溯源" },
     { no: "02", title: "治校方略", sub: "1950 — 1977", note: "院系调整 · 学科奠基" },
@@ -267,7 +238,7 @@ function buildCampusInfra() {
     ctx.fillRect(36, 280, 152, 5);
     ctx.fillRect(36, 294, 170, 5);
     const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   }
@@ -349,29 +320,105 @@ function buildCampusInfra() {
   });
   waterGroup.add(cGroup);
 
-  // Roundabout / Knowledge Plaza hub near Library SE & Canal SW
-  const rPlaza = new THREE.Mesh(
-    new THREE.CylinderGeometry(36, 37, 0.28, 48),
-    new THREE.MeshStandardMaterial({ map: U.makeGridTex("#cbc3b8", "rgba(92,84,76,0.28)", 10, 10, 10, 256), roughness: 0.80 })
-  );
-  rPlaza.position.set(0, 0.14, 0);
+  // Roundabout / Knowledge Plaza hub (Benchmark Zone: 4-channel PBR + chamfered curbs + live Reflector water!)
+  const plazaPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("granite_plaza", 14, 14) : null;
+  const concPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 8, 2) : null;
+  const curbPBRMat = new THREE.MeshStandardMaterial(concPBR ? {
+    map: concPBR.map, normalMap: concPBR.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: concPBR.roughnessMap, aoMap: concPBR.aoMap, aoMapIntensity: 0.8,
+    color: 0xa29d94, roughness: 1.0, metalness: 0.04
+  } : { color: 0x8d8880, roughness: 0.86, metalness: 0.04 });
+
+  const rPlazaGeo = new THREE.CylinderGeometry(36, 36.2, 0.24, 64);
+  const rPlazaMat = new THREE.MeshStandardMaterial(plazaPBR ? {
+    map: plazaPBR.map, normalMap: plazaPBR.normalMap, normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: plazaPBR.roughnessMap, aoMap: plazaPBR.aoMap, aoMapIntensity: 0.85,
+    color: 0xc2beb6, roughness: 1.0, metalness: 0.04
+  } : { map: U.makeGridTex("#cbc3b8", "rgba(92,84,76,0.28)", 10, 10, 10, 256), roughness: 0.80 });
+  const rPlaza = new THREE.Mesh(rPlazaGeo, rPlazaMat);
+  rPlaza.position.set(0, 0.12, 0);
   rPlaza.receiveShadow = true;
-  rPlaza.userData = { info: U.makeInfo("知识广场 / 景行圆盘", "校园核心枢纽（基准原点 0,0），衔接图书馆、长桥、历史文化长廊与南门中轴。", 0, 0, 0.3) };
+  rPlaza.userData = { info: U.makeInfo("知识广场 / 景行圆盘", "校园核心枢纽（基准原点 0,0），1K 四通道 PBR 花岗岩地砖 + 倒角路缘石 + 实时 Reflector 镜面水池。", 0, 0, 0.3) };
   roadsGroup.add(rPlaza);
-  const fRing = new THREE.Mesh(new THREE.CylinderGeometry(20, 21, 0.72, 36), rimMat);
-  fRing.position.set(0, 0.42, 0); roadsGroup.add(fRing);
-  const fWater = new THREE.Mesh(new THREE.CircleGeometry(18.5, 36), lakeMat);
-  fWater.rotation.x = -Math.PI / 2; fWater.position.set(0, 0.80, 0); roadsGroup.add(fWater);
+
+  // Outer 14cm chamfered granite curb ring around Knowledge Plaza
+  const outerCurbProfile = [
+    new THREE.Vector2(35.85, 0.0),
+    new THREE.Vector2(36.50, 0.0),
+    new THREE.Vector2(36.48, 0.20),
+    new THREE.Vector2(36.38, 0.27),
+    new THREE.Vector2(35.92, 0.27),
+    new THREE.Vector2(35.85, 0.22)
+  ];
+  const outerCurb = new THREE.Mesh(new THREE.LatheGeometry(outerCurbProfile, 72), curbPBRMat);
+  outerCurb.castShadow = true;
+  outerCurb.receiveShadow = true;
+  roadsGroup.add(outerCurb);
+
+  // Inner chamfered coping wall for circular reflecting pool
+  const poolWallProfile = [
+    new THREE.Vector2(19.05, 0.20),
+    new THREE.Vector2(20.65, 0.20),
+    new THREE.Vector2(20.62, 0.62),
+    new THREE.Vector2(20.48, 0.72),
+    new THREE.Vector2(19.22, 0.72),
+    new THREE.Vector2(19.05, 0.60)
+  ];
+  const fRing = new THREE.Mesh(new THREE.LatheGeometry(poolWallProfile, 72), curbPBRMat);
+  fRing.castShadow = true;
+  fRing.receiveShadow = true;
+  roadsGroup.add(fRing);
+
+  // Dark wet stone pool basin floor
+  const poolFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(19.2, 64),
+    new THREE.MeshStandardMaterial({ color: 0x162229, roughness: 0.75, metalness: 0.08 })
+  );
+  poolFloor.rotation.x = -Math.PI / 2;
+  poolFloor.position.set(0, 0.26, 0);
+  poolFloor.receiveShadow = true;
+  roadsGroup.add(poolFloor);
+
+  // Live HDR-safe Reflector water with dual ripples, Fresnel, depth gradient & lamp streaks
+  let fWater;
+  if (window.SCU_WATER && typeof window.SCU_WATER.createReflectiveWater === "function") {
+    fWater = window.SCU_WATER.createReflectiveWater(new THREE.CircleGeometry(19.25, 64), {
+      isCircular: true,
+      centerXZ: [0, 0],
+      radius: 19.25,
+      maxReflectDist: 280,
+      textureSize: 512,
+      tileScale: 0.068,
+      normalScale: 0.115,
+      deepColor: 0x10212d,
+      shallowColor: 0x244252,
+      reflectMix: 0.94,
+      lampBoost: 1.40
+    });
+    fWater.rotation.x = -Math.PI / 2;
+    fWater.position.set(0, 0.62, 0);
+  } else {
+    fWater = new THREE.Mesh(new THREE.CircleGeometry(19.25, 64), lakeMat);
+    fWater.rotation.x = -Math.PI / 2;
+    fWater.position.set(0, 0.62, 0);
+  }
+  roadsGroup.add(fWater);
 
   // ---------------------------------------------------------------------------
   // 3. Exact OSM Leisure / Sports / Parks (15 real polygons)
   // ---------------------------------------------------------------------------
-  const parkMat = new THREE.MeshStandardMaterial({ color: 0x628c4a, roughness: 0.94, polygonOffset: true, polygonOffsetFactor: -1 });
-  const trackMat = new THREE.MeshStandardMaterial({ color: 0xc2543c, roughness: 0.84, polygonOffset: true, polygonOffsetFactor: -2 });
-  const soccerMat = new THREE.MeshStandardMaterial({ color: 0x3b8a3a, roughness: 0.90, polygonOffset: true, polygonOffsetFactor: -3 });
-  const tennisMat = new THREE.MeshStandardMaterial({ color: 0x326a99, roughness: 0.82, polygonOffset: true, polygonOffsetFactor: -2 });
-  const poolMat = new THREE.MeshStandardMaterial({ color: 0x36b2c9, roughness: 0.15, metalness: 0.25, polygonOffset: true, polygonOffsetFactor: -2 });
-  const courtMat = new THREE.MeshStandardMaterial({ color: 0xbf6845, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -2 });
+  const parkMat = new THREE.MeshStandardMaterial({ color: 0x536644, roughness: 0.94, polygonOffset: true, polygonOffsetFactor: -1 });
+  const trackMat = new THREE.MeshStandardMaterial({ color: 0x8c4d41, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -2 });
+  const soccerMat = new THREE.MeshStandardMaterial({ color: 0x45633f, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3 });
+  const tennisMat = new THREE.MeshStandardMaterial({ color: 0x3e586e, roughness: 0.84, polygonOffset: true, polygonOffsetFactor: -2 });
+  const poolMat = (window.SCU_WATER && typeof window.SCU_WATER.createLightweightWaterMaterial === "function")
+    ? window.SCU_WATER.createLightweightWaterMaterial({
+        deepColor: 0x1d4e5c, shallowColor: 0x357584,
+        tileScale: 0.085, normalScale: 0.095, reflectMix: 0.72, lampBoost: 0.9,
+        polygonOffsetFactor: -2, polygonOffsetUnits: -2, fixedTint: true
+      })
+    : new THREE.MeshStandardMaterial({ color: 0x346773, roughness: 0.12, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: -2 });
+  const courtMat = new THREE.MeshStandardMaterial({ color: 0x8c5c49, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -2 });
 
   for (const lz of D.leisure) {
     if (!lz.pts || lz.pts.length < 3) continue;
@@ -402,20 +449,178 @@ function buildCampusInfra() {
   }
 
   // ---------------------------------------------------------------------------
+  // 3b. Hardscape Aprons (水泥硬化地坪 vs 花岗岩广场 vs 天然草坪) — ONLY 2 merged Draw Calls!
+  // ---------------------------------------------------------------------------
+  function polygonSignedArea2D(pts) {
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    return area * 0.5;
+  }
+
+  function expandPolygonOutward(pts, dist) {
+    if (!pts || pts.length < 3 || !dist) return pts;
+    const n = pts.length;
+    const area = polygonSignedArea2D(pts);
+    // For signedArea > 0 (CCW in XZ), outward normal of (dx, dz) is (dz, -dx); opposite for CW.
+    const sign = area >= 0 ? 1 : -1;
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const pPrev = pts[(i - 1 + n) % n];
+      const pCur = pts[i];
+      const pNext = pts[(i + 1) % n];
+      let d1x = pCur[0] - pPrev[0], d1z = pCur[1] - pPrev[1];
+      let d2x = pNext[0] - pCur[0], d2z = pNext[1] - pCur[1];
+      const l1 = Math.hypot(d1x, d1z) || 1;
+      const l2 = Math.hypot(d2x, d2z) || 1;
+      const n1x = (sign * d1z) / l1, n1z = (-sign * d1x) / l1;
+      const n2x = (sign * d2z) / l2, n2z = (-sign * d2x) / l2;
+      let mx = n1x + n2x, mz = n1z + n2z;
+      const ml = Math.hypot(mx, mz);
+      let ox, oz;
+      if (ml < 0.001) {
+        ox = n1x * dist;
+        oz = n1z * dist;
+      } else {
+        mx /= ml; mz /= ml;
+        const denom = Math.max(0.45, mx * n1x + mz * n1z);
+        const miterLen = Math.min(dist * 1.6, dist / denom);
+        ox = mx * miterLen;
+        oz = mz * miterLen;
+      }
+      out[i] = [pCur[0] + ox, pCur[1] + oz];
+    }
+    return out;
+  }
+
+  function mergeShapesWorldUV(shapes, yElev, uvScale) {
+    const posArr = [], normArr = [], uvArr = [];
+    for (let si = 0; si < shapes.length; si++) {
+      const g = new THREE.ShapeGeometry(shapes[si]);
+      g.rotateX(-Math.PI / 2);
+      const nonIdx = g.index ? g.toNonIndexed() : g;
+      const p = nonIdx.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), z = p.getZ(i);
+        posArr.push(x, yElev, z);
+        normArr.push(0, 1, 0);
+        uvArr.push(x * uvScale, z * uvScale);
+      }
+      g.dispose();
+      if (nonIdx !== g) nonIdx.dispose();
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
+    merged.setAttribute("normal", new THREE.Float32BufferAttribute(normArr, 3));
+    merged.setAttribute("uv", new THREE.Float32BufferAttribute(uvArr, 2));
+    return merged;
+  }
+
+  const concreteShapes = [];
+  const graniteShapes = [];
+  const graniteCats = new Set(["teaching", "admin", "dining", "gym"]);
+
+  for (const b of D.buildings) {
+    if (!b || !b.outer || b.outer.length < 3 || b.replacedByHero) continue;
+    // Skip Teaching 1 cluster buildings whose front cantilevers directly over Mingyuan Lake
+    if (b.name && /一教|第一教学/.test(b.name)) continue;
+    if (graniteCats.has(b.category)) {
+      graniteShapes.push(ptsToShape(expandPolygonOutward(b.outer, 8.5), b.holes || []));
+    } else if (b.category === "industrial" || b.category === "lab" || b.category === "hospital") {
+      concreteShapes.push(ptsToShape(expandPolygonOutward(b.outer, 7.5), b.holes || []));
+    } else {
+      // dorm, service, generic — keep interior courtyard holes as lush green lawn!
+      concreteShapes.push(ptsToShape(expandPolygonOutward(b.outer, 5.0), b.holes || []));
+    }
+  }
+
+  // Hard-surface sports courts sit on concrete surrounds instead of floating on grass
+  for (const lz of D.leisure) {
+    if (!lz.pts || lz.pts.length < 3) continue;
+    if (lz.kind === "court" || lz.kind === "tennis" || lz.kind === "swimming") {
+      concreteShapes.push(ptsToShape(expandPolygonOutward(lz.pts, 3.5), []));
+    }
+  }
+
+  // Unified South Gate – Admin – Comprehensive Civic Granite Plaza ([150,210] to [255,305])
+  const civicPlazaPts = [
+    [150, 210], [255, 210], [255, 305], [150, 305]
+  ];
+  const civicPlazaShape = ptsToShape(civicPlazaPts, []);
+
+  const apronConcPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 1, 1) : null;
+  const apronGranPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("granite_plaza", 1, 1) : null;
+
+  const concreteApronMat = new THREE.MeshStandardMaterial(apronConcPBR ? {
+    map: apronConcPBR.map, normalMap: apronConcPBR.normalMap, normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: apronConcPBR.roughnessMap, aoMap: apronConcPBR.aoMap, aoMapIntensity: 0.55,
+    color: 0xa6a39c, roughness: 1.0, metalness: 0.03, envMapIntensity: 1.05,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+  } : { color: 0xa09d96, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1 });
+
+  const graniteApronMat = new THREE.MeshStandardMaterial(apronGranPBR ? {
+    map: apronGranPBR.map, normalMap: apronGranPBR.normalMap, normalScale: new THREE.Vector2(0.80, 0.80),
+    roughnessMap: apronGranPBR.roughnessMap, aoMap: apronGranPBR.aoMap, aoMapIntensity: 0.58,
+    color: 0xb2aea6, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.08,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+  } : { color: 0xaca8a0, roughness: 0.84, polygonOffset: true, polygonOffsetFactor: -1 });
+
+  if (concreteShapes.length) {
+    const concGeo = mergeShapesWorldUV(concreteShapes, 0.044, 0.14);
+    const concMesh = new THREE.Mesh(concGeo, concreteApronMat);
+    concMesh.receiveShadow = true;
+    concMesh.name = "Campus_Concrete_Aprons";
+    roadsGroup.add(concMesh);
+  }
+  if (graniteShapes.length) {
+    const granGeo = mergeShapesWorldUV(graniteShapes, 0.046, 0.12);
+    const granMesh = new THREE.Mesh(granGeo, graniteApronMat);
+    granMesh.receiveShadow = true;
+    granMesh.name = "Campus_Granite_Aprons";
+    roadsGroup.add(granMesh);
+  }
+  {
+    const civicGeo = mergeShapesWorldUV([civicPlazaShape], 0.048, 0.12);
+    const civicMesh = new THREE.Mesh(civicGeo, graniteApronMat);
+    civicMesh.receiveShadow = true;
+    civicMesh.name = "Civic_SouthGate_Plaza_Apron";
+    roadsGroup.add(civicMesh);
+  }
+
+  // ---------------------------------------------------------------------------
   // 4. Exact OSM Road Network (203 ways with hierarchy-driven widths & surfaces)
   // ---------------------------------------------------------------------------
+  const asphaltPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("asphalt_road", 1, 1) : null;
+  const walkPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 1, 1) : null;
+  const makeAsphaltMat = (hex) => new THREE.MeshStandardMaterial(asphaltPBR ? {
+    map: asphaltPBR.map, normalMap: asphaltPBR.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: asphaltPBR.roughnessMap, aoMap: asphaltPBR.aoMap, aoMapIntensity: 0.65,
+    color: hex, roughness: 1.0, metalness: 0.04, side: THREE.DoubleSide
+  } : { color: hex, roughness: 0.82, side: THREE.DoubleSide });
+  const makeWalkMat = (hex) => new THREE.MeshStandardMaterial(walkPBR ? {
+    map: walkPBR.map, normalMap: walkPBR.normalMap, normalScale: new THREE.Vector2(0.88, 0.88),
+    roughnessMap: walkPBR.roughnessMap, aoMap: walkPBR.aoMap, aoMapIntensity: 0.75,
+    color: hex, roughness: 1.0, metalness: 0.03, side: THREE.DoubleSide
+  } : { color: hex, roughness: 0.86, side: THREE.DoubleSide });
+
   const roadMats = {
-    primary: new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }),
-    secondary: new THREE.MeshStandardMaterial({ color: 0x434950, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }),
-    tertiary: new THREE.MeshStandardMaterial({ color: 0x52585f, roughness: 0.86, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }),
-    residential: new THREE.MeshStandardMaterial({ color: 0x62686e, roughness: 0.86, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }),
-    unclassified: new THREE.MeshStandardMaterial({ color: 0x6a7076, roughness: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }),
-    service: new THREE.MeshStandardMaterial({ color: 0x868b8e, roughness: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }),
-    pedestrian: new THREE.MeshStandardMaterial({ color: 0xc8bfb2, roughness: 0.84, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }),
-    footway: new THREE.MeshStandardMaterial({ color: 0xd0c8bc, roughness: 0.86, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }),
-    path: new THREE.MeshStandardMaterial({ color: 0xc7beaf, roughness: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }),
-    cycleway: new THREE.MeshStandardMaterial({ color: 0x996d60, roughness: 0.86, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })
+    primary: makeAsphaltMat(0x767b82),
+    secondary: makeAsphaltMat(0x7e838a),
+    tertiary: makeAsphaltMat(0x888d94),
+    residential: makeAsphaltMat(0x90959c),
+    unclassified: makeAsphaltMat(0x989da4),
+    service: makeAsphaltMat(0xa4a8ae),
+    pedestrian: makeWalkMat(0xc4beb3),
+    footway: makeWalkMat(0xcac4b8),
+    path: makeWalkMat(0xc0baae),
+    cycleway: makeWalkMat(0x9c7b70)
   };
+  const roadCurbMat = new THREE.MeshStandardMaterial(concPBR ? {
+    map: concPBR.map, normalMap: concPBR.normalMap, normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: concPBR.roughnessMap, color: 0x9b968e, roughness: 1.0, metalness: 0.03
+  } : { color: 0x8f8a82, roughness: 0.86 });
   const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xb0aea8, roughness: 0.72, side: THREE.DoubleSide });
 
   function buildRoadRibbon(r) {
@@ -425,10 +630,16 @@ function buildCampusInfra() {
 
     const pts = r.pts;
     const hw = r.width * 0.5;
-    const y = r.bridge ? 0.62 : (r.cls === "primary" ? 0.28 : (r.cls === "secondary" ? 0.27 : (r.cls === "tertiary" ? 0.26 : (r.cls === "residential" || r.cls === "unclassified" ? 0.25 : 0.24))));
+    const y = r.bridge ? 0.62 : (r.cls === "primary" ? 0.19 : (r.cls === "secondary" ? 0.18 : (r.cls === "tertiary" ? 0.17 : (r.cls === "residential" || r.cls === "unclassified" ? 0.16 : 0.15))));
     const positions = [];
+    const uvs = [];
     const indices = [];
+    let arcLen = 0;
+    const tileLen = (r.cls === "pedestrian" || r.cls === "footway" || r.cls === "path") ? 6.0 : 8.5;
+    const uSpan = Math.max(0.5, r.width / tileLen);
+
     for (let i = 0; i < pts.length; i++) {
+      if (i > 0) arcLen += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
       const pP = pts[Math.max(0, i - 1)];
       const pN = pts[Math.min(pts.length - 1, i + 1)];
       const dx = pN[0] - pP[0], dz = pN[1] - pP[1];
@@ -438,6 +649,8 @@ function buildCampusInfra() {
         pts[i][0] + nx * hw, y, pts[i][1] + nz * hw,
         pts[i][0] - nx * hw, y, pts[i][1] - nz * hw
       );
+      const vCoord = arcLen / tileLen;
+      uvs.push(0, vCoord, uSpan, vCoord);
       if (i < pts.length - 1) {
         const b = i * 2;
         indices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
@@ -445,6 +658,7 @@ function buildCampusInfra() {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, r.bridge ? bridgeMat : (roadMats[r.cls] || roadMats.residential));
@@ -452,6 +666,54 @@ function buildCampusInfra() {
     if (r.name) {
       const mid = pts[Math.floor(pts.length / 2)];
       m.userData = { info: U.makeInfo(`【实测道路】${r.name}`, `等级: ${r.cls} | 宽度约 ${r.width}m${r.bridge ? " (桥梁)" : ""}。`, mid[0], mid[1], y) };
+    }
+
+    // Add 12cm physical chamfered stone curbs along roads & walkways (eliminates floating paper tape!)
+    if (!r.bridge && (r.cls === "pedestrian" || r.cls === "footway" || r.cls === "primary" || r.cls === "secondary" || r.cls === "tertiary")) {
+      const grp = new THREE.Group();
+      grp.add(m);
+      const cPos = [];
+      const cIdx = [];
+      const curbW = 0.24;
+      const curbH = 0.13;
+      const curbTop = y + curbH * 0.65;
+      const curbBot = -0.02;
+      [-1, 1].forEach(side => {
+        const baseOff = cPos.length / 3;
+        for (let i = 0; i < pts.length; i++) {
+          const pP = pts[Math.max(0, i - 1)];
+          const pN = pts[Math.min(pts.length - 1, i + 1)];
+          const dx = pN[0] - pP[0], dz = pN[1] - pP[1];
+          const len = Math.hypot(dx, dz) || 1;
+          const nx = (-dz / len) * side, nz = (dx / len) * side;
+          const xIn = pts[i][0] + nx * hw, zIn = pts[i][1] + nz * hw;
+          const xMid = pts[i][0] + nx * (hw + 0.05), zMid = pts[i][1] + nz * (hw + 0.05);
+          const xOut = pts[i][0] + nx * (hw + curbW), zOut = pts[i][1] + nz * (hw + curbW);
+          // 4-point chamfered curb cross-section per station
+          cPos.push(
+            xIn, curbBot, zIn,
+            xMid, curbTop, zMid,
+            xOut - nx * 0.04, curbTop, zOut - nz * 0.04,
+            xOut, curbBot, zOut
+          );
+          if (i < pts.length - 1) {
+            const k0 = baseOff + i * 4;
+            const k1 = baseOff + (i + 1) * 4;
+            cIdx.push(k0 + 0, k1 + 0, k0 + 1, k0 + 1, k1 + 0, k1 + 1);
+            cIdx.push(k0 + 1, k1 + 1, k0 + 2, k0 + 2, k1 + 1, k1 + 2);
+            cIdx.push(k0 + 2, k1 + 2, k0 + 3, k0 + 3, k1 + 2, k1 + 3);
+          }
+        }
+      });
+      const cGeo = new THREE.BufferGeometry();
+      cGeo.setAttribute("position", new THREE.Float32BufferAttribute(cPos, 3));
+      cGeo.setIndex(cIdx);
+      cGeo.computeVertexNormals();
+      const cMesh = new THREE.Mesh(cGeo, roadCurbMat);
+      cMesh.castShadow = false;
+      cMesh.receiveShadow = true;
+      grp.add(cMesh);
+      return grp;
     }
     return m;
   }
@@ -462,7 +724,7 @@ function buildCampusInfra() {
   }
 
   // Round 7: Rounded road junction caps eliminating polyline corner gaps in dorm zones
-  const junctionMat = new THREE.MeshStandardMaterial({ color: 0x52585f, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const junctionMat = new THREE.MeshStandardMaterial({ color: 0x42474e, roughness: 0.82, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const juncGeo = new THREE.CircleGeometry(1, 16);
   juncGeo.rotateX(-Math.PI / 2);
   const juncMap = new Map();
@@ -495,12 +757,18 @@ function buildCampusInfra() {
 
   // Round 7: Continuous 14m warm-stone pedestrian avenue 「i创街 / 西园商业街」 linking dorms to 青春广场
   const iChuangPts = [[-915, 380], [-740, 310], [-570, 239], [-505, 192]];
-  const iChuangMat = new THREE.MeshStandardMaterial({
-    color: 0xcfc2ae, roughness: 0.78, side: THREE.DoubleSide,
+  const iChuangPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 28, 3) : null;
+  const iChuangMat = new THREE.MeshStandardMaterial(iChuangPBR ? {
+    map: iChuangPBR.map, normalMap: iChuangPBR.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: iChuangPBR.roughnessMap, aoMap: iChuangPBR.aoMap, aoMapIntensity: 0.65,
+    color: 0x8f8678, roughness: 1.0, metalness: 0.04, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+  } : {
+    color: 0x8f8678, roughness: 0.84, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
   });
   const iCurbMat = new THREE.MeshStandardMaterial({
-    color: 0x9c8e7a, roughness: 0.84, side: THREE.DoubleSide,
+    color: 0x6f6558, roughness: 0.86, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
   });
   function buildPavedRibbon(pts, halfW, y, mat) {
@@ -597,6 +865,7 @@ function buildCampusInfra() {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const cTmp = new THREE.Color();
+    const cPeak = new THREE.Color(0x32402b);
     const rad = THREE.MathUtils.degToRad(rotDeg);
     const cosR = Math.cos(rad), sinR = Math.sin(rad);
 
@@ -620,7 +889,7 @@ function buildCampusInfra() {
       const h = heightFn(lx, lz);
       pos.setY(i, h);
       const k = Math.max(0, Math.min(1, h / peakH));
-      cTmp.setRGB(0.28 - k * 0.08, 0.49 - k * 0.07, 0.22 - k * 0.04);
+      cTmp.setHex(0x4e5d41).lerp(cPeak, k).convertSRGBToLinear();
       colors[i * 3] = cTmp.r; colors[i * 3 + 1] = cTmp.g; colors[i * 3 + 2] = cTmp.b;
     }
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -674,8 +943,8 @@ function buildCampusInfra() {
   const trunks = [];
   const canopies = []; // Each entry: { x, y, z, r, sy, cIdx }
   const ginkgoTrees = []; // Dedicated real branching fan-leaf ginkgo trees (no sphere blobs!)
-  const leafColors = [0x336629, 0x3f7a31, 0x2b5723, 0x4f8a39];
-  const ginkgoColors = [0xc9a82b, 0xdfb834];
+  const leafColors = [0x364d2f, 0x425c38, 0x2c4027, 0x4d663e];
+  const ginkgoColors = [0xcaa03b, 0xd6ad48];
   let seed = 20261221;
   const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
@@ -1053,7 +1322,7 @@ function buildCampusInfra() {
   // Iconic SCU ginkgo trunk anti-pest whitewash sleeves (0..1.35m)
   const wwTrunks = trunks.filter(t => t.whitewash);
   if (wwTrunks.length) {
-    const wwMat = new THREE.MeshStandardMaterial({ color: 0xeae8e2, roughness: 0.92, metalness: 0.0 });
+    const wwMat = new THREE.MeshStandardMaterial({ color: 0xc8c5be, roughness: 0.92, metalness: 0.0 });
     const wwIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.95, 1.06, 1.35, 7), wwMat, wwTrunks.length);
     wwIm.castShadow = true; wwIm.receiveShadow = true;
     wwTrunks.forEach((t, i) => {
@@ -1126,7 +1395,7 @@ function buildCampusInfra() {
       drawOvateLeaf(ctx, lx, ly, len, wid, rot, shade);
     }
     const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   }
@@ -1179,7 +1448,7 @@ function buildCampusInfra() {
       ctx.fill();
     }
     const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   }
@@ -1397,7 +1666,7 @@ function buildCampusInfra() {
       drawBilobedFanLeaf(ctx, lx, ly, lSize, rot, shade);
     }
     const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     return tex;
   }
@@ -1410,7 +1679,7 @@ function buildCampusInfra() {
     ctx.clearRect(0, 0, sz, sz);
     drawBilobedFanLeaf(ctx, sz * 0.5, sz * 0.68, sz * 0.58, 0, 1.0);
     const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     return tex;
   }
@@ -1599,10 +1868,10 @@ function buildCampusInfra() {
   const shedPool = avenueGinkgos.length ? avenueGinkgos : ginkgoTrees;
   const shedMat = new THREE.MeshStandardMaterial({
     map: ginkgoLeafTex,
-    color: 0xf4ca3a,
+    color: 0xcfa43e,
     alphaTest: 0.28,
     side: THREE.DoubleSide,
-    roughness: 0.60,
+    roughness: 0.68,
     metalness: 0.02
   });
   const ginkgoShedIm = new THREE.InstancedMesh(ginkgoLeafGeo, shedMat, ginkgoShedCount);
@@ -1614,7 +1883,7 @@ function buildCampusInfra() {
   const shedSeeds = new Float32Array(ginkgoShedCount * 3); // speed, phase, scale
   const shedRest = new Float32Array(ginkgoShedCount);
   const shedTreeIdx = new Int32Array(ginkgoShedCount);
-  const shedPalette = [0xffe033, 0xffcc18, 0xf7b810, 0xffe85c, 0xf2a90e];
+  const shedPalette = [0xd6ad48, 0xcaa03b, 0xdeb854, 0xbc8e30, 0xa87a2a];
   for (let i = 0; i < ginkgoShedCount; i++) {
     // Weight 60% of falling leaves to the scenic History Corridor ginkgo avenue
     const srcTree = (i % 5 < 3 && avenueGinkgos.length)
@@ -1694,7 +1963,7 @@ function buildCampusInfra() {
       ctx.stroke();
     }
     const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
 
@@ -1920,7 +2189,7 @@ function buildCampusInfra() {
   // Soaring low-poly white egrets circling above Mingyuan Lake & 不高山
   const egretsGroup = new THREE.Group();
   egretsGroup.name = "Campus_Egrets";
-  const egretBodyMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.58, side: THREE.DoubleSide });
+  const egretBodyMat = new THREE.MeshStandardMaterial({ color: 0xdad8d2, roughness: 0.62, side: THREE.DoubleSide });
   const egretBeakMat = new THREE.MeshStandardMaterial({ color: 0xd98a38, roughness: 0.62 });
   const wingLeftGeo = new THREE.BufferGeometry();
   wingLeftGeo.setAttribute("position", new THREE.Float32BufferAttribute([
@@ -1994,11 +2263,11 @@ function buildCampusInfra() {
   // ---------------------------------------------------------------------------
   const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.56, metalness: 0.55 });
   const lampGlobeMat = new THREE.MeshStandardMaterial({
-    color: 0xfff0cc, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.25, metalness: 0.05
+    color: 0xdcd4c4, emissive: 0xffc470, emissiveIntensity: 0.06, roughness: 0.25, metalness: 0.05
   });
   lampGlobeMat.userData.isLampGlobe = true;
   const floodHeadMat = new THREE.MeshStandardMaterial({
-    color: 0xf4f0e4, emissive: 0xffecc0, emissiveIntensity: 0.08, roughness: 0.28, metalness: 0.10
+    color: 0xd8d2c6, emissive: 0xffd084, emissiveIntensity: 0.06, roughness: 0.28, metalness: 0.10
   });
   floodHeadMat.userData.isLampGlobe = true;
   const lampGlobeMats = [lampGlobeMat, floodHeadMat];
@@ -2164,6 +2433,11 @@ function buildCampusInfra() {
   [[-60, -8], [-96, -8], [-132, -8], [-44, -40], [-44, -74], [-148, -42]].forEach(([lx, lz]) => {
     pushLamp(lx, lz, 0, 18);
   });
+  // Knowledge Plaza perimeter warm lamps illuminating chamfered pool & granite PBR tiles
+  for (let i = 0; i < 4; i++) {
+    const a = THREE.MathUtils.degToRad(45 + i * 90);
+    pushLamp(Math.cos(a) * 26.5, Math.sin(a) * 26.5, a, 12);
+  }
 
   // (b3) All campus roads: primary/secondary/tertiary/residential/unclassified/pedestrian (no 155 cap!)
   const roadOrder = ["primary", "secondary", "tertiary", "residential", "unclassified", "pedestrian"];
@@ -2307,74 +2581,19 @@ function buildCampusInfra() {
     sportsGroup.add(fmPoleIm, fmHeadIm);
   }
 
-  // (d2) Round 9: Additive Ground Warm-Gold Light Pools (MeshStandardMaterial, zero Z-fighting)
-  function makeLightPoolGlowTex() {
-    const sz = 128;
-    const c = document.createElement("canvas");
-    c.width = sz; c.height = sz;
-    const ctx = c.getContext("2d");
-    const g = ctx.createRadialGradient(sz * 0.5, sz * 0.5, 2, sz * 0.5, sz * 0.5, sz * 0.49);
-    g.addColorStop(0.0, "rgba(255,226,168,1.0)");
-    g.addColorStop(0.32, "rgba(255,213,138,0.58)");
-    g.addColorStop(0.68, "rgba(255,194,104,0.18)");
-    g.addColorStop(1.0, "rgba(0,0,0,0.0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, sz, sz);
-    const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
-    return t;
-  }
-  const poolGlowTex = makeLightPoolGlowTex();
-  const lightPoolMat = new THREE.MeshStandardMaterial({
-    color: 0x000000,
-    emissive: 0xffd58a,
-    emissiveMap: poolGlowTex,
-    emissiveIntensity: 0.0,
-    alphaMap: poolGlowTex,
-    transparent: true,
-    opacity: 0.0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
-    roughness: 1.0,
-    metalness: 0.0
-  });
-  lightPoolMat.userData.isLightPool = true;
-  const lightPoolGeo = new THREE.CircleGeometry(1.0, 18);
-  lightPoolGeo.rotateX(-Math.PI / 2);
-  const lightPoolMeshes = [];
-
-  function addLightPoolBatch(parent, items, yLvl) {
-    if (!items.length) return;
-    const im = new THREE.InstancedMesh(lightPoolGeo, lightPoolMat, items.length);
-    im.visible = false;
-    im.castShadow = false;
-    im.receiveShadow = false;
-    items.forEach((it, i) => {
-      dummy.position.set(it.x, yLvl, it.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(it.r, 1, it.r);
-      dummy.updateMatrix();
-      im.setMatrixAt(i, dummy.matrix);
-    });
-    im.instanceMatrix.needsUpdate = true;
-    parent.add(im);
-    lightPoolMeshes.push(im);
-  }
-
-  // Street lamps + i创街 + lakeside courtyard lamps (radius ~11m) & sports floodlights (radius ~28m)
-  const mainPoolItems = [];
-  streetLampCoords.forEach(it => mainPoolItems.push({ x: it.x, z: it.z, r: 11.0 }));
-  floodMastCoords.forEach(it => mainPoolItems.push({ x: it.x, z: it.z, r: 28.0 }));
-  addLightPoolBatch(roadsGroup, mainPoolItems, 0.31);
-
-  // Classic 5-globe canal lamps (radius ~14m, in canal local group space)
+  // Collect ALL world-space streetlamp globe coordinates for DynamicLampLightPool (NO fake stickers!)
+  const lampPositions = [];
+  streetLampCoords.forEach(it => lampPositions.push({ x: it.x, y: 6.45, z: it.z }));
+  // Classic 5-globe canal lamps converted from canal local space to world space
   if (fiveLampCoords.length) {
-    addLightPoolBatch(cGroup, fiveLampCoords.map(it => ({ x: it.x, z: it.z, r: 14.0 })), 0.31);
+    const cRad = THREE.MathUtils.degToRad(ac.angleDeg);
+    const cosC = Math.cos(cRad), sinC = Math.sin(cRad);
+    fiveLampCoords.forEach(it => {
+      const wx = cMidX + it.x * cosC + it.z * sinC;
+      const wz = cMidZ - it.x * sinC + it.z * cosC;
+      lampPositions.push({ x: wx, y: 7.4, z: wz });
+    });
   }
-
   // (e) Standing Lakeside Egrets (5 birds poised on shallow island banks)
   const standingEgrets = [];
   const legMat = new THREE.MeshStandardMaterial({ color: 0x3b3d38, roughness: 0.7 });
@@ -2464,7 +2683,6 @@ function buildCampusInfra() {
   }
 
   // (h) Lakeside Weeping Willows (垂柳): outer lake rim + 12 on 友谊林岛 + 8 on 湖心西岛
-  const willowMat = new THREE.MeshStandardMaterial({ color: 0x679a4e, roughness: 0.82 });
   const willows = [];
   const willowSpots = [];
   if (lakePoly) {
@@ -2516,8 +2734,74 @@ function buildCampusInfra() {
       added++;
     }
   }
+  // Alpha-cutout drooping willow frond & layered cedar pine-bough textures (ZERO ConeGeometry toys!)
+  function makePineBoughTex() {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 256, 256);
+    let s = 3307;
+    const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let i = 0; i < 160; i++) {
+      const ang = r() * Math.PI * 2;
+      const dist = 12 + Math.pow(r(), 0.72) * 98;
+      const x = 128 + Math.cos(ang) * dist;
+      const y = 128 + Math.sin(ang) * dist * 0.92;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang + (r() - 0.5) * 0.5);
+      const dark = dist < 45;
+      ctx.fillStyle = dark ? "#1d2e1e" : (r() > 0.45 ? "#2d452c" : "#3b5635");
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14 + r() * 14, 4.5 + r() * 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  function makeWillowFrondTex() {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 256, 256);
+    let s = 7717;
+    const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let i = 0; i < 42; i++) {
+      const sx = 24 + r() * 208;
+      const len = 110 + r() * 130;
+      ctx.strokeStyle = r() > 0.4 ? "#4d6b41" : "#3c5733";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(sx, 8 + r() * 24);
+      ctx.quadraticCurveTo(sx + (r() - 0.5) * 18, len * 0.55, sx + (r() - 0.5) * 26, len);
+      ctx.stroke();
+      for (let d = 16; d < len; d += 12) {
+        ctx.fillStyle = r() > 0.35 ? "#5a7a4b" : "#446138";
+        ctx.beginPath();
+        ctx.ellipse(sx + (r() - 0.5) * 14, d, 3.2, 6.8, (r() - 0.5) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  const pineBoughTex = makePineBoughTex();
+  const willowFrondTex = makeWillowFrondTex();
+  const willowMat = new THREE.MeshStandardMaterial({
+    color: 0xbacaa8, map: willowFrondTex, alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.84, metalness: 0.0
+  });
+  const cedarMat = new THREE.MeshStandardMaterial({
+    color: 0xbfd0b8, map: pineBoughTex, alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.88, metalness: 0.0
+  });
   const wTrunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 6.2, 6);
-  const wFrondGeo = new THREE.ConeGeometry(2.6, 5.8, 7);
+  const wCardGeo = new THREE.PlaneGeometry(5.6, 6.4);
   willowSpots.forEach(([wx, wz], i) => {
     const g = new THREE.Group();
     g.position.set(wx, 0.0, wz);
@@ -2526,21 +2810,22 @@ function buildCampusInfra() {
     trunk.rotation.z = 0.14;
     trunk.castShadow = true;
     const crown = new THREE.Group();
-    crown.position.set(0.35, 5.4, 0);
-    const c1 = new THREE.Mesh(wFrondGeo, willowMat);
-    c1.scale.set(1.15, 1.0, 1.15); c1.position.set(0, 0.2, 0); c1.castShadow = true; c1.receiveShadow = true;
-    const c2 = new THREE.Mesh(wFrondGeo, willowMat);
-    c2.scale.set(0.75, 1.18, 0.75); c2.position.set(1.2, -0.8, 0.8); c2.castShadow = true;
-    const c3 = new THREE.Mesh(wFrondGeo, willowMat);
-    c3.scale.set(0.72, 1.12, 0.72); c3.position.set(-1.1, -0.9, -0.9); c3.castShadow = true;
-    crown.add(c1, c2, c3);
+    crown.position.set(0.35, 5.2, 0);
+    // 4 crossed drooping frond cards replace the toy cone
+    for (let k = 0; k < 4; k++) {
+      const card = new THREE.Mesh(wCardGeo, willowMat);
+      card.rotation.y = (k / 4) * Math.PI + (i % 3) * 0.25;
+      card.position.set(Math.cos(k * 1.57) * 0.4, -0.6, Math.sin(k * 1.57) * 0.4);
+      card.castShadow = true;
+      card.receiveShadow = true;
+      crown.add(card);
+    }
     g.add(trunk, crown);
     treesGroup.add(g);
     willows.push({ crown, phase: i * 0.7 });
   });
 
-  // (i) 12 Dark-Green Cedars (雪松) framing Library peninsula & 不高山
-  const cedarMat = new THREE.MeshStandardMaterial({ color: 0x264d2f, roughness: 0.88 });
+  // (i) 12 Layered Alpha-Cutout Cedars (雪松) framing Library peninsula & 不高山 (zero ConeGeometry!)
   const cedarCoords = [
     // Library peninsula accents (outside building box)
     [-38, -28, 12.5], [-42, -88, 13.5], [-152, -96, 11.8], [-158, -12, 12.2], [-96, -118, 13.0], [-48, -56, 11.5],
@@ -2548,19 +2833,39 @@ function buildCampusInfra() {
     [bh.cx - 72, bh.cz + 26, 15.0], [bh.cx - 58, bh.cz - 34, 14.2], [bh.cx + 68, bh.cz - 22, 14.8],
     [bh.cx + 54, bh.cz + 38, 13.6], [bh.cx - 12, bh.cz + 58, 14.5], [bh.cx + 22, bh.cz - 52, 15.2]
   ];
-  cedarCoords.forEach(([cx, cz, h]) => {
+  const cedarBoughGeo = new THREE.PlaneGeometry(1.0, 1.0);
+  cedarCoords.forEach(([cx, cz, h], idx) => {
     const g = new THREE.Group();
     const isHill = Math.hypot(cx - bh.cx, cz - bh.cz) < 120;
     const baseY = isHill ? Math.max(0, bugao.heightFn(cx - bh.cx, cz - bh.cz) - 0.3) : 0.0;
     g.position.set(cx, baseY, cz);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, h * 0.45, 6), timberPostMat);
-    trunk.position.y = h * 0.22; trunk.castShadow = true;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.44, h * 0.88, 7), timberPostMat);
+    trunk.position.y = h * 0.44;
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
     g.add(trunk);
-    for (let t = 0; t < 4; t++) {
-      const tier = new THREE.Mesh(new THREE.ConeGeometry((4.4 - t * 0.82), h * 0.34, 8), cedarMat);
-      tier.position.y = h * (0.34 + t * 0.19);
-      tier.castShadow = true; tier.receiveShadow = true;
-      g.add(tier);
+    // 7 irregular layered pine-bough decks + subtle vertical cross cards
+    for (let t = 0; t < 7; t++) {
+      const frac = t / 6;
+      const span = (1.0 - frac * 0.68) * (7.2 + (idx % 3) * 0.8);
+      const y = h * (0.28 + frac * 0.64);
+      const flat = new THREE.Mesh(cedarBoughGeo, cedarMat);
+      flat.rotation.x = -Math.PI / 2 + (Math.sin(idx + t * 2.1) * 0.14);
+      flat.rotation.z = t * 1.15 + idx * 0.7;
+      flat.scale.set(span, span * 0.92, 1);
+      flat.position.set(Math.cos(t * 2.3) * 0.35, y, Math.sin(t * 1.9) * 0.35);
+      flat.castShadow = true;
+      flat.receiveShadow = true;
+      g.add(flat);
+      if (t % 2 === 0) {
+        const tilt = new THREE.Mesh(cedarBoughGeo, cedarMat);
+        tilt.rotation.y = t * 1.4 + idx;
+        tilt.rotation.x = 0.25;
+        tilt.scale.set(span * 0.78, span * 0.50, 1);
+        tilt.position.set(0, y + 0.3, 0);
+        tilt.castShadow = true;
+        g.add(tilt);
+      }
     }
     treesGroup.add(g);
   });
@@ -2570,13 +2875,13 @@ function buildCampusInfra() {
   //    Motto Stone, Bugao Hill Inscribed Boulder & 9 SCU VIS Wayfinding Signs
   // ---------------------------------------------------------------------------
   // (a) 3-tier trimmed shrubs (红继木 / 金叶女贞 / 冬青球) & seasonal flower clusters
-  const loropetalumMat = new THREE.MeshStandardMaterial({ color: 0x742a32, roughness: 0.88 });
-  const privetMat = new THREE.MeshStandardMaterial({ color: 0x9eb242, roughness: 0.86 });
-  const boxwoodMat = new THREE.MeshStandardMaterial({ color: 0x2f5a2b, roughness: 0.86 });
+  const loropetalumMat = new THREE.MeshStandardMaterial({ color: 0x693137, roughness: 0.88 });
+  const privetMat = new THREE.MeshStandardMaterial({ color: 0x829140, roughness: 0.86 });
+  const boxwoodMat = new THREE.MeshStandardMaterial({ color: 0x2f4828, roughness: 0.86 });
   const flowerMats = [
-    new THREE.MeshStandardMaterial({ color: 0xc93b4b, roughness: 0.72 }), // crimson rose/cosmos
-    new THREE.MeshStandardMaterial({ color: 0xe68aa8, roughness: 0.72 }), // soft pink
-    new THREE.MeshStandardMaterial({ color: 0xebb938, roughness: 0.72 })  // golden marigold
+    new THREE.MeshStandardMaterial({ color: 0x944348, roughness: 0.82 }), // muted rose/cosmos
+    new THREE.MeshStandardMaterial({ color: 0xb57b88, roughness: 0.82 }), // dusty pink
+    new THREE.MeshStandardMaterial({ color: 0xb89448, roughness: 0.82 })  // muted marigold
   ];
   const shrubRed = [], shrubGold = [], shrubGreen = [], flowerBuckets = [[], [], []];
   function scatterShrubPatch(cx, cz, rx, rz, count, withFlowers) {
@@ -2707,7 +3012,7 @@ function buildCampusInfra() {
       ctx.fillText("川大", 447, 202);
     }
     const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   }
@@ -2791,7 +3096,7 @@ function buildCampusInfra() {
     ctx.font = "bold 22px sans-serif";
     ctx.fillText(dirLine, 28, 218);
     const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   }
@@ -2945,7 +3250,7 @@ function buildCampusInfra() {
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(20, 1);
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   }
@@ -3062,8 +3367,7 @@ function buildCampusInfra() {
     flowerMats,
     flowerImList,
     lampGlobeMats,
-    lightPoolMeshes,
-    lightPoolMat,
+    lampPositions,
     fallenLeaves: {
       mesh: fallenGinkgoIm,
       mat: fallenMat,

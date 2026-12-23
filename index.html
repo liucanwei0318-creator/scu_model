@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>四川大学 · 江安校区 3D 实景精雕图鉴</title>
   <link rel="stylesheet" href="css/ui.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
 </head>
 <body>
   <div class="app-shell">
@@ -17,7 +25,7 @@
     </div>
   </div>
 
-  <!-- Top floating glass-pill bars (final+ vibe-coding layout) -->
+  <!-- Top floating glass-pill bars -->
   <header class="hud-top">
     <div class="brand-bar">
       <div class="brand-badge">川大</div>
@@ -43,7 +51,8 @@
       <button class="tool-btn" id="btn-flight" type="button">飞行</button>
       <button class="tool-btn" id="btn-stroll" type="button">漫步</button>
       <button class="tool-btn" id="btn-orbit" type="button">环绕</button>
-      <button class="tool-btn" id="btn-fps" type="button" title="帧率上限切换（30fps 省电 / 60fps 流畅）">30fps</button>
+      <button class="tool-btn" id="btn-quality" type="button" title="渲染画质档位切换（极高 / 均衡 / 流畅）">极高</button>
+      <button class="tool-btn" id="btn-fps" type="button" title="帧率上限切换（30fps 省电 / 60fps 流畅）">60fps</button>
       <div class="v-sep"></div>
       <div class="compass-box" id="compass-box" title="正北指向 (-Z)">
         <span class="compass-arrow">▲ N</span>
@@ -70,13 +79,13 @@
       <details class="layer-fold">
         <summary class="layer-fold-title">图层控制</summary>
         <div class="layer-list">
-          <label class="layer-item"><input type="checkbox" id="chk-heroes" checked /><span class="swatch" style="background:#b97a56"></span>LOD3 精模（10 处地标与桥梁）</label>
-          <label class="layer-item"><input type="checkbox" id="chk-buildings" checked /><span class="swatch" style="background:#cfc5b6"></span>OSM 建筑群（114 栋 + 83 铭牌）</label>
-          <label class="layer-item"><input type="checkbox" id="chk-water" checked /><span class="swatch" style="background:#2d6e84"></span>水系与长廊（明远湖/江安河/水道）</label>
-          <label class="layer-item"><input type="checkbox" id="chk-roads" checked /><span class="swatch" style="background:#52585f"></span>实测路网（203 条道路/步道）</label>
-          <label class="layer-item"><input type="checkbox" id="chk-sports" checked /><span class="swatch" style="background:#c2543c"></span>运动场与公园绿地</label>
-          <label class="layer-item"><input type="checkbox" id="chk-hills" checked /><span class="swatch" style="background:#3f7a31"></span>不高山 (495m) 与土丘</label>
-          <label class="layer-item"><input type="checkbox" id="chk-trees" checked /><span class="swatch" style="background:#c9a82b"></span>林木、垂柳与花境</label>
+          <label class="layer-item"><input type="checkbox" id="chk-heroes" checked /><span class="swatch" style="background:#945b3f"></span>LOD3 精模（10 处地标与桥梁）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-buildings" checked /><span class="swatch" style="background:#b8b0a2"></span>OSM 建筑群（114 栋 + 83 铭牌）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-water" checked /><span class="swatch" style="background:#253e4a"></span>水系与长廊（明远湖/江安河/水道）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-roads" checked /><span class="swatch" style="background:#464a50"></span>实测路网（203 条道路/步道）</label>
+          <label class="layer-item"><input type="checkbox" id="chk-sports" checked /><span class="swatch" style="background:#8c4d41"></span>运动场与公园绿地</label>
+          <label class="layer-item"><input type="checkbox" id="chk-hills" checked /><span class="swatch" style="background:#4e5d41"></span>不高山 (495m) 与土丘</label>
+          <label class="layer-item"><input type="checkbox" id="chk-trees" checked /><span class="swatch" style="background:#caa03b"></span>林木、垂柳与花境</label>
           <label class="layer-item"><input type="checkbox" id="chk-grid" /><span class="swatch" style="background:#94a3b8"></span>100m 米制参考网格</label>
         </div>
       </details>
@@ -94,165 +103,304 @@
     <nav class="dock" id="preset-buttons" aria-label="视角预设"></nav>
   </div>
 
-  <!-- 1. Local Three.js core & OrbitControls (zero external CDN) -->
-  <script src="vendor/three.min.js"></script>
-  <script src="vendor/OrbitControls.js"></script>
+  <!-- Local Three.js r170 ES Module bootstrap -> safe sequential classic script loading -->
+  <script type="module">
+    import * as THREE_NS from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+    import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+    import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+    import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+    import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+    import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+    import { Reflector } from "three/addons/objects/Reflector.js";
 
-  <!-- 2. Real WGS-84 OSM survey dataset & shared utilities -->
-  <script src="data/campusData.js"></script>
-  <script src="js/sharedMaterials.js"></script>
+    const THREE = Object.assign({}, THREE_NS);
+    THREE.OrbitControls = OrbitControls;
+    THREE.EffectComposer = EffectComposer;
+    THREE.RenderPass = RenderPass;
+    THREE.GTAOPass = GTAOPass;
+    THREE.UnrealBloomPass = UnrealBloomPass;
+    THREE.OutputPass = OutputPass;
+    THREE.SMAAPass = SMAAPass;
+    THREE.Reflector = Reflector;
+    window.THREE = THREE;
+    window.Reflector = Reflector;
+    window.EffectComposer = EffectComposer;
 
-  <!-- 3. Handcrafted LOD3 hero building & bridge modules (10 total) -->
-  <script src="js/lod3/library.js"></script>
-  <script src="js/lod3/bridge.js"></script>
-  <script src="js/lod3/baishiBridge.js"></script>
-  <script src="js/lod3/artCollege.js"></script>
-  <script src="js/lod3/comprehensive.js"></script>
-  <script src="js/lod3/eastGate.js"></script>
-  <script src="js/lod3/southGate.js"></script>
-  <script src="js/lod3/interdisciplinary.js"></script>
-  <script src="js/lod3/teaching1.js"></script>
-  <script src="js/lod3/plaza.js"></script>
-  <script src="js/lod3/heroAdapter.js"></script>
-
-  <!-- 4. Real OSM ground, water, roads, sports, hills, trees & architectural buildings -->
-  <script src="js/campusInfra.js"></script>
-  <script src="js/osmBuildings.js"></script>
-
-  <!-- 5. Optional Google Maps Platform satellite split-screen sync -->
-  <script src="js/googleMapsSync.js"></script>
-
-  <!-- 6. Modular lighting/environment and UI/navigation controllers -->
-  <script src="js/lightingEnv.js"></script>
-  <script src="js/uiNav.js"></script>
-
-  <script>
-    const container = document.getElementById("canvas-container");
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xd7e6f5);
-    scene.fog = new THREE.FogExp2(0xdce8f4, 0.00018);
-
-    // Near/far ratio tightened + logarithmicDepthBuffer to eliminate zoomed-out Z-fighting flicker
-    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 2.5, 5200);
-    camera.position.set(-480, 680, 920);
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance",
-      logarithmicDepthBuffer: true
-    });
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = true;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
-    renderer.outputEncoding = THREE.sRGBEncoding;
-    container.appendChild(renderer.domElement);
-
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.065;
-    controls.maxPolarAngle = Math.PI / 2 - 0.025;
-    controls.minDistance = 16;
-    controls.maxDistance = 3000;
-    controls.target.set(-40, 0, -60);
-    controls.update();
-
-    // Optional 100m metric reference grid
-    const metricGrid = new THREE.GridHelper(2600, 26, 0x475569, 0x94a3b8);
-    metricGrid.position.set(-120, 0.42, -100);
-    metricGrid.visible = false;
-    scene.add(metricGrid);
-
-    // Build real OSM infrastructure, buildings, and migrated LOD3 heroes
-    const infra = buildCampusInfra();
-    scene.add(infra.groundGroup, infra.waterGroup, infra.roadsGroup, infra.sportsGroup, infra.hillsGroup, infra.treesGroup);
-
-    const osmBuildingsGroup = buildOSMBuildings();
-    scene.add(osmBuildingsGroup);
-
-    const heroesGroup = buildMigratedLOD3Heroes();
-    scene.add(heroesGroup);
-
-    // Initialize modular lighting & UI/navigation controllers
-    const lightingController = window.SCU_LIGHTING.init({
-      scene,
-      renderer,
-      infra,
-      osmBuildingsGroup,
-      heroesGroup
-    });
-
-    const uiController = window.SCU_UI_NAV.init({
-      scene,
-      camera,
-      renderer,
-      controls,
-      infra,
-      osmBuildingsGroup,
-      heroesGroup,
-      metricGrid,
-      lightingController,
-      container
-    });
-
-    const clock = new THREE.Clock();
-    let fpsCap = 30;
-    let renderPaused = false;
-    let lastFrameTime = 0;
-    let rafId = 0;
-
-    window.SCU_RENDER_CTRL = {
-      getFpsCap: () => fpsCap,
-      setFpsCap: (v) => {
-        const next = Number(v) >= 60 ? 60 : 30;
-        fpsCap = next;
-        lastFrameTime = 0;
-        return fpsCap;
-      },
-      isPaused: () => renderPaused,
-      requestShadowUpdate: () => {
-        renderer.shadowMap.needsUpdate = true;
-      }
-    };
-
-    function animate(now) {
-      if (renderPaused) {
-        rafId = 0;
-        return;
-      }
-      rafId = requestAnimationFrame(animate);
-      const ts = typeof now === "number" ? now : performance.now();
-      const minInterval = 1000 / fpsCap - 1.5;
-      if (lastFrameTime > 0 && ts - lastFrameTime < minInterval) return;
-      lastFrameTime = ts;
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
-      uiController.update(dt);
-      lightingController.update(dt, elapsed);
-      controls.update();
-      renderer.render(scene, camera);
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = false;
+        s.onload = () => resolve();
+        s.onerror = (e) => reject(new Error(`Failed to load script: ${src}`));
+        document.body.appendChild(s);
+      });
     }
 
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        renderPaused = true;
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      } else {
-        renderPaused = false;
-        lastFrameTime = 0;
-        clock.getDelta();
-        if (!rafId) rafId = requestAnimationFrame(animate);
-      }
-    });
+    const CLASSIC_SCRIPTS = [
+      "data/campusData.js",
+      "js/pbrTextureFactory.js",
+      "js/waterShader.js",
+      "js/sharedMaterials.js",
+      "js/lod3/library.js",
+      "js/lod3/bridge.js",
+      "js/lod3/baishiBridge.js",
+      "js/lod3/artCollege.js",
+      "js/lod3/comprehensive.js",
+      "js/lod3/eastGate.js",
+      "js/lod3/southGate.js",
+      "js/lod3/interdisciplinary.js",
+      "js/lod3/teaching1.js",
+      "js/lod3/plaza.js",
+      "js/lod3/heroAdapter.js",
+      "js/campusInfra.js",
+      "js/osmBuildings.js",
+      "js/googleMapsSync.js",
+      "js/lightingEnv.js",
+      "js/postProcess.js",
+      "js/uiNav.js"
+    ];
 
-    rafId = requestAnimationFrame(animate);
+    async function boot() {
+      for (const src of CLASSIC_SCRIPTS) {
+        await loadScript(src);
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const container = document.getElementById("canvas-container");
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xbecad4);
+      scene.fog = new THREE.FogExp2(0xbecad4, 0.00022);
+
+      // Tight near/far ratio (no logarithmicDepthBuffer) for clean GTAOPass & WebGL2 depth precision
+      const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 1.5, 5600);
+      camera.position.set(-480, 680, 920);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance"
+      });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = 1.02;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      container.appendChild(renderer.domElement);
+
+      // Initialize real 1K CC0 PBR texture sets BEFORE building scene geometry
+      if (window.SCU_PBR && typeof window.SCU_PBR.init === "function") {
+        window.SCU_PBR.init(renderer);
+        if (typeof window.SCU_PBR.whenReady === "function") {
+          await window.SCU_PBR.whenReady();
+        }
+      }
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.maxPolarAngle = Math.PI / 2 - 0.025;
+      controls.minDistance = 12;
+      controls.maxDistance = 2600;
+      controls.target.set(-40, 0, -60);
+      controls.update();
+
+      // Optional 100m metric reference grid
+      const metricGrid = new THREE.GridHelper(2600, 26, 0x475569, 0x94a3b8);
+      metricGrid.position.set(-120, 0.42, -100);
+      metricGrid.visible = false;
+      scene.add(metricGrid);
+
+      // Build real OSM infrastructure, buildings, and migrated LOD3 heroes
+      const infra = buildCampusInfra();
+      scene.add(infra.groundGroup, infra.waterGroup, infra.roadsGroup, infra.sportsGroup, infra.hillsGroup, infra.treesGroup);
+
+      const osmBuildingsGroup = buildOSMBuildings();
+      scene.add(osmBuildingsGroup);
+
+      const heroesGroup = buildMigratedLOD3Heroes();
+      scene.add(heroesGroup);
+
+      // Initialize HDR post-processing pipeline (RenderPass -> GTAOPass -> UnrealBloomPass -> OutputPass -> SMAAPass)
+      const qParam = params.get("quality");
+      const postController = window.SCU_POST.init({
+        renderer,
+        scene,
+        camera,
+        container,
+        initialQuality: (qParam === "balanced" || qParam === "fast" || qParam === "high") ? qParam : "high"
+      });
+
+      // Initialize lighting (r170 physical units + DynamicLampLightPool)
+      const lightingController = window.SCU_LIGHTING.init({
+        scene,
+        renderer,
+        camera,
+        infra,
+        osmBuildingsGroup,
+        heroesGroup
+      });
+
+      const uiController = window.SCU_UI_NAV.init({
+        scene,
+        camera,
+        renderer,
+        controls,
+        infra,
+        osmBuildingsGroup,
+        heroesGroup,
+        metricGrid,
+        lightingController,
+        postController,
+        container
+      });
+
+      // Wire quality toggle pill button
+      const btnQuality = document.getElementById("btn-quality");
+      const qOrder = ["high", "balanced", "fast"];
+      if (btnQuality && postController) {
+        const syncQLabel = () => {
+          btnQuality.textContent = postController.getConfig().label;
+        };
+        syncQLabel();
+        btnQuality.addEventListener("click", () => {
+          const cur = postController.getQuality();
+          const next = qOrder[(qOrder.indexOf(cur) + 1) % qOrder.length];
+          postController.setQuality(next);
+          syncQLabel();
+        });
+      }
+
+      // Optional read-only URL camera/lighting preset parameters for benchmark verification
+      const camParam = params.get("cam");
+      const tgtParam = params.get("tgt");
+      if (camParam) {
+        const c = camParam.split(",").map(Number);
+        if (c.length === 3 && c.every(Number.isFinite)) camera.position.set(c[0], c[1], c[2]);
+      }
+      if (tgtParam) {
+        const t = tgtParam.split(",").map(Number);
+        if (t.length === 3 && t.every(Number.isFinite)) controls.target.set(t[0], t[1], t[2]);
+      }
+      controls.update();
+
+      const seasonParam = params.get("season");
+      const presetParam = params.get("preset");
+      const sLabels = { spring: "春樱", summer: "夏荷", autumn: "秋杏", winter: "冬雪" };
+      const lLabels = { day: "晴白", dusk: "暮瓷", night: "月夜" };
+      if (seasonParam && sLabels[seasonParam]) {
+        lightingController.setSeason(seasonParam, true);
+        document.body.setAttribute("data-season", seasonParam);
+        document.querySelectorAll("#season-group button").forEach(b => {
+          const active = b.dataset.season === seasonParam;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      }
+      if (presetParam && lLabels[presetParam]) {
+        lightingController.setPreset(presetParam, true);
+        document.body.setAttribute("data-lighting-preset", presetParam);
+        document.body.classList.toggle("dark-ui", presetParam === "dusk" || presetParam === "night");
+        document.querySelectorAll("#light-group button").forEach(b => {
+          const active = b.dataset.preset === presetParam;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        if (postController && typeof postController.onPresetChange === "function") {
+          postController.onPresetChange(presetParam);
+        }
+      }
+      // Sync HUD text labels cleanly without triggering season cinematic
+      const activeS = lightingController.getSeason();
+      const activeL = lightingController.getPreset();
+      const seasonTag = document.getElementById("spec-season");
+      if (seasonTag) seasonTag.textContent = `${sLabels[activeS] || "夏荷"} · ${lLabels[activeL] || "晴白"}`;
+      const capEl = document.getElementById("caption");
+      if (capEl && seasonParam) {
+        capEl.textContent = `${sLabels[activeS] || "夏荷"}${lLabels[activeL] || "晴白"} · 1u = 1m 测绘级 OSM 矢量化校园 + 10 大 LOD3 地标精模`;
+      }
+      // Guarantee no cinematic banner lingers over initial URL-configured view
+      const scEl = document.getElementById("season-cinematic");
+      if (scEl) scEl.classList.remove("is-playing");
+
+      const clock = new THREE.Clock();
+      let fpsCap = 60;
+      let renderPaused = false;
+      let lastFrameTime = 0;
+      let rafId = 0;
+      let fpsAccum = 0;
+      let fpsFrames = 0;
+      let measuredFps = 0;
+
+      window.SCU_RENDER_CTRL = {
+        getFpsCap: () => fpsCap,
+        getMeasuredFps: () => measuredFps,
+        setFpsCap: (v) => {
+          const next = Number(v) >= 60 ? 60 : 30;
+          fpsCap = next;
+          lastFrameTime = 0;
+          return fpsCap;
+        },
+        isPaused: () => renderPaused,
+        requestShadowUpdate: () => {
+          renderer.shadowMap.needsUpdate = true;
+        },
+        getRevision: () => THREE.REVISION
+      };
+
+      function animate(now) {
+        if (renderPaused) {
+          rafId = 0;
+          return;
+        }
+        rafId = requestAnimationFrame(animate);
+        const ts = typeof now === "number" ? now : performance.now();
+        const minInterval = 1000 / fpsCap - 1.5;
+        if (lastFrameTime > 0 && ts - lastFrameTime < minInterval) return;
+        const frameMs = lastFrameTime > 0 ? (ts - lastFrameTime) : 16.7;
+        lastFrameTime = ts;
+        fpsAccum += frameMs;
+        fpsFrames++;
+        if (fpsAccum >= 1000) {
+          measuredFps = Math.round((fpsFrames * 1000) / fpsAccum);
+          fpsAccum = 0;
+          fpsFrames = 0;
+        }
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+        uiController.update(dt);
+        lightingController.update(dt, elapsed);
+        controls.update();
+        postController.render();
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          renderPaused = true;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        } else {
+          renderPaused = false;
+          lastFrameTime = 0;
+          clock.getDelta();
+          if (!rafId) rafId = requestAnimationFrame(animate);
+        }
+      });
+
+      window.__SCU_BOOT_READY = true;
+      rafId = requestAnimationFrame(animate);
+    }
+
+    boot().catch(err => {
+      console.error("[SCU Jiang'an 3D] Bootstrap failed:", err);
+    });
   </script>
 </body>
 </html>

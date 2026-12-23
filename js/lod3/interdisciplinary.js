@@ -33,95 +33,57 @@ function buildInterdisciplinaryBuildingLOD2(buildingConfig) {
   const halfZ = depthZ * 0.5;
   const infoBase = `<strong>【核心地标 LOD3】${cfg.name}</strong><br>实高约 55m | 倾斜梯形巨型穿堂洞口 + 腰部微弯密排白色折肋立面 + 中央蓝灰玻璃裂隙 + 镜面水池`;
 
-  // === 1. Procedural PBR & Night Emissive Textures (zero external CDN) ===
-  function makeStoneTex() {
-    const c = document.createElement("canvas"); c.width = 256; c.height = 256;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#e5dfd2"; ctx.fillRect(0, 0, 256, 256);
-    let s = 8231;
-    const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-    const tones = ["#ebe6da", "#e0d9cb", "#dad2c3", "#eeeae0", "#d7cfc0"];
-    const rows = 16, cols = 8, rh = 256 / rows, cw = 256 / cols;
-    for (let r = 0; r < rows; r++) {
-      const off = (r % 2) * (cw * 0.5);
-      for (let col = -1; col <= cols; col++) {
-        ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
-        ctx.fillRect(col * cw + off + 0.8, r * rh + 0.8, cw - 1.6, rh - 1.6);
-      }
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    return t;
-  }
-
+  // === 1. Procedural Glass Mullion Texture (zero external CDN) ===
   function makeBlueGlassTex() {
     const c = document.createElement("canvas"); c.width = 256; c.height = 512;
     const ctx = c.getContext("2d");
     const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0.0, "#2c5a7e"); g.addColorStop(0.5, "#3b7094"); g.addColorStop(1.0, "#204462");
+    g.addColorStop(0.0, "#28455c"); g.addColorStop(0.5, "#345874"); g.addColorStop(1.0, "#1d3345");
     ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 512);
-    ctx.strokeStyle = "rgba(210,226,238,0.42)"; ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(195,212,224,0.36)"; ctx.lineWidth = 2;
     for (let x = 0; x <= 256; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
     for (let y = 0; y <= 512; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
     const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
 
-  function makeCurtainEmissiveTex(seed) {
-    const c = document.createElement("canvas"); c.width = 256; c.height = 512;
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 256, 512);
-    const cols = 8, rows = 16, cw = 32, rh = 32;
-    let s = seed || 6143;
-    const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-    for (let r = 0; r < rows; r++) {
-      for (let col = 0; col < cols; col++) {
-        if (rand() < 0.56) continue;
-        const lum = 0.34 + rand() * 0.44;
-        ctx.fillStyle = `rgba(222, 166, 94, ${lum.toFixed(2)})`;
-        ctx.fillRect(col * cw + 3, r * rh + 4, cw - 6, rh - 8);
-      }
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    return t;
-  }
-
-  const stoneTex = makeStoneTex();
+  const pbrConc = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 2, 2) : null;
+  const pbrPlaza = window.SCU_PBR ? window.SCU_PBR.getPBRSet("granite_plaza", 4, 4) : null;
   const blueTex = makeBlueGlassTex();
-  const emTexA = makeCurtainEmissiveTex(6143);
-  const emTexB = makeCurtainEmissiveTex(7307);
+  const emTexA = window.SCU_PBR ? window.SCU_PBR.makeSubdividedWindowEmissiveTex({ cols: 8, rows: 12, seed: 6143, litProb: 0.42, coolProb: 0.24, mullionPx: 3, transomPx: 4 }) : null;
+  const emTexB = window.SCU_PBR ? window.SCU_PBR.makeSubdividedWindowEmissiveTex({ cols: 6, rows: 12, seed: 7307, litProb: 0.38, coolProb: 0.22, mullionPx: 3, transomPx: 4 }) : null;
 
   const mats = {
-    stone: new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xf4efe4, roughness: 0.66, metalness: 0.05 }),
-    louverFin: new THREE.MeshStandardMaterial({ color: 0xe6e0d4, roughness: 0.48, metalness: 0.14 }),
-    plinthDark: new THREE.MeshStandardMaterial({ map: makeGridTex("#4e4c48", "rgba(26,25,24,0.45)", 8, 8, 12, 256), roughness: 0.86, metalness: 0.05 }),
-    portalSoffit: new THREE.MeshStandardMaterial({ color: 0x30363d, roughness: 0.68, metalness: 0.18 }),
-    roofDeck: new THREE.MeshStandardMaterial({ color: 0x6f6c66, roughness: 0.88, metalness: 0.05 }),
+    stone: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.80, 0.80), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.48, color: 0xc8c2b6, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.28 } : { color: 0xc8c2b6, roughness: 0.78, metalness: 0.05 }),
+    louverFin: new THREE.MeshStandardMaterial({ color: 0xbdb8ae, roughness: 0.68, metalness: 0.12 }),
+    plinthDark: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.90, 0.90), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.55, color: 0x56524c, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.15 } : { map: makeGridTex("#484642", "rgba(26,25,24,0.45)", 8, 8, 12, 256), roughness: 0.88, metalness: 0.05 }),
+    portalSoffit: new THREE.MeshStandardMaterial({ color: 0x363d45, roughness: 0.72, metalness: 0.18 }),
+    roofDeck: new THREE.MeshStandardMaterial({ color: 0x66625c, roughness: 0.88, metalness: 0.05 }),
     steelDark: new THREE.MeshStandardMaterial({ color: 0x2f353c, roughness: 0.38, metalness: 0.74 }),
     blueGlass: new THREE.MeshStandardMaterial({
-      map: blueTex, emissiveMap: emTexA, emissive: new THREE.Color(0x8a6434), emissiveIntensity: 0.0,
-      roughness: 0.16, metalness: 0.66, envMap: SHARED_SKY_ENV, envMapIntensity: 1.04
+      map: blueTex, emissiveMap: emTexA, emissive: new THREE.Color(0xdca45a), emissiveIntensity: 0.0,
+      roughness: 0.12, metalness: 0.68, envMap: SHARED_SKY_ENV, envMapIntensity: 1.24
     }),
     slitGlass: new THREE.MeshStandardMaterial({
-      map: blueTex, emissiveMap: emTexB, emissive: new THREE.Color(0x946c38), emissiveIntensity: 0.0,
-      roughness: 0.15, metalness: 0.68, envMap: SHARED_SKY_ENV, envMapIntensity: 1.08
+      map: blueTex, emissiveMap: emTexB, emissive: new THREE.Color(0xe0ac62), emissiveIntensity: 0.0,
+      roughness: 0.12, metalness: 0.68, envMap: SHARED_SKY_ENV, envMapIntensity: 1.28
     }),
-    plazaLight: new THREE.MeshStandardMaterial({ map: makeGridTex("#c8c4ba", "rgba(100,96,90,0.28)", 8, 8, 10, 256), roughness: 0.84, metalness: 0.04 }),
-    plazaDark: new THREE.MeshStandardMaterial({ map: makeGridTex("#585a58", "rgba(30,32,34,0.38)", 10, 10, 14, 256), roughness: 0.82, metalness: 0.05 }),
-    poolBasin: new THREE.MeshStandardMaterial({ color: 0x243038, roughness: 0.90, metalness: 0.04 }),
-    mirrorWater: new THREE.MeshStandardMaterial({
-      color: 0x3a6f86, roughness: 0.24, metalness: 0.16,
-      envMap: SHARED_SKY_ENV, envMapIntensity: 0.72
-    }),
-    lawn: new THREE.MeshStandardMaterial({ color: 0x4c7e33, roughness: 0.92 }),
-    trunk: new THREE.MeshStandardMaterial({ color: 0x5c4938, roughness: 0.90 }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0x8ea634, roughness: 0.82 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff5d8, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.22 })
+    plazaLight: new THREE.MeshStandardMaterial(pbrPlaza ? { map: pbrPlaza.map, normalMap: pbrPlaza.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrPlaza.roughnessMap, aoMap: pbrPlaza.aoMap, aoMapIntensity: 0.55, color: 0xb6b2a8, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.15 } : { map: makeGridTex("#b0aca2", "rgba(82,78,72,0.28)", 8, 8, 10, 256), roughness: 0.86, metalness: 0.04 }),
+    plazaDark: new THREE.MeshStandardMaterial(pbrPlaza ? { map: pbrPlaza.map, normalMap: pbrPlaza.normalMap, normalScale: new THREE.Vector2(0.90, 0.90), roughnessMap: pbrPlaza.roughnessMap, aoMap: pbrPlaza.aoMap, aoMapIntensity: 0.58, color: 0x5c5e5c, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.15 } : { map: makeGridTex("#4e504f", "rgba(28,30,32,0.38)", 10, 10, 14, 256), roughness: 0.84, metalness: 0.05 }),
+    poolBasin: new THREE.MeshStandardMaterial({ color: 0x1d262d, roughness: 0.90, metalness: 0.04 }),
+    mirrorWater: (window.SCU_WATER && typeof window.SCU_WATER.createLightweightWaterMaterial === "function")
+      ? window.SCU_WATER.createLightweightWaterMaterial({ deepColor: 0x162d38, shallowColor: 0x264858, tileScale: 0.06, normalScale: 0.10, reflectMix: 0.88, lampBoost: 1.25 })
+      : new THREE.MeshStandardMaterial({ color: 0x253e4a, roughness: 0.10, metalness: 0.06, envMap: SHARED_SKY_ENV, envMapIntensity: 1.25 }),
+    lawn: new THREE.MeshStandardMaterial({ color: 0x45633f, roughness: 0.92 }),
+    trunk: new THREE.MeshStandardMaterial({ color: 0x524234, roughness: 0.90 }),
+    leaf: new THREE.MeshStandardMaterial({ color: 0x7c8a42, roughness: 0.84 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xdcd4c4, emissive: 0xffd084, emissiveIntensity: 0.08, roughness: 0.22 })
   };
   mats.blueGlass.userData.isWindowEmissive = true;
+  mats.blueGlass.userData.emissiveMultiplier = 0.68;
   mats.slitGlass.userData.isWindowEmissive = true;
+  mats.slitGlass.userData.emissiveMultiplier = 0.64;
   mats.lampGlow.userData.isLampGlobe = true;
 
   const dummy = new THREE.Object3D();

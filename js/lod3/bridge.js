@@ -26,22 +26,25 @@ function buildLongBridgeLOD2(bridgeConfig) {
   const bankY = bridgeConfig.bankY ?? 0.22, camber = bridgeConfig.camberPeak ?? 0.30, waterY = bridgeConfig.waterY ?? -0.5;
   const deckY = u => bankY + camber * Math.sin(Math.min(1, Math.max(0, u / uDeckEnd)) * Math.PI);
 
+  const pbrDeck = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 2, 2) : null;
+  const pbrConc = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 2, 2) : null;
+
   const mats = {
-    deck: new THREE.MeshStandardMaterial({ map: makeGridTex('#cec9be','rgba(82,78,72,0.34)',8,8,10,256,'#c1bbb0'), roughness: 0.76, metalness: 0.04 }),
-    girder: new THREE.MeshStandardMaterial({ color: 0x938e86, roughness: 0.78, metalness: 0.06 }),
-    curb: new THREE.MeshStandardMaterial({ color: 0x87827a, roughness: 0.80, metalness: 0.05 }),
-    pier: new THREE.MeshStandardMaterial({ color: 0x77726a, roughness: 0.88, metalness: 0.04 }),
-    pierCollar: new THREE.MeshStandardMaterial({ color: 0x4f4b45, roughness: 0.88, metalness: 0.05 }),
-    railMetal: new THREE.MeshStandardMaterial({ color: 0xc2c6c9, roughness: 0.34, metalness: 0.72 }),
-    lampPole: new THREE.MeshStandardMaterial({ color: 0xb2b7bc, roughness: 0.36, metalness: 0.74 }),
+    deck: new THREE.MeshStandardMaterial(pbrDeck ? { map: pbrDeck.map, normalMap: pbrDeck.normalMap, normalScale: new THREE.Vector2(0.88, 0.88), roughnessMap: pbrDeck.roughnessMap, aoMap: pbrDeck.aoMap, aoMapIntensity: 0.50, color: 0xbcb8b0, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.22 } : { map: makeGridTex('#b8b4ac','rgba(72,68,62,0.34)',8,8,10,256,'#aea9a0'), roughness: 0.84, metalness: 0.04 }),
+    girder: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.80, 0.80), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.50, color: 0x948e86, roughness: 1.0, metalness: 0.06, envMapIntensity: 1.22 } : { color: 0x86817a, roughness: 0.82, metalness: 0.06 }),
+    curb: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.50, color: 0x8c877f, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.20 } : { color: 0x7c7870, roughness: 0.82, metalness: 0.05 }),
+    pier: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.90, 0.90), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.55, color: 0x7d7870, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.20 } : { color: 0x6c6860, roughness: 0.88, metalness: 0.04 }),
+    pierCollar: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.55, color: 0x5c5852, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.18 } : { color: 0x494540, roughness: 0.88, metalness: 0.05 }),
+    railMetal: new THREE.MeshStandardMaterial({ color: 0xaab0b4, roughness: 0.34, metalness: 0.72 }),
+    lampPole: new THREE.MeshStandardMaterial({ color: 0x9ea4a9, roughness: 0.36, metalness: 0.74 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0x353b42, roughness: 0.40, metalness: 0.74 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.24 }),
-    islandSoil: new THREE.MeshStandardMaterial({ color: 0x5c7c48, roughness: 0.92 }),
-    islandShore: new THREE.MeshStandardMaterial({ color: 0x748f56, roughness: 0.94 }),
-    willowLeaf: new THREE.MeshStandardMaterial({ color: 0x427532, roughness: 0.86 }),
-    bambooLeaf: new THREE.MeshStandardMaterial({ color: 0x538c3f, roughness: 0.82 }),
-    shrubLeaf: new THREE.MeshStandardMaterial({ color: 0x36662b, roughness: 0.88 }),
-    trunk: new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 0.9 })
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xdcd4c4, emissive: 0xffd084, emissiveIntensity: 0.08, roughness: 0.24 }),
+    islandSoil: new THREE.MeshStandardMaterial({ color: 0x4b633c, roughness: 0.92 }),
+    islandShore: new THREE.MeshStandardMaterial({ color: 0x5c7246, roughness: 0.94 }),
+    willowLeaf: new THREE.MeshStandardMaterial({ color: 0x4d6b41, roughness: 0.86 }),
+    bambooLeaf: new THREE.MeshStandardMaterial({ color: 0x46633c, roughness: 0.84 }),
+    shrubLeaf: new THREE.MeshStandardMaterial({ color: 0x35502d, roughness: 0.88 }),
+    trunk: new THREE.MeshStandardMaterial({ color: 0x524234, roughness: 0.9 })
   };
   mats.lampGlow.userData.isLampGlobe = true;
   const bInfo = `<strong>【核心地标 LOD3】${bridgeConfig.name}</strong><br>起点: (${sx},${sz}) → 接驳青春广场外缘 u=${uRailEnd.toFixed(1)} | 5 天井 + 中段绿岛 + 水下墩柱 + 路灯`;

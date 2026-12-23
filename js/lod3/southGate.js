@@ -33,41 +33,7 @@ function buildSouthGateLOD2(gateConfig) {
   // 1. 程序化高精 PBR 材质与纹理 (严格过滤移动拒马/木花箱/塔吊等临时噪点)
   // =========================================================================
 
-  // 1.1 浅灰白色花岗岩干挂石材纹理 (门楼与照壁主材)
-  const graniteTex = (() => {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#d7d8d3'; ctx.fillRect(0, 0, 512, 512);
-    let seed = 7411;
-    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const tones = ['#dcdcd7', '#d4d5d0', '#e0e1dc', '#cecfca', '#d9dad4', '#d1d2cd'];
-    const rows = 12, cols = 6;
-    const rh = 512 / rows, cw = 512 / cols;
-    for (let r = 0; r < rows; r++) {
-      for (let col = 0; col < cols; col++) {
-        ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
-        ctx.fillRect(col * cw + 1.5, r * rh + 1.5, cw - 3, rh - 3);
-      }
-    }
-    // 细微花岗岩矿物斑点
-    for (let i = 0; i < 4800; i++) {
-      const gx = rand() * 512, gy = rand() * 512;
-      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(65,68,72,0.12)';
-      ctx.fillRect(gx, gy, 2, 2);
-    }
-    ctx.strokeStyle = 'rgba(95,98,102,0.34)'; ctx.lineWidth = 2;
-    for (let r = 0; r <= rows; r++) {
-      ctx.beginPath(); ctx.moveTo(0, r * rh); ctx.lineTo(512, r * rh); ctx.stroke();
-    }
-    for (let col = 0; col <= cols; col++) {
-      ctx.beginPath(); ctx.moveTo(col * cw, 0); ctx.lineTo(col * cw, 512); ctx.stroke();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    return t;
-  })();
-
-  // 1.2 中央照壁“四 川 大 學”金色立体书法题字贴图 (图1、图2 居中金色校名)
+  // 1.1 中央照壁“四 川 大 學”金色立体书法题字贴图 (图1、图2 居中金色校名)
   const scuCalligraphyTex = (() => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
     const ctx = c.getContext('2d');
@@ -83,16 +49,16 @@ function buildSouthGateLOD2(gateConfig) {
       ctx.fillText(ch, cx + 4, cy + 5);
       // 鎏金渐变填充
       const g = ctx.createLinearGradient(cx, cy - 55, cx, cy + 55);
-      g.addColorStop(0.0, '#ffe89a');
-      g.addColorStop(0.45, '#d8a234');
-      g.addColorStop(1.0, '#8f6314');
+      g.addColorStop(0.0, '#d9b86c');
+      g.addColorStop(0.45, '#b88c3a');
+      g.addColorStop(1.0, '#7a5a1e');
       ctx.fillStyle = g;
       ctx.fillText(ch, cx, cy);
-      ctx.strokeStyle = 'rgba(255,244,196,0.55)';
+      ctx.strokeStyle = 'rgba(232,216,176,0.45)';
       ctx.lineWidth = 2;
       ctx.strokeText(ch, cx, cy);
     });
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
 
@@ -123,7 +89,7 @@ function buildSouthGateLOD2(gateConfig) {
     ctx.fillStyle = '#8d8877';
     ctx.fillText('SICHUAN UNIV.', 128, 44);
     ctx.fillText('1896', 128, 194);
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
 
@@ -131,10 +97,10 @@ function buildSouthGateLOD2(gateConfig) {
   const hedgeFoliageTex = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#25481d'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#2d4526'; ctx.fillRect(0, 0, 256, 256);
     let seed = 8831;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    const greens = ['#2f5a24', '#23441b', '#38682b', '#1c3815', '#407430', '#2a5020'];
+    const greens = ['#35502d', '#2b4224', '#3f5d35', '#24381e', '#46663b', '#304929'];
     for (let i = 0; i < 3400; i++) {
       ctx.fillStyle = greens[Math.floor(rand() * greens.length)];
       const lx = rand() * 256, ly = rand() * 256;
@@ -143,36 +109,36 @@ function buildSouthGateLOD2(gateConfig) {
       ctx.fill();
     }
     const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
 
-  // 1.5 大尺度方格分缝广场铺装纹理 (图1、图2 前景浅灰白方格分缝石材地面)
-  const plazaGridTex = makeGridTex('#c8c9c4', 'rgba(72,76,80,0.42)', 6, 6, 14, 256, '#cecfca');
+  const pbrConc = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 2, 2) : null;
+  const pbrPlaza = window.SCU_PBR ? window.SCU_PBR.getPBRSet("granite_plaza", 4, 4) : null;
 
   const mats = {
-    graniteLight: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xe6dccb, roughness: 0.72, metalness: 0.04 }),
-    graniteRecess: new THREE.MeshStandardMaterial({ map: graniteTex, color: 0xc9beac, roughness: 0.78, metalness: 0.04 }),
-    graniteTrim: new THREE.MeshStandardMaterial({ color: 0xcabfaa, roughness: 0.64, metalness: 0.05 }),
-    graniteBaseDark: new THREE.MeshStandardMaterial({ color: 0x524c45, roughness: 0.86, metalness: 0.05 }),
+    graniteLight: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.48, color: 0xc8c0b2, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.24 } : { color: 0xc2b9aa, roughness: 0.78, metalness: 0.04 }),
+    graniteRecess: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.80, 0.80), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.52, color: 0xb0a79a, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.20 } : { color: 0xa89f92, roughness: 0.82, metalness: 0.04 }),
+    graniteTrim: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: pbrConc.roughnessMap, color: 0xb8af9e, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.22 } : { color: 0xb2a998, roughness: 0.72, metalness: 0.05 }),
+    graniteBaseDark: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.88, 0.88), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.55, color: 0x58534d, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.15 } : { color: 0x4b4640, roughness: 0.88, metalness: 0.05 }),
     emblemBronze: new THREE.MeshStandardMaterial({ map: emblemDiscTex, roughness: 0.40, metalness: 0.62 }),
     emblemRim: new THREE.MeshStandardMaterial({ color: 0x26221e, roughness: 0.40, metalness: 0.70 }),
-    grilleMetal: new THREE.MeshStandardMaterial({ color: 0x464f58, roughness: 0.36, metalness: 0.74 }),
+    grilleMetal: new THREE.MeshStandardMaterial({ color: 0x424a52, roughness: 0.36, metalness: 0.74 }),
     scuGoldSign: new THREE.MeshStandardMaterial({
       map: scuCalligraphyTex, transparent: true, alphaTest: 0.05,
-      emissive: 0xe6a832, emissiveIntensity: 0.08,
-      roughness: 0.24, metalness: 0.86, envMap: SHARED_SKY_ENV, envMapIntensity: 1.12,
+      emissive: 0xc28f34, emissiveIntensity: 0.08,
+      roughness: 0.30, metalness: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.18,
       polygonOffset: true, polygonOffsetFactor: -2
     }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xfff3d2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.24 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xdcd4c4, emissive: 0xffd084, emissiveIntensity: 0.08, roughness: 0.24 }),
     hedgeWall: new THREE.MeshStandardMaterial({ map: hedgeFoliageTex, roughness: 0.92 }),
-    flowerBorderRed: new THREE.MeshStandardMaterial({ color: 0x9c2228, roughness: 0.88 }),
-    plazaStone: new THREE.MeshStandardMaterial({ map: plazaGridTex, roughness: 0.82, metalness: 0.04 }),
+    flowerBorderRed: new THREE.MeshStandardMaterial({ color: 0x7d3234, roughness: 0.88 }),
+    plazaStone: new THREE.MeshStandardMaterial(pbrPlaza ? { map: pbrPlaza.map, normalMap: pbrPlaza.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrPlaza.roughnessMap, aoMap: pbrPlaza.aoMap, aoMapIntensity: 0.58, color: 0xb6b2aa, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.15 } : { color: 0xb4b5b0, roughness: 0.84, metalness: 0.04 }),
     laneAsphaltStone: new THREE.MeshStandardMaterial({
-      map: makeGridTex('#abaead', 'rgba(65,68,72,0.34)', 8, 8, 12, 256), roughness: 0.84, metalness: 0.04
+      map: makeGridTex('#999b9a', 'rgba(58,62,66,0.34)', 8, 8, 12, 256), roughness: 0.86, metalness: 0.04
     }),
-    curbStone: new THREE.MeshStandardMaterial({ color: 0xb6babd, roughness: 0.76, metalness: 0.05 }),
-    manholeSteel: new THREE.MeshStandardMaterial({ color: 0x6c7278, roughness: 0.52, metalness: 0.65 })
+    curbStone: new THREE.MeshStandardMaterial({ color: 0xa2a6a8, roughness: 0.80, metalness: 0.05 }),
+    manholeSteel: new THREE.MeshStandardMaterial({ color: 0x62686e, roughness: 0.52, metalness: 0.65 })
   };
   mats.scuGoldSign.userData.isLampGlobe = true;
   mats.lampGlow.userData.isLampGlobe = true;

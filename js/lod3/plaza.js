@@ -16,11 +16,6 @@ function buildYouthPlazaLOD2(plazaConfig) {
   const px = plazaConfig.center[0], pz = plazaConfig.center[1], elevY = plazaConfig.elevationY || 0.22;
   const outerR = plazaConfig.outerRadius || 18.5, courtRotRad = THREE.MathUtils.degToRad(plazaConfig.courtRotDeg || 15.5);
 
-  const outerTex = makeGridTex('#cfd4d8', 'rgba(95,105,115,0.25)', 8, 8, 0, 256, 'rgba(255,255,255,0.20)');
-  outerTex.repeat.set(0.28, 0.28);
-  const innerTex = makeGridTex('#ccb6a3', 'rgba(110,82,65,0.28)', 8, 8, 0, 256, 'rgba(232,214,196,0.35)');
-  innerTex.repeat.set(0.55, 0.55);
-
   const canteenSignTex = (() => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 512;
     const ctx = c.getContext('2d');
@@ -31,41 +26,52 @@ function buildYouthPlazaLOD2(plazaConfig) {
       ctx.fillStyle = 'rgba(40,22,8,0.55)'; ctx.fillText(ch, 67, y + 3);
       ctx.fillStyle = '#c88d2c'; ctx.fillText(ch, 64, y);
     });
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
 
+  const pbrPlaza = window.SCU_PBR ? window.SCU_PBR.getPBRSet("granite_plaza", 6, 6) : null;
+  const pbrStone = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 5, 5) : null;
+  const pbrConc = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 2, 2) : null;
+  const pbrBrick = window.SCU_PBR ? window.SCU_PBR.getPBRSet("scu_brick", 2, 1) : null;
+  const pbrEmCanteen = window.SCU_PBR ? window.SCU_PBR.makeSubdividedWindowEmissiveTex({ cols: 8, rows: 3, seed: 8317, litProb: 0.64, coolProb: 0.08, mullionPx: 3, transomPx: 4 }) : null;
+  const pbrEmAnnex = window.SCU_PBR ? window.SCU_PBR.makeSubdividedWindowEmissiveTex({ cols: 6, rows: 4, seed: 9421, litProb: 0.46, mullionPx: 3, transomPx: 4 }) : null;
+
   const mats = {
-    outerPave: new THREE.MeshStandardMaterial({ map: outerTex, roughness: 0.80, metalness: 0.04 }),
-    innerPave: new THREE.MeshStandardMaterial({ map: innerTex, roughness: 0.78, metalness: 0.03 }),
-    curb: new THREE.MeshStandardMaterial({ color: 0xbcb7ae, roughness: 0.76, metalness: 0.05 }),
-    lawn: new THREE.MeshStandardMaterial({ color: 0x4b7d31, roughness: 0.92 }),
-    flowerRed: new THREE.MeshStandardMaterial({ color: 0xb32d29, roughness: 0.85 }),
-    shrubMix: new THREE.MeshStandardMaterial({ color: 0x455c2b, roughness: 0.88 }),
-    stoneBench: new THREE.MeshStandardMaterial({ color: 0xc9c4ba, roughness: 0.70, metalness: 0.05 }),
-    lampMast: new THREE.MeshStandardMaterial({ color: 0x24483e, roughness: 0.42, metalness: 0.58 }),
-    lampGlobe: new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffe0a3, emissiveIntensity: 0.08, roughness: 0.22 }),
-    treeTrunk: new THREE.MeshStandardMaterial({ color: 0x5c4b3b, roughness: 0.9 }),
-    treeStake: new THREE.MeshStandardMaterial({ color: 0x876c4d, roughness: 0.88 }),
-    treeLeaf: new THREE.MeshStandardMaterial({ color: 0x3b762d, roughness: 0.85 }),
-    canteenRoof: new THREE.MeshStandardMaterial({ color: 0x366fa8, roughness: 0.40, metalness: 0.48, envMap: SHARED_SKY_ENV, envMapIntensity: 0.90 }),
-    canteenRib: new THREE.MeshStandardMaterial({ color: 0x204878, roughness: 0.42, metalness: 0.60 }),
-    canteenCream: new THREE.MeshStandardMaterial({ color: 0xe6dfd2, roughness: 0.74, metalness: 0.04 }),
-    canteenCol: new THREE.MeshStandardMaterial({ color: 0xcbc7be, roughness: 0.58, metalness: 0.10 }),
-    canteenGlass: new THREE.MeshStandardMaterial({ color: 0x52827c, emissive: 0x624a28, emissiveIntensity: 0.0, roughness: 0.16, metalness: 0.62, transparent: true, opacity: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.02 }),
-    canteenPortal: new THREE.MeshStandardMaterial({ color: 0xcbc7be, roughness: 0.64, metalness: 0.08 }),
-    canteenDoor: new THREE.MeshStandardMaterial({ color: 0x1b262c, emissive: 0x5c4220, emissiveIntensity: 0.0, roughness: 0.25, metalness: 0.55 }),
-    canteenFloorWarm: new THREE.MeshStandardMaterial({ color: 0xecd2a8, emissive: 0x705024, emissiveIntensity: 0.0, roughness: 0.8 }),
-    annexCoral: new THREE.MeshStandardMaterial({ color: 0xd4674a, roughness: 0.72, metalness: 0.04 }),
-    annexRedStrip: new THREE.MeshStandardMaterial({ color: 0x9e2f2b, roughness: 0.65 }),
-    annexBayGlass: new THREE.MeshStandardMaterial({ color: 0x2f608d, emissive: 0x544024, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.08 }),
-    canteenSign: new THREE.MeshStandardMaterial({ map: canteenSignTex, transparent: true, alphaTest: 0.05, emissive: 0xd49a34, emissiveIntensity: 0.08, roughness: 0.3, metalness: 0.72, polygonOffset: true, polygonOffsetFactor: -2 })
+    outerPave: new THREE.MeshStandardMaterial(pbrPlaza ? { map: pbrPlaza.map, normalMap: pbrPlaza.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrPlaza.roughnessMap, aoMap: pbrPlaza.aoMap, aoMapIntensity: 0.58, color: 0xb6b2aa, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.15 } : { color: 0xb5babd, roughness: 0.84, metalness: 0.04 }),
+    innerPave: new THREE.MeshStandardMaterial(pbrStone ? { map: pbrStone.map, normalMap: pbrStone.normalMap, normalScale: new THREE.Vector2(0.88, 0.88), roughnessMap: pbrStone.roughnessMap, aoMap: pbrStone.aoMap, aoMapIntensity: 0.55, color: 0xc2beb6, roughness: 1.0, metalness: 0.03, envMapIntensity: 1.15 } : { color: 0xb39f8e, roughness: 0.82, metalness: 0.03 }),
+    curb: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.50, color: 0xaba69d, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.18 } : { color: 0xa6a198, roughness: 0.80, metalness: 0.05 }),
+    lawn: new THREE.MeshStandardMaterial({ color: 0x45633f, roughness: 0.92 }),
+    flowerRed: new THREE.MeshStandardMaterial({ color: 0x8a3634, roughness: 0.86 }),
+    shrubMix: new THREE.MeshStandardMaterial({ color: 0x3b502c, roughness: 0.88 }),
+    stoneBench: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.70, 0.70), roughnessMap: pbrConc.roughnessMap, color: 0xb8b3a9, roughness: 1.0, metalness: 0.05, envMapIntensity: 1.18 } : { color: 0xb5b0a6, roughness: 0.76, metalness: 0.05 }),
+    lampMast: new THREE.MeshStandardMaterial({ color: 0x243e36, roughness: 0.44, metalness: 0.58 }),
+    lampGlobe: new THREE.MeshStandardMaterial({ color: 0xdcd4c4, emissive: 0xffd084, emissiveIntensity: 0.08, roughness: 0.22 }),
+    treeTrunk: new THREE.MeshStandardMaterial({ color: 0x524234, roughness: 0.9 }),
+    treeStake: new THREE.MeshStandardMaterial({ color: 0x765e44, roughness: 0.88 }),
+    treeLeaf: new THREE.MeshStandardMaterial({ color: 0x3d5c35, roughness: 0.86 }),
+    canteenRoof: new THREE.MeshStandardMaterial({ color: 0x3a5875, roughness: 0.48, metalness: 0.42, envMap: SHARED_SKY_ENV, envMapIntensity: 1.08 }),
+    canteenRib: new THREE.MeshStandardMaterial({ color: 0x283e54, roughness: 0.46, metalness: 0.56 }),
+    canteenCream: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.70, 0.70), roughnessMap: pbrConc.roughnessMap, aoMap: pbrConc.aoMap, aoMapIntensity: 0.48, color: 0xcac4b8, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.24 } : { color: 0xc8c2b6, roughness: 0.80, metalness: 0.04 }),
+    canteenCol: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: pbrConc.roughnessMap, color: 0xb8b3a9, roughness: 1.0, metalness: 0.10, envMapIntensity: 1.22 } : { color: 0xb5b0a6, roughness: 0.68, metalness: 0.10 }),
+    canteenGlass: new THREE.MeshStandardMaterial({ color: 0x3e625e, emissiveMap: pbrEmCanteen, emissive: 0xdfa65e, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.62, transparent: true, opacity: 0.82, envMap: SHARED_SKY_ENV, envMapIntensity: 1.18 }),
+    canteenPortal: new THREE.MeshStandardMaterial(pbrConc ? { map: pbrConc.map, normalMap: pbrConc.normalMap, normalScale: new THREE.Vector2(0.70, 0.70), roughnessMap: pbrConc.roughnessMap, color: 0xb8b3a9, roughness: 1.0, metalness: 0.08, envMapIntensity: 1.22 } : { color: 0xb5b0a6, roughness: 0.70, metalness: 0.08 }),
+    canteenDoor: new THREE.MeshStandardMaterial({ color: 0x1b262c, emissiveMap: pbrEmCanteen, emissive: 0xd99c50, emissiveIntensity: 0.0, roughness: 0.25, metalness: 0.55 }),
+    canteenFloorWarm: new THREE.MeshStandardMaterial({ color: 0xc7b598, emissiveMap: pbrEmCanteen, emissive: 0xc48b44, emissiveIntensity: 0.0, roughness: 0.82 }),
+    annexCoral: new THREE.MeshStandardMaterial(pbrBrick ? { map: pbrBrick.map, normalMap: pbrBrick.normalMap, normalScale: new THREE.Vector2(0.95, 0.95), roughnessMap: pbrBrick.roughnessMap, aoMap: pbrBrick.aoMap, aoMapIntensity: 0.50, color: 0xc68874, roughness: 1.0, metalness: 0.04, envMapIntensity: 1.26 } : { color: 0x9e5948, roughness: 0.80, metalness: 0.04 }),
+    annexRedStrip: new THREE.MeshStandardMaterial({ color: 0x7a3330, roughness: 0.72 }),
+    annexBayGlass: new THREE.MeshStandardMaterial({ color: 0x274c6d, emissiveMap: pbrEmAnnex, emissive: 0xd69f56, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.70, envMap: SHARED_SKY_ENV, envMapIntensity: 1.22 }),
+    canteenSign: new THREE.MeshStandardMaterial({ map: canteenSignTex, transparent: true, alphaTest: 0.05, emissive: 0xc28f34, emissiveIntensity: 0.08, roughness: 0.34, metalness: 0.70, polygonOffset: true, polygonOffsetFactor: -2 })
   };
   mats.lampGlobe.userData.isLampGlobe = true;
   mats.canteenSign.userData.isLampGlobe = true;
   mats.canteenGlass.userData.isWindowEmissive = true;
+  mats.canteenGlass.userData.emissiveMultiplier = 0.65;
   mats.canteenDoor.userData.isWindowEmissive = true;
+  mats.canteenDoor.userData.emissiveMultiplier = 0.45;
   mats.canteenFloorWarm.userData.isWindowEmissive = true;
+  mats.canteenFloorWarm.userData.emissiveMultiplier = 0.35;
   mats.annexBayGlass.userData.isWindowEmissive = true;
+  mats.annexBayGlass.userData.emissiveMultiplier = 0.62;
 
   const dummy = new THREE.Object3D();
   const plazaGroup = new THREE.Group();

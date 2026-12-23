@@ -503,7 +503,10 @@ window.SCU_UI_NAV = (function () {
         lightingController.setPreset(target);
       }
       document.body.setAttribute("data-lighting-preset", target);
-      document.body.classList.toggle("dark-ui", target === "night");
+      document.body.classList.toggle("dark-ui", target === "night" || target === "dusk");
+      if (window.SCU_POST && typeof window.SCU_POST.onPresetChange === "function") {
+        window.SCU_POST.onPresetChange(target);
+      }
       lightBtns.forEach(b => {
         const active = b.dataset.preset === target;
         b.classList.toggle("active", active);
@@ -967,7 +970,11 @@ window.SCU_UI_NAV = (function () {
       const h = container.clientHeight || window.innerHeight;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      if (window.SCU_POST && typeof window.SCU_POST.resize === "function") {
+        window.SCU_POST.resize(w, h);
+      } else {
+        renderer.setSize(w, h);
+      }
     }
 
     btnToggleMaps.addEventListener("click", async () => {

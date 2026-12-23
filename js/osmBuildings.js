@@ -29,7 +29,9 @@ function buildOSMBuildings() {
     const rh = sz / rows;
     let s = seed;
     const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-    const tones = ["#ffd68a", "#ffbe66", "#fff0c4", "#f5b05e", "#ffe2a6", "#ffd07a"];
+    const brightTones = ["#ffdfa8", "#f7cc84", "#ffebc2"];
+    const dimTones = ["#c48a46", "#b37a3a", "#cfa05e"];
+    const coolTones = ["#c0d4ea", "#a6c0dc"];
 
     for (let r = 0; r < rows; r++) {
       for (let col = 0; col < cols; col++) {
@@ -38,18 +40,37 @@ function buildOSMBuildings() {
         const wy = r * rh + rh * 0.26;
         const ww = cw * 0.72;
         const wh = rh * (balcony ? 0.56 : 0.52);
-        const tone = tones[Math.floor(rand() * tones.length)];
-        const alpha = 0.58 + rand() * 0.42;
+        // 3-tier uneven brightness distribution: bright (~28%), dim (~48%), cool/warm accent (~24%)
+        const tier = rand();
+        let topCol, midCol, botCol, alpha;
+        if (tier < 0.14) {
+          topCol = "#e4effa";
+          midCol = coolTones[Math.floor(rand() * coolTones.length)];
+          botCol = "#44586c";
+          alpha = 0.42 + rand() * 0.26;
+        } else if (tier < 0.42) {
+          topCol = "#fff2d6";
+          midCol = brightTones[Math.floor(rand() * brightTones.length)];
+          botCol = "#8a5220";
+          alpha = 0.72 + rand() * 0.24;
+        } else {
+          topCol = "#dfb676";
+          midCol = dimTones[Math.floor(rand() * dimTones.length)];
+          botCol = "#4a2c14";
+          alpha = 0.34 + rand() * 0.26;
+        }
         const g = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-        g.addColorStop(0, tone);
-        g.addColorStop(1, "#cc7a2e");
+        g.addColorStop(0.0, topCol);
+        g.addColorStop(0.30, midCol);
+        g.addColorStop(1.0, botCol);
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = g;
         ctx.fillRect(wx, wy, ww, wh);
-        // Dark window center mullion
+        // Crisp dark window center mullion & horizontal transom bar
         ctx.fillStyle = "#000000";
         ctx.fillRect(wx + ww * 0.48, wy, 2.5, wh);
+        ctx.fillRect(wx, wy + wh * 0.34, ww, 2.0);
         // Balcony railing silhouette for dorm rooms
         if (balcony) {
           ctx.fillRect(wx - 1, wy + wh * 0.64, ww + 2, wh * 0.38);
@@ -61,7 +82,7 @@ function buildOSMBuildings() {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
-    tex.encoding = THREE.sRGBEncoding;
+    tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
 
@@ -86,24 +107,47 @@ function buildOSMBuildings() {
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
-    t.encoding = THREE.sRGBEncoding;
+    t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
 
+  const facadePBRCache = {};
+  function getFacadePBR(opts) {
+    const key = `${opts.cols || 4}_${opts.rows || 4}_${opts.balcony ? 1 : 0}`;
+    if (facadePBRCache[key]) return facadePBRCache[key];
+    if (window.SCU_PBR && typeof window.SCU_PBR.makeFacadePBRMaps === "function") {
+      facadePBRCache[key] = window.SCU_PBR.makeFacadePBRMaps(opts);
+      return facadePBRCache[key];
+    }
+    return null;
+  }
+
   function makeFacadeMat(opts, emOpts, extra) {
-    const mat = new THREE.MeshStandardMaterial(Object.assign({
+    const pbr = getFacadePBR(opts);
+    const baseOpts = {
       map: U.makeArchFacadeTex(opts),
       emissiveMap: makeWindowEmissiveTex(Object.assign({
         cols: opts.cols,
         rows: opts.rows,
         balcony: opts.balcony
       }, emOpts)),
-      emissive: new THREE.Color(0xffd28a),
+      emissive: new THREE.Color(0xffbe6b),
       emissiveIntensity: 0.0,
-      roughness: 0.72,
-      metalness: 0.05
-    }, extra || {}));
+      roughness: 1.0,
+      metalness: 0.06,
+      envMapIntensity: 1.15
+    };
+    if (pbr) {
+      baseOpts.normalMap = pbr.normalMap;
+      baseOpts.normalScale = new THREE.Vector2(0.85, 0.85);
+      baseOpts.roughnessMap = pbr.roughnessMap;
+    }
+    const merged = Object.assign(baseOpts, extra || {});
+    // Keep roughness = 1.0 when roughnessMap drives wall (0.86) vs glass (0.09)
+    if (pbr) merged.roughness = 1.0;
+    const mat = new THREE.MeshStandardMaterial(merged);
     mat.userData.isWindowEmissive = true;
+    mat.userData.emissiveMultiplier = 0.72;
     return mat;
   }
 
@@ -131,7 +175,7 @@ function buildOSMBuildings() {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
-    tex.encoding = THREE.sRGBEncoding;
+    tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
 
@@ -139,125 +183,126 @@ function buildOSMBuildings() {
   const mats = {
     // 文科楼群：深炭灰石材 + 顶层朱红柱廊带 + 川西灰瓦坡顶/女儿墙
     wenke: makeFacadeMat(
-      { wall: "#3f444a", spandrel: "#32373d", glass: "#243442", glassLight: "#4c6a82", frame: "#6d747c", cols: 5, rows: 4, balcony: false },
+      { wall: "#42464b", spandrel: "#34383d", glass: "#202e3a", glassLight: "#445f75", frame: "#666d75", cols: 5, rows: 4, balcony: false },
       { seed: 1207, litProb: 0.34 },
-      { roughness: 0.76, metalness: 0.08 }
+      { roughness: 0.84, metalness: 0.06 }
     ),
-    wenkeCrimsonBand: new THREE.MeshStandardMaterial({ color: 0x7a2e2e, roughness: 0.62, metalness: 0.08 }),
-    wenkeRoof: new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.80, metalness: 0.08 }),
+    wenkeCrimsonBand: new THREE.MeshStandardMaterial({ color: 0x632e2c, roughness: 0.78, metalness: 0.06 }),
+    wenkeRoof: new THREE.MeshStandardMaterial({ color: 0x464b52, roughness: 0.85, metalness: 0.06 }),
 
     // 一教 A/B/C/D：暖石灰 + 醒目珊瑚砖红腰带 + 暖棕压顶
     teaching1: makeFacadeMat(
-      { wall: "#dcd8d0", spandrel: "#c9694c", glass: "#28485f", glassLight: "#5582a2", frame: "#ede8de", cols: 5, rows: 4, balcony: false },
+      { wall: "#c2bdb4", spandrel: "#945443", glass: "#223240", glassLight: "#446076", frame: "#cfc9be", cols: 5, rows: 4, balcony: false },
       { seed: 2309, litProb: 0.42 },
-      { roughness: 0.68, metalness: 0.06 }
+      { roughness: 0.80, metalness: 0.04 }
     ),
-    roofT1: new THREE.MeshStandardMaterial({ color: 0x9c7f6c, roughness: 0.80, metalness: 0.05 }),
+    roofT1: new THREE.MeshStandardMaterial({ color: 0x826d5e, roughness: 0.84, metalness: 0.04 }),
 
     // 西园宿舍群 3 套温暖院落色板
     dormOchre: makeFacadeMat(
-      { wall: "#d8c29d", spandrel: "#b66850", glass: "#2f475c", glassLight: "#587d99", frame: "#ede5d8", cols: 4, rows: 4, balcony: true },
+      { wall: "#b8a68a", spandrel: "#8f5c4c", glass: "#223240", glassLight: "#446076", frame: "#c7c0b4", cols: 4, rows: 4, balcony: true },
       { seed: 3413, litProb: 0.44 },
-      { roughness: 0.74, metalness: 0.04 }
+      { roughness: 0.84, metalness: 0.04 }
     ),
-    roofDormOchre: new THREE.MeshStandardMaterial({ color: 0xb66850, roughness: 0.78, metalness: 0.04 }),
+    roofDormOchre: new THREE.MeshStandardMaterial({ color: 0x8f5c4c, roughness: 0.84, metalness: 0.04 }),
 
     dormSage: makeFacadeMat(
-      { wall: "#9eb597", spandrel: "#6f886e", glass: "#2d4352", glassLight: "#55798f", frame: "#e6ece4", cols: 4, rows: 4, balcony: true },
+      { wall: "#869682", spandrel: "#5e6e5d", glass: "#223240", glassLight: "#446076", frame: "#c4cbc2", cols: 4, rows: 4, balcony: true },
       { seed: 4517, litProb: 0.42 },
-      { roughness: 0.76, metalness: 0.04 }
+      { roughness: 0.84, metalness: 0.04 }
     ),
-    roofDormSage: new THREE.MeshStandardMaterial({ color: 0x6f886e, roughness: 0.78, metalness: 0.04 }),
+    roofDormSage: new THREE.MeshStandardMaterial({ color: 0x5e6e5d, roughness: 0.84, metalness: 0.04 }),
 
     dormTerracotta: makeFacadeMat(
-      { wall: "#d4b49a", spandrel: "#a9644e", glass: "#2f4456", glassLight: "#587890", frame: "#ece2d8", cols: 4, rows: 4, balcony: true },
+      { wall: "#b39a86", spandrel: "#855748", glass: "#223240", glassLight: "#446076", frame: "#c9c0b6", cols: 4, rows: 4, balcony: true },
       { seed: 5623, litProb: 0.40 },
-      { roughness: 0.74, metalness: 0.04 }
+      { roughness: 0.84, metalness: 0.04 }
     ),
-    roofDormTerracotta: new THREE.MeshStandardMaterial({ color: 0xa9644e, roughness: 0.78, metalness: 0.04 }),
+    roofDormTerracotta: new THREE.MeshStandardMaterial({ color: 0x855748, roughness: 0.84, metalness: 0.04 }),
 
     // 东园宿舍群：暖赭石 与 青灰 交替 + 深灰太阳能板顶
     eastDormOchre: makeFacadeMat(
-      { wall: "#d6c7ab", spandrel: "#a99272", glass: "#2d4456", glassLight: "#557992", frame: "#ebe3d4", cols: 4, rows: 4, balcony: true },
+      { wall: "#b5a892", spandrel: "#8e7c64", glass: "#223240", glassLight: "#446076", frame: "#c4bdb0", cols: 4, rows: 4, balcony: true },
       { seed: 6733, litProb: 0.45 },
-      { roughness: 0.74, metalness: 0.04 }
+      { roughness: 0.84, metalness: 0.04 }
     ),
     eastDormSage: makeFacadeMat(
-      { wall: "#b6c2bc", spandrel: "#7f928b", glass: "#2b4354", glassLight: "#50788f", frame: "#e4ebe7", cols: 4, rows: 4, balcony: true },
+      { wall: "#96a19c", spandrel: "#6c7c76", glass: "#223240", glassLight: "#446076", frame: "#c2c9c6", cols: 4, rows: 4, balcony: true },
       { seed: 7841, litProb: 0.42 },
-      { roughness: 0.74, metalness: 0.04 }
+      { roughness: 0.84, metalness: 0.04 }
     ),
-    roofSolar: new THREE.MeshStandardMaterial({ map: makeSolarRoofTex(), roughness: 0.56, metalness: 0.32 }),
+    roofSolar: new THREE.MeshStandardMaterial({ map: makeSolarRoofTex(), roughness: 0.42, metalness: 0.38 }),
 
     // 实验楼 / 一基 / 二基：珊瑚砖红 与 暖砂岩 交替 + 蓝青幕墙窗
     labBrick: makeFacadeMat(
-      { wall: "#ce725a", spandrel: "#a65542", glass: "#365d78", glassLight: "#5d90b0", frame: "#ece3d9", cols: 5, rows: 4, balcony: false },
+      { wall: "#9c5c4c", spandrel: "#7d473b", glass: "#274458", glassLight: "#496d84", frame: "#c8c0b6", cols: 5, rows: 4, balcony: false },
       { seed: 8951, litProb: 0.38 },
-      { roughness: 0.68, metalness: 0.08 }
+      { roughness: 0.82, metalness: 0.06 }
     ),
     labSand: makeFacadeMat(
-      { wall: "#e0d9cc", spandrel: "#bfa98d", glass: "#365d78", glassLight: "#6093b2", frame: "#ede8de", cols: 5, rows: 4, balcony: false },
+      { wall: "#beb7aa", spandrel: "#9c8c76", glass: "#274458", glassLight: "#496d84", frame: "#cbc5ba", cols: 5, rows: 4, balcony: false },
       { seed: 9067, litProb: 0.36 },
-      { roughness: 0.68, metalness: 0.08 }
+      { roughness: 0.82, metalness: 0.06 }
     ),
 
     // 餐厅：陶红挑檐 + 暖砂岩 + 通透暖窗
     dining: makeFacadeMat(
-      { wall: "#e3d3bc", spandrel: "#c45d44", glass: "#3b6572", glassLight: "#76a2ad", frame: "#f0e8dc", cols: 4, rows: 3, balcony: false },
+      { wall: "#c4b6a2", spandrel: "#8f4e40", glass: "#2c4c56", glassLight: "#587d86", frame: "#cec6ba", cols: 4, rows: 3, balcony: false },
       { seed: 1123, litProb: 0.58 },
-      { roughness: 0.64, metalness: 0.08 }
+      { roughness: 0.78, metalness: 0.06 }
     ),
-    roofDiningRed: new THREE.MeshStandardMaterial({ color: 0xc45d44, roughness: 0.66, metalness: 0.08 }),
+    roofDiningRed: new THREE.MeshStandardMaterial({ color: 0x8f4e40, roughness: 0.78, metalness: 0.06 }),
 
     // 行政楼：暖石灰岩 + 深青铜玻璃
     admin: makeFacadeMat(
-      { wall: "#cfc5b6", spandrel: "#8f8372", glass: "#2e4254", glassLight: "#54728a", frame: "#e6dfd4", cols: 4, rows: 4, balcony: false },
+      { wall: "#b8b0a2", spandrel: "#807566", glass: "#263846", glassLight: "#486175", frame: "#c8c2b6", cols: 4, rows: 4, balcony: false },
       { seed: 2237, litProb: 0.35 },
-      { roughness: 0.62, metalness: 0.12 }
+      { roughness: 0.78, metalness: 0.08 }
     ),
 
     // 工训 / 工业车间：钢蓝彩钢顶 + 暖灰墙
     industrial: makeFacadeMat(
-      { wall: "#dcd7ce", spandrel: "#9a958c", glass: "#35536a", glassLight: "#5e839c", frame: "#e2ded6", cols: 4, rows: 2, balcony: false },
+      { wall: "#bcb7ae", spandrel: "#858078", glass: "#2a4152", glassLight: "#4d697d", frame: "#c4c0b8", cols: 4, rows: 2, balcony: false },
       { seed: 3343, litProb: 0.30 },
-      { roughness: 0.74, metalness: 0.12 }
+      { roughness: 0.82, metalness: 0.10 }
     ),
-    roofBlueSteel: new THREE.MeshStandardMaterial({ color: 0x567396, roughness: 0.44, metalness: 0.46 }),
+    roofBlueSteel: new THREE.MeshStandardMaterial({ color: 0x485c70, roughness: 0.48, metalness: 0.45 }),
 
     // 体育馆：鲜明绛红弧顶 + 白色结构肋 + 蓝灰反光幕墙（带暗格内透 emissiveMap）
     gymWall: new THREE.MeshStandardMaterial({
-      color: 0x3f647c,
+      color: 0x2d4454,
       emissiveMap: makeGymEmissiveTex(),
       emissive: new THREE.Color(0x9a7542),
       emissiveIntensity: 0.0,
-      roughness: 0.22,
-      metalness: 0.60,
+      roughness: 0.16,
+      metalness: 0.55,
       envMap: U.SHARED_SKY_ENV,
       envMapIntensity: 0.92
     }),
-    roofRedFan: new THREE.MeshStandardMaterial({ color: 0xc43c2e, roughness: 0.46, metalness: 0.24 }),
-    gymRibWhite: new THREE.MeshStandardMaterial({ color: 0xebe6dc, roughness: 0.50, metalness: 0.16 }),
+    roofRedFan: new THREE.MeshStandardMaterial({ color: 0x853932, roughness: 0.56, metalness: 0.22 }),
+    gymRibWhite: new THREE.MeshStandardMaterial({ color: 0xcbc6bc, roughness: 0.65, metalness: 0.12 }),
 
     // 医院：温润米砂岩 + 青灰压顶
     hospital: makeFacadeMat(
-      { wall: "#dfd7ca", spandrel: "#8da39d", glass: "#2e4c5e", glassLight: "#5a8298", frame: "#ede8de", cols: 5, rows: 4, balcony: false },
+      { wall: "#c2bbb0", spandrel: "#788a85", glass: "#263e4d", glassLight: "#4a6b7d", frame: "#c8c2b6", cols: 5, rows: 4, balcony: false },
       { seed: 4451, litProb: 0.48 },
-      { roughness: 0.68, metalness: 0.06 }
+      { roughness: 0.80, metalness: 0.04 }
     ),
 
     // 教学/通用学院楼：暖象牙砂岩 + 赭石腰线 + 青灰压顶
     academic: makeFacadeMat(
-      { wall: "#ded6c6", spandrel: "#bfa98d", glass: "#2f4e66", glassLight: "#5d84a2", frame: "#ece6da", cols: 4, rows: 4, balcony: false },
+      { wall: "#bfb8aa", spandrel: "#9c8c76", glass: "#263e50", glassLight: "#4a6a82", frame: "#c8c2b6", cols: 4, rows: 4, balcony: false },
       { seed: 5563, litProb: 0.34 },
-      { roughness: 0.70, metalness: 0.05 }
+      { roughness: 0.82, metalness: 0.04 }
     ),
-    roofParapet: new THREE.MeshStandardMaterial({ color: 0x5d656e, roughness: 0.80, metalness: 0.08 }),
-    roofLabSlate: new THREE.MeshStandardMaterial({ color: 0x505a64, roughness: 0.78, metalness: 0.10 }),
-    penthouse: new THREE.MeshStandardMaterial({ color: 0xcbc4b8, roughness: 0.74, metalness: 0.06 }),
-    courtyardLawn: new THREE.MeshStandardMaterial({ color: 0x528238, roughness: 0.94 }),
-    plinth: new THREE.MeshStandardMaterial({ color: 0x5a5650, roughness: 0.88, metalness: 0.05 })
+    roofParapet: new THREE.MeshStandardMaterial({ color: 0x565d65, roughness: 0.84, metalness: 0.06 }),
+    roofLabSlate: new THREE.MeshStandardMaterial({ color: 0x49515a, roughness: 0.82, metalness: 0.08 }),
+    penthouse: new THREE.MeshStandardMaterial({ color: 0xb5afa4, roughness: 0.80, metalness: 0.05 }),
+    courtyardLawn: new THREE.MeshStandardMaterial({ color: 0x45633f, roughness: 0.94 }),
+    plinth: new THREE.MeshStandardMaterial({ color: 0x504d47, roughness: 0.88, metalness: 0.05 })
   };
   mats.gymWall.userData.isWindowEmissive = true;
+  mats.gymWall.userData.emissiveMultiplier = 0.65;
 
   // Aliases matching Round 7 seasonal snow contract & pre-recording base colors/roughness
   mats.roofWarm = mats.roofT1;
@@ -277,7 +322,7 @@ function buildOSMBuildings() {
     rm.userData.baseRoughness = rm.roughness;
   }
 
-  const edgeLineMat = new THREE.LineBasicMaterial({ color: 0x262d35, transparent: true, opacity: 0.24 });
+  const edgeLineMat = new THREE.LineBasicMaterial({ color: 0x262d35, transparent: true, opacity: 0.14 });
 
   function makeShape(outer, holes) {
     const sh = new THREE.Shape();
@@ -521,9 +566,9 @@ function buildOSMBuildings() {
     drawText(ectx, "#e8d2a6", 0);
 
     const mapTex = new THREE.CanvasTexture(c);
-    mapTex.anisotropy = 4; mapTex.encoding = THREE.sRGBEncoding;
+    mapTex.anisotropy = 4; mapTex.colorSpace = THREE.SRGBColorSpace;
     const emTex = new THREE.CanvasTexture(ec);
-    emTex.anisotropy = 4; emTex.encoding = THREE.sRGBEncoding;
+    emTex.anisotropy = 4; emTex.colorSpace = THREE.SRGBColorSpace;
     return { mapTex, emTex };
   }
 
