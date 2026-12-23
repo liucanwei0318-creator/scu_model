@@ -1152,6 +1152,7 @@ window.SCU_LIGHTING = (function () {
     }
     if (sa && sa.fallenLeaves && s.fallenOpacity > 0.01) {
       sa.fallenLeaves.mesh.visible = true;
+      if (sa.fallenLeaves.carpetMesh) sa.fallenLeaves.carpetMesh.visible = true;
     }
     if (sa && sa.ginkgo) {
       if (sa.ginkgo.shedIm) sa.ginkgo.shedIm.visible = !!s.ginkgoActiveShed;
@@ -1358,7 +1359,16 @@ window.SCU_LIGHTING = (function () {
       if (sa.fallenLeaves) {
         const nextOp = isSnap ? s.fallenOpacity : lerpVal(sa.fallenLeaves.mat.opacity, s.fallenOpacity, t);
         sa.fallenLeaves.mat.opacity = nextOp;
-        if (nextOp <= 0.015 && s.fallenOpacity <= 0.01) sa.fallenLeaves.mesh.visible = false;
+        const hideLeaves = nextOp <= 0.015 && s.fallenOpacity <= 0.01;
+        if (hideLeaves) sa.fallenLeaves.mesh.visible = false;
+        if (sa.fallenLeaves.carpetMat) {
+          const carpetGoal = Math.min(0.92, s.fallenOpacity * 0.96);
+          const nextCOp = isSnap ? carpetGoal : lerpVal(sa.fallenLeaves.carpetMat.opacity, carpetGoal, t);
+          sa.fallenLeaves.carpetMat.opacity = nextCOp;
+          if (sa.fallenLeaves.carpetMesh) {
+            sa.fallenLeaves.carpetMesh.visible = !(nextCOp <= 0.015 && carpetGoal <= 0.01);
+          }
+        }
       }
       // Round 11: Real fan-leaf ginkgo seasonal color & winter bare-skeleton thinning
       if (sa.ginkgo && sa.ginkgo.sprayMat) {

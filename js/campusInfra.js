@@ -1101,17 +1101,28 @@ function buildCampusInfra() {
     c.width = sz; c.height = sz;
     const ctx = c.getContext("2d");
     ctx.clearRect(0, 0, sz, sz);
+    // Fine branching twigs holding the dense micro-leaf canopy
+    ctx.strokeStyle = "rgba(108, 96, 80, 0.85)";
+    ctx.lineWidth = 3.5;
+    for (let t = 0; t < 5; t++) {
+      const a = (t / 5) * Math.PI * 2 + 0.3;
+      ctx.beginPath();
+      ctx.moveTo(sz * 0.5, sz * 0.55);
+      ctx.quadraticCurveTo(sz * 0.5 + Math.cos(a) * 85, sz * 0.5 + Math.sin(a) * 85, sz * 0.5 + Math.cos(a) * 185, sz * 0.5 + Math.sin(a) * 185);
+      ctx.stroke();
+    }
     let bs = 9187;
     const br = () => { bs = (bs * 16807) % 2147483647; return (bs - 1) / 2147483646; };
-    for (let i = 0; i < 46; i++) {
+    // 310 fine realistic pointed-ovate camphor/pittosporum leaves (~3.5x smaller!)
+    for (let i = 0; i < 310; i++) {
       const a = br() * Math.PI * 2;
-      const dist = Math.pow(br(), 0.62) * 168;
+      const dist = Math.pow(br(), 0.58) * 195;
       const lx = sz * 0.5 + Math.cos(a) * dist;
       const ly = sz * 0.5 + Math.sin(a) * dist;
-      const len = 84 + br() * 54;
-      const wid = len * (0.48 + br() * 0.16);
-      const rot = a + Math.PI * 0.5 + (br() - 0.5) * 1.1;
-      const shade = 0.78 + br() * 0.28;
+      const len = 24 + br() * 16;
+      const wid = len * (0.46 + br() * 0.16);
+      const rot = a + Math.PI * 0.5 + (br() - 0.5) * 1.6;
+      const shade = 0.72 + br() * 0.34;
       drawOvateLeaf(ctx, lx, ly, len, wid, rot, shade);
     }
     const t = new THREE.CanvasTexture(c);
@@ -1128,28 +1139,28 @@ function buildCampusInfra() {
     ctx.clearRect(0, 0, sz, sz);
     let bs = 6151;
     const br = () => { bs = (bs * 16807) % 2147483647; return (bs - 1) / 2147483646; };
-    // Subtle tender leaf backing
-    for (let i = 0; i < 16; i++) {
+    // 64 dainty tender leaf backing accents
+    for (let i = 0; i < 64; i++) {
       const a = br() * Math.PI * 2;
-      const d = br() * 145;
-      drawOvateLeaf(ctx, sz * 0.5 + Math.cos(a) * d, sz * 0.5 + Math.sin(a) * d, 72 + br() * 34, 38 + br() * 18, a, 0.78 + br() * 0.18);
+      const d = Math.pow(br(), 0.62) * 188;
+      drawOvateLeaf(ctx, sz * 0.5 + Math.cos(a) * d, sz * 0.5 + Math.sin(a) * d, 22 + br() * 12, 11 + br() * 6, a + (br() - 0.5), 0.74 + br() * 0.22);
     }
-    // Dense 5-petal sakura / crabapple blossom clusters (neutral bright base!)
-    for (let i = 0; i < 28; i++) {
+    // 210 dainty 5-petal sakura / crabapple blossom clusters (~3x smaller!)
+    for (let i = 0; i < 210; i++) {
       const a = br() * Math.PI * 2;
-      const d = Math.pow(br(), 0.65) * 165;
+      const d = Math.pow(br(), 0.58) * 194;
       const fx = sz * 0.5 + Math.cos(a) * d;
       const fy = sz * 0.5 + Math.sin(a) * d;
-      const fr = 24 + br() * 18;
-      const shade = 0.88 + br() * 0.14;
-      const v = Math.min(255, Math.round(248 * shade));
+      const fr = 8 + br() * 6;
+      const shade = 0.84 + br() * 0.18;
+      const v = Math.min(255, Math.round(250 * shade));
       const baseRot = br() * Math.PI * 2;
       for (let p = 0; p < 5; p++) {
         const pa = baseRot + (p / 5) * Math.PI * 2;
         ctx.save();
         ctx.translate(fx + Math.cos(pa) * fr * 0.55, fy + Math.sin(pa) * fr * 0.55);
         ctx.rotate(pa);
-        ctx.fillStyle = `rgb(${v},${Math.round(v * 0.97)},${Math.round(v * 0.97)})`;
+        ctx.fillStyle = `rgb(${v},${Math.round(v * 0.96)},${Math.round(v * 0.96)})`;
         ctx.beginPath();
         ctx.moveTo(-fr * 0.25, 0);
         ctx.quadraticCurveTo(0, fr * 0.45, fr * 0.52, 0);
@@ -1158,7 +1169,7 @@ function buildCampusInfra() {
         ctx.fill();
         ctx.restore();
       }
-      ctx.fillStyle = `rgba(182, 168, 152, 0.78)`;
+      ctx.fillStyle = `rgba(176, 158, 142, 0.76)`;
       ctx.beginPath();
       ctx.moveTo(fx + fr * 0.18, fy);
       ctx.lineTo(fx, fy + fr * 0.18);
@@ -1236,7 +1247,7 @@ function buildCampusInfra() {
 
   // Dedicated purple-leaf plum canopy InstancedMesh (upgraded to broadleaf alpha-tested sprays!)
   const plumMat = new THREE.MeshStandardMaterial({
-    map: broadleafSprayTex, color: 0x6b2f3d, alphaTest: 0.36,
+    map: broadleafSprayTex, color: 0x6b2f3d, alphaTest: 0.30,
     side: THREE.DoubleSide, roughness: 0.74, metalness: 0.02
   });
   if (plumCanopies.length) {
@@ -1263,7 +1274,7 @@ function buildCampusInfra() {
     const lMat = new THREE.MeshStandardMaterial({
       map: kind === "cherry" ? blossomSprayTex : broadleafSprayTex,
       color: hex,
-      alphaTest: 0.36,
+      alphaTest: 0.30,
       side: THREE.DoubleSide,
       roughness: 0.74,
       metalness: 0.02
@@ -1352,25 +1363,37 @@ function buildCampusInfra() {
     c.width = sz; c.height = sz;
     const ctx = c.getContext("2d");
     ctx.clearRect(0, 0, sz, sz);
-    // Delicate central woody twig spine
-    ctx.strokeStyle = "rgba(112, 98, 82, 0.92)";
-    ctx.lineWidth = 6;
+    // Fine branching woody twig skeleton
+    ctx.strokeStyle = "rgba(108, 94, 78, 0.90)";
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(sz * 0.5, sz * 0.92);
-    ctx.quadraticCurveTo(sz * 0.48, sz * 0.52, sz * 0.51, sz * 0.14);
+    ctx.quadraticCurveTo(sz * 0.48, sz * 0.52, sz * 0.51, sz * 0.12);
     ctx.stroke();
-    // 32 overlapping true bilobed fan leaves arranged organically with airy gaps
+    ctx.lineWidth = 2.4;
+    const twigs = [
+      [0.50, 0.76, 0.24, 0.62], [0.50, 0.72, 0.78, 0.58],
+      [0.49, 0.54, 0.18, 0.40], [0.50, 0.52, 0.82, 0.38],
+      [0.50, 0.34, 0.28, 0.22], [0.50, 0.32, 0.74, 0.20]
+    ];
+    twigs.forEach(([x0, y0, x1, y1]) => {
+      ctx.beginPath();
+      ctx.moveTo(sz * x0, sz * y0);
+      ctx.quadraticCurveTo(sz * ((x0 + x1) * 0.5), sz * (y0 - 0.04), sz * x1, sz * y1);
+      ctx.stroke();
+    });
+    // 310 delicate real-scale bilobed fan-shaped ginkgo leaves (lSize=14..23px, ~3.8x smaller!)
     let ls = 7731;
     const lr = () => { ls = (ls * 16807) % 2147483647; return (ls - 1) / 2147483646; };
-    for (let i = 0; i < 32; i++) {
-      const t = i / 31;
-      const spread = (1.0 - Math.abs(t - 0.52) * 1.35) * 155 + 48;
-      const side = (i % 2 === 0 ? -1 : 1) * (0.28 + lr() * 0.72);
-      const lx = sz * 0.5 + side * spread;
-      const ly = sz * (0.14 + t * 0.70) + (lr() - 0.5) * 28;
-      const lSize = 54 + lr() * 34;
-      const rot = side * (0.45 + lr() * 0.75) + (lr() - 0.5) * 0.45;
-      const shade = 0.80 + lr() * 0.24;
+    for (let i = 0; i < 310; i++) {
+      const t = lr();
+      const spread = (1.0 - Math.abs(t - 0.50) * 1.45) * 176 + 38;
+      const side = (lr() * 2 - 1) * spread;
+      const lx = sz * 0.5 + side;
+      const ly = sz * (0.10 + t * 0.78) + (lr() - 0.5) * 20;
+      const lSize = 14 + lr() * 9;
+      const rot = (side / 190) * 0.95 + (lr() - 0.5) * 0.9;
+      const shade = 0.74 + lr() * 0.32;
       drawBilobedFanLeaf(ctx, lx, ly, lSize, rot, shade);
     }
     const tex = new THREE.CanvasTexture(c);
@@ -1536,7 +1559,7 @@ function buildCampusInfra() {
   const ginkgoSprayMat = new THREE.MeshStandardMaterial({
     map: makeGinkgoSprayTex(),
     color: 0x5da246,
-    alphaTest: 0.35,
+    alphaTest: 0.30,
     side: THREE.DoubleSide,
     roughness: 0.68,
     metalness: 0.02
@@ -1566,8 +1589,8 @@ function buildCampusInfra() {
   const ginkgoLeafGeo = makeGinkgoLeafGeo();
   const ginkgoLeafTex = makeSingleGinkgoLeafTex();
 
-  // 550 Dynamic Shedding 3D Ginkgo Leaves anchored directly to real ginkgoTrees[] crowns
-  const ginkgoShedCount = 550;
+  // Round 14: 900 Real-Scale Falling 3D Ginkgo Leaves (scale 0.15..0.24 ≈ 14–22cm)
+  const ginkgoShedCount = 900;
   const avenueGinkgos = ginkgoTrees.filter(t => t.isAvenue);
   const shedPool = avenueGinkgos.length ? avenueGinkgos : ginkgoTrees;
   const shedMat = new THREE.MeshStandardMaterial({
@@ -1606,7 +1629,7 @@ function buildCampusInfra() {
     shedRot[i * 3 + 2] = rand() * Math.PI * 2;
     shedSeeds[i * 3] = 0.7 + rand() * 0.65;
     shedSeeds[i * 3 + 1] = rand() * Math.PI * 2;
-    shedSeeds[i * 3 + 2] = 0.42 + rand() * 0.34;
+    shedSeeds[i * 3 + 2] = 0.15 + rand() * 0.09;
     dummy.position.set(shedPos[i * 3], shedPos[i * 3 + 1], shedPos[i * 3 + 2]);
     dummy.rotation.set(shedRot[i * 3], shedRot[i * 3 + 1], shedRot[i * 3 + 2]);
     dummy.scale.setScalar(shedSeeds[i * 3 + 2]);
@@ -2808,12 +2831,12 @@ function buildCampusInfra() {
     roadsGroup.add(sg);
   });
 
-  // Round 12: Richer "Golden Ground" Ginkgo Leaf Carpet (1,050 canal + 650 under-tree = 1,700 leaves)
+  // Round 14: Real-Scale 3D Golden Ginkgo Carpet (2,000 canal + 1,200 under-tree = 3,200 leaves, 15–25cm!)
   const fallenGinkgoItems = [];
   const cosC = Math.cos(THREE.MathUtils.degToRad(ac.angleDeg));
   const sinC = Math.sin(THREE.MathUtils.degToRad(ac.angleDeg));
-  // 1,050 lush golden leaves blanketing the iconic axial canal promenades (y=0.29+ clear of 0.24-0.28 roads)
-  for (let i = 0; i < 1050; i++) {
+  // 2,000 crisp real-scale fan leaves along axial canal promenades (y=0.295+ clear of carpet strip y=0.288)
+  for (let i = 0; i < 2000; i++) {
     const u = -265 + rand() * 530;
     if (u > -36 && u < 36) continue;
     if (Math.abs(u + 155) < 5 || Math.abs(u + 75) < 5 || Math.abs(u - 85) < 5 || Math.abs(u - 185) < 5) continue;
@@ -2821,17 +2844,17 @@ function buildCampusInfra() {
     const zLocal = side * (12.0 + rand() * 10.2);
     const wx = cMidX + u * cosC + zLocal * sinC;
     const wz = cMidZ - u * sinC + zLocal * cosC;
-    fallenGinkgoItems.push({ x: wx, y: 0.29 + (i % 4) * 0.006, z: wz, s: 0.68 + rand() * 0.58, yaw: rand() * Math.PI * 2 });
+    fallenGinkgoItems.push({ x: wx, y: 0.295 + (i % 4) * 0.004, z: wz, s: 0.16 + rand() * 0.12, yaw: rand() * Math.PI * 2 });
   }
-  // 650+ fuller leaves scattered organically beneath campus ginkgoTrees[]
-  for (let i = 0; i < 650 && ginkgoTrees.length; i++) {
+  // 1,200 real-scale leaves beneath campus ginkgoTrees[]
+  for (let i = 0; i < 1200 && ginkgoTrees.length; i++) {
     const tr = ginkgoTrees[i % ginkgoTrees.length];
     const ang = rand() * Math.PI * 2;
     const rad = 0.6 + rand() * (tr.crownR * 1.15);
     const wx = tr.x + Math.cos(ang) * rad;
     const wz = tr.z + Math.sin(ang) * rad;
     if (inAnyWater(wx, wz)) continue;
-    fallenGinkgoItems.push({ x: wx, y: tr.baseY + 0.30 + (i % 3) * 0.006, z: wz, s: 0.62 + rand() * 0.52, yaw: rand() * Math.PI * 2 });
+    fallenGinkgoItems.push({ x: wx, y: tr.baseY + 0.30 + (i % 3) * 0.004, z: wz, s: 0.16 + rand() * 0.12, yaw: rand() * Math.PI * 2 });
   }
   const fallenMat = new THREE.MeshStandardMaterial({
     map: ginkgoLeafTex,
@@ -2867,6 +2890,86 @@ function buildCampusInfra() {
   if (fallenGinkgoIm.instanceColor) fallenGinkgoIm.instanceColor.needsUpdate = true;
   treesGroup.add(fallenGinkgoIm);
   const fallenIm = fallenGinkgoIm;
+
+  // Fine micro-leaf golden carpet decal strips flanking the axial canal avenue (y=0.288, feathered edges)
+  function makeGinkgoCarpetTex() {
+    const sz = 512;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, sz, sz);
+    let cs = 4421;
+    const cr = () => { cs = (cs * 16807) % 2147483647; return (cs - 1) / 2147483646; };
+    const cols = ["#f2c534", "#e3a21a", "#d68d14", "#c57812", "#ebaf1e"];
+    for (let i = 0; i < 820; i++) {
+      const u = cr();
+      const v = cr();
+      // Feather density gently along lateral walkway edges only (seamless across U repeat!)
+      const edgeY = Math.min(v, 1 - v);
+      const edgeKeep = Math.min(1, edgeY * 4.6);
+      if (cr() > edgeKeep + 0.06) continue;
+      const lx = u * sz;
+      const ly = v * sz;
+      // repeat(20, 1) on 215x10.6m => ~2.08cm/px isotropic! r=4.5..7.5 => ~15–25cm real leaves
+      const r = 4.5 + cr() * 3.0;
+      const rot = cr() * Math.PI * 2;
+      const alpha = 0.66 + cr() * 0.30;
+      const col = cols[i % cols.length];
+      // Wrap horizontally if leaf touches U=0/1 seam
+      const xOffsets = [0];
+      if (lx < r * 1.2) xOffsets.push(sz);
+      else if (lx > sz - r * 1.2) xOffsets.push(-sz);
+      for (let xo = 0; xo < xOffsets.length; xo++) {
+        ctx.save();
+        ctx.translate(lx + xOffsets[xo], ly);
+        ctx.rotate(rot);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.28);
+        ctx.lineTo(-r * 0.85, -r * 0.38);
+        ctx.lineTo(-r * 0.42, -r * 0.90);
+        ctx.lineTo(0, -r * 0.56);
+        ctx.lineTo(r * 0.42, -r * 0.90);
+        ctx.lineTo(r * 0.85, -r * 0.38);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(20, 1);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    return t;
+  }
+  const carpetMat = new THREE.MeshStandardMaterial({
+    map: makeGinkgoCarpetTex(),
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    roughness: 0.80,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
+  const carpetGroup = new THREE.Group();
+  carpetGroup.visible = false;
+  const carpetGeo = new THREE.PlaneGeometry(215, 10.6);
+  carpetGeo.rotateX(-Math.PI / 2);
+  // 4 organic carpet strips covering SW & NE segments on both sides (skipping central gap [-36, 36])
+  [[-154, -16.8], [-154, 16.8], [154, -16.8], [154, 16.8]].forEach(([cu, cz]) => {
+    const strip = new THREE.Mesh(carpetGeo, carpetMat);
+    strip.position.set(cu, 0.288, cz);
+    strip.receiveShadow = true;
+    strip.castShadow = false;
+    carpetGroup.add(strip);
+  });
+  cGroup.add(carpetGroup);
 
   // Round 7: 3D Aerodynamic Tumbling Particles (600 InstancedMesh curved petals/leaves/snowflakes)
   const particleCount = 600;
@@ -2959,7 +3062,9 @@ function buildCampusInfra() {
     lightPoolMat,
     fallenLeaves: {
       mesh: fallenGinkgoIm,
-      mat: fallenMat
+      mat: fallenMat,
+      carpetMesh: carpetGroup,
+      carpetMat
     },
     ginkgo: {
       sprayMat: ginkgoSprayMat,
