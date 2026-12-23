@@ -307,6 +307,7 @@ window.SCU_UI_NAV = (function () {
     btnFlightRef = document.getElementById("btn-flight");
     btnStrollRef = document.getElementById("btn-stroll");
     btnOrbitRef = document.getElementById("btn-orbit");
+    const btnFps = document.getElementById("btn-fps");
     const seasonGroupEl = document.getElementById("season-group");
     const lightGroupEl = document.getElementById("light-group");
     const searchInput = document.getElementById("landmark-search");
@@ -472,6 +473,32 @@ window.SCU_UI_NAV = (function () {
     btnFlightRef.addEventListener("click", () => toggleCameraMode("flight"));
     btnStrollRef.addEventListener("click", () => toggleCameraMode("stroll"));
     btnOrbitRef.addEventListener("click", () => toggleCameraMode("orbit"));
+
+    // FPS cap switcher (30fps power-saving default ⇄ 60fps smooth)
+    function syncFpsBtn(cap) {
+      if (!btnFps) return;
+      const is60 = Number(cap) >= 60;
+      btnFps.textContent = is60 ? "60fps" : "30fps";
+      btnFps.classList.toggle("active", is60);
+      btnFps.setAttribute("aria-pressed", is60 ? "true" : "false");
+    }
+    if (btnFps) {
+      const readFpsCap = () => (
+        window.SCU_RENDER_CTRL && typeof window.SCU_RENDER_CTRL.getFpsCap === "function"
+          ? window.SCU_RENDER_CTRL.getFpsCap()
+          : 30
+      );
+      syncFpsBtn(readFpsCap());
+      Promise.resolve().then(() => syncFpsBtn(readFpsCap()));
+      btnFps.addEventListener("click", () => {
+        const next = readFpsCap() >= 60 ? 30 : 60;
+        if (window.SCU_RENDER_CTRL && typeof window.SCU_RENDER_CTRL.setFpsCap === "function") {
+          syncFpsBtn(window.SCU_RENDER_CTRL.setFpsCap(next));
+        } else {
+          syncFpsBtn(next);
+        }
+      });
+    }
 
     // Load read-only campus ledger -> build Search, Directory & Projected 3D Pins
     let ledgerEntries = [];
@@ -731,14 +758,21 @@ window.SCU_UI_NAV = (function () {
     window.addEventListener("blur", () => pressedKeys.clear());
     document.addEventListener("visibilitychange", () => { if (document.hidden) pressedKeys.clear(); });
 
-    // Layer toggles (all 8 IDs preserved)
-    document.getElementById("chk-heroes").addEventListener("change", e => heroesGroup.visible = e.target.checked);
-    document.getElementById("chk-buildings").addEventListener("change", e => osmBuildingsGroup.visible = e.target.checked);
-    document.getElementById("chk-water").addEventListener("change", e => infra.waterGroup.visible = e.target.checked);
-    document.getElementById("chk-roads").addEventListener("change", e => infra.roadsGroup.visible = e.target.checked);
-    document.getElementById("chk-sports").addEventListener("change", e => infra.sportsGroup.visible = e.target.checked);
-    document.getElementById("chk-hills").addEventListener("change", e => infra.hillsGroup.visible = e.target.checked);
-    document.getElementById("chk-trees").addEventListener("change", e => infra.treesGroup.visible = e.target.checked);
+    // Layer toggles (all 8 IDs preserved; trigger on-demand shadow refresh for geometry layers)
+    function requestShadowRefresh() {
+      if (lightingController && typeof lightingController.requestShadowUpdate === "function") {
+        lightingController.requestShadowUpdate();
+      } else if (window.SCU_RENDER_CTRL && typeof window.SCU_RENDER_CTRL.requestShadowUpdate === "function") {
+        window.SCU_RENDER_CTRL.requestShadowUpdate();
+      }
+    }
+    document.getElementById("chk-heroes").addEventListener("change", e => { heroesGroup.visible = e.target.checked; requestShadowRefresh(); });
+    document.getElementById("chk-buildings").addEventListener("change", e => { osmBuildingsGroup.visible = e.target.checked; requestShadowRefresh(); });
+    document.getElementById("chk-water").addEventListener("change", e => { infra.waterGroup.visible = e.target.checked; requestShadowRefresh(); });
+    document.getElementById("chk-roads").addEventListener("change", e => { infra.roadsGroup.visible = e.target.checked; requestShadowRefresh(); });
+    document.getElementById("chk-sports").addEventListener("change", e => { infra.sportsGroup.visible = e.target.checked; requestShadowRefresh(); });
+    document.getElementById("chk-hills").addEventListener("change", e => { infra.hillsGroup.visible = e.target.checked; requestShadowRefresh(); });
+    document.getElementById("chk-trees").addEventListener("change", e => { infra.treesGroup.visible = e.target.checked; requestShadowRefresh(); });
     document.getElementById("chk-grid").addEventListener("change", e => metricGrid.visible = e.target.checked);
 
     // 11 Curated Bottom Dock Presets

@@ -43,6 +43,7 @@
       <button class="tool-btn" id="btn-flight" type="button">飞行</button>
       <button class="tool-btn" id="btn-stroll" type="button">漫步</button>
       <button class="tool-btn" id="btn-orbit" type="button">环绕</button>
+      <button class="tool-btn" id="btn-fps" type="button" title="帧率上限切换（30fps 省电 / 60fps 流畅）">30fps</button>
       <div class="v-sep"></div>
       <div class="compass-box" id="compass-box" title="正北指向 (-Z)">
         <span class="compass-arrow">▲ N</span>
@@ -144,6 +145,8 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -197,15 +200,59 @@
     });
 
     const clock = new THREE.Clock();
-    (function animate() {
-      requestAnimationFrame(animate);
+    let fpsCap = 30;
+    let renderPaused = false;
+    let lastFrameTime = 0;
+    let rafId = 0;
+
+    window.SCU_RENDER_CTRL = {
+      getFpsCap: () => fpsCap,
+      setFpsCap: (v) => {
+        const next = Number(v) >= 60 ? 60 : 30;
+        fpsCap = next;
+        lastFrameTime = 0;
+        return fpsCap;
+      },
+      isPaused: () => renderPaused,
+      requestShadowUpdate: () => {
+        renderer.shadowMap.needsUpdate = true;
+      }
+    };
+
+    function animate(now) {
+      if (renderPaused) {
+        rafId = 0;
+        return;
+      }
+      rafId = requestAnimationFrame(animate);
+      const ts = typeof now === "number" ? now : performance.now();
+      const minInterval = 1000 / fpsCap - 1.5;
+      if (lastFrameTime > 0 && ts - lastFrameTime < minInterval) return;
+      lastFrameTime = ts;
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
       uiController.update(dt);
       lightingController.update(dt, elapsed);
       controls.update();
       renderer.render(scene, camera);
-    })();
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        renderPaused = true;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        renderPaused = false;
+        lastFrameTime = 0;
+        clock.getDelta();
+        if (!rafId) rafId = requestAnimationFrame(animate);
+      }
+    });
+
+    rafId = requestAnimationFrame(animate);
   </script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // Rayleigh-Mie atmospheric scattering sky dome (logDepthBuf compatible),
 // 3D aerodynamic tumbling InstancedMesh particles, winter rooftop snow & crown thinning,
 // 6 real warm-gold night PointLights, and smooth orthogonal 4-season x 3-preset controller.
-// Exposes window.SCU_LIGHTING = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, update }.
+// Exposes window.SCU_LIGHTING = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, requestShadowUpdate, update }.
 window.SCU_LIGHTING = (function () {
   const LAT_RAD = 30.559 * Math.PI / 180;
   const DEG = Math.PI / 180;
@@ -918,7 +918,7 @@ window.SCU_LIGHTING = (function () {
     const sun = new THREE.DirectionalLight(PRESETS.day.sunColor, PRESETS.day.sunIntensity);
     sun.position.set(800, 900, 400);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 100;
     sun.shadow.camera.far = 3600;
     sun.shadow.bias = PRESETS.day.shadowBias;
@@ -928,6 +928,12 @@ window.SCU_LIGHTING = (function () {
     sun.shadow.camera.updateProjectionMatrix();
     state.sun = sun;
     state.scene.add(sun);
+
+    // On-demand shadow updates (eliminates full-campus shadow re-render when scene is static)
+    if (state.renderer && state.renderer.shadowMap) {
+      state.renderer.shadowMap.autoUpdate = false;
+      requestShadowUpdate();
+    }
 
     const fill = new THREE.DirectionalLight(PRESETS.day.fillColor, PRESETS.day.fillIntensity);
     fill.position.set(...PRESETS.day.fillPos);
@@ -1030,12 +1036,12 @@ window.SCU_LIGHTING = (function () {
     for (let b = 0; b < canopyIms.length; b++) {
       const bucket = canopyIms[b];
       if (!bucket || !bucket.im || !bucket.items) continue;
-      const sc = scaleMap[bucket.kind] || 1.0;
+      const sc = (scaleMap[bucket.kind] || 1.0) * (bucket.baseMult || 1.0);
       const items = bucket.items;
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
         instDummy.position.set(it.x, it.y, it.z);
-        instDummy.rotation.set(0, i * 0.5, 0);
+        instDummy.rotation.set(((i * 31) % 10 - 5) * 0.03, i * 1.1, ((i * 19) % 10 - 5) * 0.03);
         instDummy.scale.set(it.r * sc, it.r * it.sy * sc, it.r * sc);
         instDummy.updateMatrix();
         bucket.im.setMatrixAt(i, instDummy.matrix);
@@ -1168,6 +1174,13 @@ window.SCU_LIGHTING = (function () {
       state.transitioning = false;
     } else {
       state.transitioning = true;
+    }
+    requestShadowUpdate();
+  }
+
+  function requestShadowUpdate() {
+    if (state.renderer && state.renderer.shadowMap) {
+      state.renderer.shadowMap.needsUpdate = true;
     }
   }
 
@@ -1436,6 +1449,7 @@ window.SCU_LIGHTING = (function () {
     if (state.transitioning) {
       const alpha = 1.0 - Math.exp(-safeDt * 4.5);
       stepTransition(alpha);
+      requestShadowUpdate();
       const distSq = state.sun.position.distanceToSquared(targets.sunPos);
       const expDiff = state.renderer ? Math.abs(state.renderer.toneMappingExposure - state.targetExposure) : 0;
       const ambDiff = Math.abs(state.ambient.intensity - state.targetPreset.ambientIntensity);
@@ -1443,6 +1457,7 @@ window.SCU_LIGHTING = (function () {
       const snowDiff = Math.abs(state.curSnowAmount - s.snowAmount);
       if (distSq < 1.0 && expDiff < 0.002 && ambDiff < 0.002 && padDiff < 0.01 && snowDiff < 0.01) {
         stepTransition(1.0);
+        requestShadowUpdate();
         state.transitioning = false;
       }
     }
@@ -1714,6 +1729,6 @@ window.SCU_LIGHTING = (function () {
     }
   }
 
-  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, update };
+  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, requestShadowUpdate, update };
   return api;
 })();

@@ -197,7 +197,7 @@ body.maps-open .hud-top { right: calc(44vw + 16px); }
   transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
 }
 .brand-bar { padding: 6px 10px 6px 7px; }
-.env-bar { gap: 6px; flex-wrap: nowrap; padding: 5px 10px 5px 6px; }
+.env-bar { gap: 5px; flex-wrap: nowrap; padding: 5px 9px 5px 6px; flex-shrink: 0; }
 
 /* SCU Heritage Badge */
 .brand-badge {
@@ -259,7 +259,7 @@ body.maps-open .hud-top { right: calc(44vw + 16px); }
   border: 1px solid var(--line);
 }
 .seg-btn {
-  padding: 4px 9px;
+  padding: 4px 8px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -277,7 +277,7 @@ body.maps-open .hud-top { right: calc(44vw + 16px); }
 
 /* Tool Capsule Buttons */
 .tool-btn {
-  padding: 5px 10px;
+  padding: 5px 9px;
   border: 1px solid transparent;
   border-radius: 999px;
   background: var(--glass-soft);
@@ -292,6 +292,7 @@ body.maps-open .hud-top { right: calc(44vw + 16px); }
 }
 .tool-btn:hover { background: var(--hover); color: var(--ink); border-color: var(--line); }
 .tool-btn.active { background: var(--active-bg); color: var(--active-ink); font-weight: 600; border-color: transparent; }
+#btn-fps { min-width: 50px; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Embedded True-North Compass (orientation semantics untouched) */
 .compass-box {
