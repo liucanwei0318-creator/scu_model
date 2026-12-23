@@ -30,10 +30,10 @@ function buildMigratedLOD3Heroes() {
   }
 
   // 1. 江安图书馆 (js/lod3/library.js, ~40u x 40u local -> scale ~2.35x to match OSM 106m x 96m peninsula)
-  // Local -X is front entrance ("圖書館"); rotate so -X faces SE (+X, +Z) toward Roundabout / Knowledge Plaza
+  // Local -X is front entrance ("圖書館"); rotate 136° so -X faces SE (+0.72, +0.70) toward Knowledge Plaza and +X faces Mingyuan Lake
   const libObj = buildLibraryLOD2({ id: "L1", name: "江安图书馆", x: 0, y: 0, z: 0, rotDeg: 0 });
   wrapHero(
-    libObj, A.library.cx, A.library.cz, 132, 2.38,
+    libObj, A.library.cx, A.library.cz, 136, 2.38,
     "【LOD3 原版迁移】江安图书馆",
     "完整保留 scu_index 精细贝塞尔曲面幕墙、螺旋塔冠与金色「圖書館」题字，按 OSM 实测圆形半岛坐标与真实比例 (≈96m) 校准。"
   );
@@ -92,54 +92,52 @@ function buildMigratedLOD3Heroes() {
   heroGroup.add(bsWrap);
 
   // 4. 艺术学院与美术馆 (js/lod3/artCollege.js)
-  // OSM way 604434193: (-514.1, 24.6), bbox 88.4m x 183.1m, long-axis rotDeg -72.8
-  // Local module is ~53.5u along X x 24u along Z -> scale ~2.95x to match real riverfront footprint cleanly
+  // Round 13: rotDeg 96° aligns with scu_index+145° (~97.7°) and OSM 604434193 riverfront; verified 0 dense-edge water hits
   const artObj = buildArtCollegeLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    artObj, A.artCollege.cx, A.artCollege.cz, -78, 2.75,
+    artObj, A.artCollege.cx, A.artCollege.cz, 96, 2.75,
     "【LOD3 原版迁移】艺术学院与美术馆",
     "完整保留 scu_index 15.74° 覆土绿坡屋面、7 座圆形采光井、ART 钟楼、毛石长墙与美术馆，校准至江安河西岸 OSM 实测位置。"
   );
 
   // 5. 综合楼 B座与C座·逸夫教学楼 (js/lod3/comprehensive.js)
-  // OSM way 604461377: (198.2, 186.9), bbox 119m x 73.7m; shift slightly NE clear of 行政楼 (182.7, 236.0)
-  // and rotate so C座「逸夫教学楼」glass atrium + B座 4 cantilevered louver boxes face the front/plaza
+  // Round 13: rotDeg 127° aligns with scu_index -18°+145°=127° and OSM 604461377; anchor (222,174) keeps 9.9m clearance from 行政楼
   const compObj = buildComprehensiveBuildingLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    compObj, 222, 174, -76, 1.72,
+    compObj, 222, 174, 127, 1.72,
     "【LOD3 原版迁移】综合楼 B/C 座（逸夫教学楼）",
     "完整保留 scu_index 4 组悬挑百叶玻璃盒、蓝玻中庭与二层钢桁架雨篷，精准落位 OSM 综合楼轮廓并避让行政楼。"
   );
 
   // 6. 东门·国立四川大学古典三拱牌坊 (js/lod3/eastGate.js)
-  // Placed at NE terminus of OSM 景观水道 604526845, facing outward toward 黄河中路一段
+  // Round 13: rotDeg 128° (+180° flip) so +Z front faces NE toward 黄河中路一段 and -Z canal runs SW straight into axial canal
   const egObj = buildEastGateLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    egObj, A.eastGate.cx, A.eastGate.cz, A.eastGate.rotDeg, 2.0,
+    egObj, A.eastGate.cx, A.eastGate.cz, 128, 2.0,
     "【LOD3 原版迁移】东门（国立四川大学三拱牌坊）",
     "完整保留 scu_index 24u 三拱古典牌坊、红砂岩须弥座、「學大川四立國」匾额、校训景墙与银杏树阵，归位景观水道东北端。"
   );
 
   // 7. 南门·双层错位花岗岩门楼与题字照壁 (js/lod3/southGate.js)
-  // Flip +180° so the golden 「四 川 大 學」 calligraphy screen wall faces SSE OUTWARD toward 川大路二段!
+  // Round 13: rotDeg 196° (-164°) parallel to 川大路二段 (16°) so -Z golden 「四 川 大 學」 screen wall faces SSE outward
   const sgObj = buildSouthGateLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    sgObj, 214, 294, 209, 1.95,
+    sgObj, 214, 294, 196, 1.95,
     "【LOD3 原版迁移】南门（双石塔与四川大学金字照壁）",
     "完整保留 scu_index 双层错位花岗岩门楼、青铜校徽盘与金色「四川大學」照壁，面向东南外侧川大路二段。"
   );
 
   // 8. 交叉学科大楼（55m 多学科交叉融合平台及艺术教育中心, js/lod3/interdisciplinary.js）
-  // Placed cleanly clear of 未来游泳馆 (554.5, -288.8), 体院馆 (455, -210), and 东门 (601.3, -443.1)
+  // Round 13: rotDeg 128° (+180° flip) so +Z reflecting pool & portal front face NE parallel to eastGate & 黄河中路一段
   const interObj = buildInterdisciplinaryBuildingLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    interObj, A.interdisciplinary.cx, A.interdisciplinary.cz, A.interdisciplinary.rotDeg, 1.68,
+    interObj, A.interdisciplinary.cx, A.interdisciplinary.cz, 128, 1.68,
     "【LOD3 重塑地标】交叉学科大楼（55m）",
     "55m 实高多学科交叉融合平台及艺术教育中心：斜切白色雕塑主楼、腰部微弯折肋立面、倾斜梯形巨型穿堂洞口与镜面水池。"
   );
 
   // 9. 第一教学楼组团与水上报告厅 (js/lod3/teaching1.js) — Replaces OSM 一教A/B/C/D (604436540–604436543)
-  // Oriented parallel to Mingyuan Lake south shore (rotDeg: 219) so +Z cantilevered auditorium juts out over water, >=34m clear of Long Bridge!
+  // Round 13: rotDeg 216° parallel to OSM 604436540 shoreline (35.8°); +Z auditorium juts into Mingyuan Lake >=33.1m clear of Long Bridge
   const t1Obj = buildFirstTeachingComplexLOD2({
     id: "L2_FIRST_TEACHING",
     name: "第一教学楼组团与水上报告厅",
@@ -150,12 +148,13 @@ function buildMigratedLOD3Heroes() {
     cantileverEndZ: 25.0
   });
   wrapHero(
-    t1Obj, -96, 174, 219, 2.15,
+    t1Obj, -96, 174, 216, 2.15,
     "【LOD3 原版迁移】第一教学楼组团与水上报告厅",
     "完整保留 scu_index 一教 A/B/C/D 白框砖红教学楼、柠檬黄楼梯间、双空中玻璃连廊与悬挑水上报告厅，精准沿明远湖岸线落位且避让长桥。"
   );
 
-  // 10. 青春广场与西园一餐厅 (js/lod3/plaza.js) — Plaza at A.youthPlaza (-505, 192); Canteen replaces OSM 599571305 (-627.69, 223.87)
+  // 10. 青春广场与西园一餐厅 (js/lod3/plaza.js) — Plaza at A.youthPlaza (-505, 192); Canteen replaces OSM 599571305
+  // Round 13: canteen rotDeg 105° aligns with OSM street (105.2°), nudged to (-632,196) clearing 599589116 (12.1m), 12舍 (15.7m), 13舍 (32.8m)
   const plazaObj = buildYouthPlazaLOD2({
     id: "N2",
     name: "青春广场与西园一餐厅",
@@ -167,7 +166,7 @@ function buildMigratedLOD3Heroes() {
     elevationY: 0.22,
     courtSize: 16.0,
     courtRotDeg: 15.5,
-    canteenAnchor: { x: -635, y: 0.0, z: 210, rotDeg: 96, scale: 2.35 }
+    canteenAnchor: { x: -632, y: 0.0, z: 196, rotDeg: 105, scale: 2.35 }
   });
   wrapHero(
     plazaObj, 0, 0, 0, 1.0,

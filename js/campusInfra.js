@@ -2685,11 +2685,11 @@ function buildCampusInfra() {
     return t;
   }
   const mottoGroup = new THREE.Group();
-  mottoGroup.position.set(569.2, 0.0, -431.0);
-  mottoGroup.rotation.y = THREE.MathUtils.degToRad(-52);
+  mottoGroup.position.set(567.2, 0.0, -438.0);
+  mottoGroup.rotation.y = THREE.MathUtils.degToRad(128);
   const mottoBaseMat = new THREE.MeshStandardMaterial({ color: 0x67635c, roughness: 0.84 });
   const mottoRockMat = new THREE.MeshStandardMaterial({ color: 0xbcb6ac, roughness: 0.80 });
-  const mottoInfo = U.makeInfo("四川大学校训石", "东门中轴迎宾广场花岗岩校训石，正面镌刻「海纳百川 有容乃大」，背面镌刻校风「严谨 勤奋 求是 创新」。", 569.2, -431.0, 2.5);
+  const mottoInfo = U.makeInfo("四川大学校训石", "东门中轴迎宾广场花岗岩校训石，正面镌刻「海纳百川 有容乃大」，背面镌刻校风「严谨 勤奋 求是 创新」。", 567.2, -438.0, 2.5);
   const mPlinth = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.85, 3.2), mottoBaseMat);
   mPlinth.position.y = 0.25; mPlinth.castShadow = true; mPlinth.receiveShadow = true; mPlinth.userData = { info: mottoInfo };
   const mSlab = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 1.45), mottoRockMat);
