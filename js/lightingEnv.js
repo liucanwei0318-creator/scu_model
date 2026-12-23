@@ -10,8 +10,74 @@ window.SCU_LIGHTING = (function () {
   // Shared physical snow uniforms injected into opaque MeshStandardMaterials via onBeforeCompile
   const snowUniforms = {
     uSnowCover: { value: 0.0 },
-    uSnowTime: { value: 0.0 }
+    uSnowTime: { value: 0.0 },
+    uWindTime: { value: 0.0 },
+    uWindStrength: { value: 1.0 }
   };
+
+  function injectGinkgoSprayShader(ginkgo) {
+    if (!ginkgo || !ginkgo.sprayMat) return;
+    const mat = ginkgo.sprayMat;
+    if (mat.userData && mat.userData.__scuGinkgoPatched) return;
+    mat.userData = mat.userData || {};
+    mat.userData.__scuGinkgoPatched = true;
+    mat.userData.__scuSnowPatched = true; // Prevent generic snow shader from overwriting custom wind+snow shader
+    mat.onBeforeCompile = function (shader) {
+      shader.uniforms.uWindTime = snowUniforms.uWindTime;
+      shader.uniforms.uWindStrength = snowUniforms.uWindStrength;
+      shader.uniforms.uSnowCover = snowUniforms.uSnowCover;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          [
+            "#include <common>",
+            "uniform float uWindTime;",
+            "uniform float uWindStrength;",
+            "varying vec3 vGkWorldNormal;"
+          ].join("\n")
+        )
+        .replace(
+          "#include <begin_vertex>",
+          [
+            "#include <begin_vertex>",
+            "vec4 gkWpBase = vec4(transformed, 1.0);",
+            "vec3 gkWn = objectNormal;",
+            "#ifdef USE_INSTANCING",
+            "  gkWpBase = instanceMatrix * gkWpBase;",
+            "  gkWn = mat3(instanceMatrix) * gkWn;",
+            "#endif",
+            "gkWpBase = modelMatrix * gkWpBase;",
+            "gkWn = mat3(modelMatrix) * gkWn;",
+            "float gkNl = length(gkWn);",
+            "vGkWorldNormal = gkNl > 0.0001 ? gkWn / gkNl : vec3(0.0, 1.0, 0.0);",
+            "float gkFlex = clamp(transformed.y + 0.35, 0.0, 1.6);",
+            "float gkLow = sin(uWindTime * 1.45 + gkWpBase.x * 0.14 + gkWpBase.z * 0.12);",
+            "float gkHigh = sin(uWindTime * 3.8 + gkWpBase.x * 0.55 - gkWpBase.z * 0.42);",
+            "float gkAmp = (gkLow * 0.12 + gkHigh * 0.035) * uWindStrength * gkFlex;",
+            "transformed.x += gkAmp;",
+            "transformed.z += gkAmp * 0.68;"
+          ].join("\n")
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nuniform float uSnowCover;\nvarying vec3 vGkWorldNormal;"
+        )
+        .replace(
+          "#include <color_fragment>",
+          [
+            "#include <color_fragment>",
+            "if (uSnowCover > 0.005) {",
+            "  float gkUp = smoothstep(0.45, 0.88, normalize(vGkWorldNormal).y);",
+            "  float gkSnow = clamp(uSnowCover * gkUp * 0.85, 0.0, 0.88);",
+            "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.94, 0.98), gkSnow);",
+            "}"
+          ].join("\n")
+        );
+    };
+    mat.customProgramCacheKey = () => "scu_ginkgo_spray_v1";
+    mat.needsUpdate = true;
+  }
 
   // Spatial height grid (160 x 120 covering x:[-1100,900], z:[-850,650]) for particle surface collisions
   const HGRID_W = 160;
@@ -355,6 +421,9 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.22,
       foliage: [0x4c8a42, 0x5ea04f, 0x3f7837, 0xebb2c5],
       ginkgo: [0x7eb050, 0x8fc05b],
+      ginkgoSprayColor: 0x8ec050,
+      ginkgoSprayScale: 0.90,
+      ginkgoActiveShed: false,
       willowColor: 0x7ab858,
       cedarColor: 0x2d5a35,
       plumColor: 0x733242,
@@ -400,6 +469,9 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.0,
       foliage: [0x336629, 0x3f7a31, 0x2b5723, 0x4f8a39],
       ginkgo: [0xc9a82b, 0xdfb834],
+      ginkgoSprayColor: 0x5da246,
+      ginkgoSprayScale: 1.0,
+      ginkgoActiveShed: false,
       willowColor: 0x679a4e,
       cedarColor: 0x264d2f,
       plumColor: 0x6b2f3d,
@@ -445,6 +517,9 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.18,
       foliage: [0x8c7a38, 0xb87638, 0x6f7332, 0xc9933a],
       ginkgo: [0xe0b228, 0xefc63c],
+      ginkgoSprayColor: 0xf0be2c,
+      ginkgoSprayScale: 1.0,
+      ginkgoActiveShed: true,
       willowColor: 0xa89b44,
       cedarColor: 0x2e4a2f,
       plumColor: 0x6d3330,
@@ -452,7 +527,7 @@ window.SCU_LIGHTING = (function () {
       shrubGold: 0xb59c38,
       shrubGreen: 0x3d552c,
       flowersVisible: true,
-      fallenOpacity: 0.90,
+      fallenOpacity: 0.96,
       lotus: {
         padVisible: true, padScale: 0.88, padColor: 0xc2b06a,
         stemVisible: true, pinkVisible: false, whiteVisible: false,
@@ -490,6 +565,9 @@ window.SCU_LIGHTING = (function () {
       waterTintMix: 0.28,
       foliage: [0x8d9e9b, 0x9eb0b0, 0x738485, 0xc4cfd9],
       ginkgo: [0xadb6be, 0xbcc4cc],
+      ginkgoSprayColor: 0x9aa4ad,
+      ginkgoSprayScale: 0.12,
+      ginkgoActiveShed: false,
       willowColor: 0x8d9c96,
       cedarColor: 0x264d2f,    // Evergreen conifers remain rich dark green!
       plumColor: 0x7d6b74,
@@ -548,6 +626,7 @@ window.SCU_LIGHTING = (function () {
     shrubRed: new THREE.Color(),
     shrubGold: new THREE.Color(),
     shrubGreen: new THREE.Color(),
+    ginkgoSprayColor: new THREE.Color(),
     snowColor: new THREE.Color(0xdde4ec),
     particleColor: new THREE.Color(),
     particleEmissive: new THREE.Color(),
@@ -583,6 +662,7 @@ window.SCU_LIGHTING = (function () {
     targetSeason: SEASONS.summer,
     curPadScale: 1.0,
     curCanopyScale: { foliage: 1.0, ginkgo: 1.0, cherry: 1.0 },
+    curGinkgoSprayScale: 1.0,
     curSnowAmount: 0.0,
     targetExposure: PRESETS.day.exposure,
     targetFogDensity: PRESETS.day.fogDensity,
@@ -901,6 +981,13 @@ window.SCU_LIGHTING = (function () {
     if (wm) {
       [wm.lakeMat, wm.riverMat, wm.canalMat, wm.poolMat].forEach(m => { if (m) skipSnow.add(m); });
     }
+    const gkRef = state.infra && state.infra.seasonalAssets && state.infra.seasonalAssets.ginkgo;
+    if (gkRef) {
+      injectGinkgoSprayShader(gkRef);
+      if (gkRef.sprayMat) skipSnow.add(gkRef.sprayMat);
+      if (gkRef.shedMat) skipSnow.add(gkRef.shedMat);
+      if (gkRef.fallenMat) skipSnow.add(gkRef.fallenMat);
+    }
     state.patchedSnowCount = injectPhysicalSnowShader([
       state.heroesGroup,
       state.osmBuildingsGroup,
@@ -1031,6 +1118,7 @@ window.SCU_LIGHTING = (function () {
     targets.shrubRed.setHex(s.shrubRed);
     targets.shrubGold.setHex(s.shrubGold);
     targets.shrubGreen.setHex(s.shrubGreen);
+    targets.ginkgoSprayColor.setHex(s.ginkgoSprayColor);
     for (let i = 0; i < 4; i++) targets.leafTargets[i].setHex(s.foliage[i]);
     for (let i = 0; i < 2; i++) targets.leafTargets[4 + i].setHex(s.ginkgo[i]);
 
@@ -1058,6 +1146,10 @@ window.SCU_LIGHTING = (function () {
     }
     if (sa && sa.fallenLeaves && s.fallenOpacity > 0.01) {
       sa.fallenLeaves.mesh.visible = true;
+    }
+    if (sa && sa.ginkgo) {
+      if (sa.ginkgo.shedIm) sa.ginkgo.shedIm.visible = !!s.ginkgoActiveShed;
+      if (sa.ginkgo.sprayIm && s.ginkgoSprayScale > 0.2) sa.ginkgo.sprayIm.visible = true;
     }
     if (sa && sa.flowerImList) {
       for (let i = 0; i < sa.flowerImList.length; i++) {
@@ -1253,7 +1345,28 @@ window.SCU_LIGHTING = (function () {
       if (sa.fallenLeaves) {
         const nextOp = isSnap ? s.fallenOpacity : lerpVal(sa.fallenLeaves.mat.opacity, s.fallenOpacity, t);
         sa.fallenLeaves.mat.opacity = nextOp;
-        if (isSnap && s.fallenOpacity <= 0.01) sa.fallenLeaves.mesh.visible = false;
+        if (nextOp <= 0.015 && s.fallenOpacity <= 0.01) sa.fallenLeaves.mesh.visible = false;
+      }
+      // Round 11: Real fan-leaf ginkgo seasonal color & winter bare-skeleton thinning
+      if (sa.ginkgo && sa.ginkgo.sprayMat) {
+        sa.ginkgo.sprayMat.color.lerp(targets.ginkgoSprayColor, t);
+        const gk = sa.ginkgo;
+        const targetS = s.ginkgoSprayScale;
+        if (gk.sprayIm && gk.sprayItems && (Math.abs(state.curGinkgoSprayScale - targetS) > 0.01 || isSnap)) {
+          state.curGinkgoSprayScale = isSnap ? targetS : lerpVal(state.curGinkgoSprayScale, targetS, t);
+          const scMult = state.curGinkgoSprayScale;
+          const items = gk.sprayItems;
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            instDummy.position.set(it.x, it.y, it.z);
+            instDummy.rotation.set(it.rx, it.ry, it.rz);
+            instDummy.scale.set(it.s * scMult, it.s * 0.92 * scMult, it.s * scMult);
+            instDummy.updateMatrix();
+            gk.sprayIm.setMatrixAt(i, instDummy.matrix);
+          }
+          gk.sprayIm.instanceMatrix.needsUpdate = true;
+          gk.sprayIm.visible = scMult > 0.16;
+        }
       }
       if (sa.particles3D && sa.particles3D.mat) {
         const pm = sa.particles3D.mat;
@@ -1310,6 +1423,8 @@ window.SCU_LIGHTING = (function () {
 
     // Physical snowfall accumulation (0 -> 0.92 over ~5.5s in winter) & smooth melt back to 0
     snowUniforms.uSnowTime.value = safeElapsed;
+    snowUniforms.uWindTime.value = safeElapsed;
+    snowUniforms.uWindStrength.value = s.windSpeed || 1.0;
     const goalSnow = state.currentSeason === "winter" ? 0.92 : 0.0;
     const curSnow = snowUniforms.uSnowCover.value;
     if (curSnow < goalSnow) {
@@ -1417,6 +1532,81 @@ window.SCU_LIGHTING = (function () {
           w.crown.rotation.z = gust * 0.042 * windAmp;
           w.crown.rotation.x = Math.cos(safeElapsed * (wFreq * 0.82) + w.phase * 1.2) * 0.030 * windAmp;
         }
+      }
+
+      // Round 11: 550 Dynamic Shedding 3D Bilobed Ginkgo Leaves (autumn active!)
+      const gk = sa.ginkgo;
+      if (gk && gk.shedIm && gk.shedIm.visible && gk.trees && gk.trees.length) {
+        const sPos = gk.shedPos;
+        const sRot = gk.shedRot;
+        const sSeed = gk.shedSeeds;
+        const sRest = gk.shedRest;
+        const sTreeIdx = gk.shedTreeIdx;
+        const trees = gk.trees;
+        const scnt = gk.shedCount;
+        for (let i = 0; i < scnt; i++) {
+          const i3 = i * 3;
+          const spd = sSeed[i3];
+          const ph = sSeed[i3 + 1];
+          const sc = sSeed[i3 + 2];
+          let x = sPos[i3], y = sPos[i3 + 1], z = sPos[i3 + 2];
+
+          if (sRest[i] > 0) {
+            sRest[i] -= safeDt;
+            if (sRest[i] <= 0) {
+              // Recycle back into source ginkgo tree crown
+              const tr = trees[sTreeIdx[i] % trees.length];
+              const a = ph + safeElapsed * 0.7;
+              const r = ((i * 37) % 100) / 100 * tr.crownR * 0.9;
+              x = tr.x + Math.cos(a) * r;
+              y = tr.baseY + tr.trunkH * 0.6 + (((i * 53) % 100) / 100) * tr.height * 0.38;
+              z = tr.z + Math.sin(a) * r;
+              sPos[i3] = x; sPos[i3 + 1] = y; sPos[i3 + 2] = z;
+              instDummy.position.set(x, y, z);
+              instDummy.rotation.set(sRot[i3], sRot[i3 + 1], sRot[i3 + 2]);
+              instDummy.scale.setScalar(sc);
+            } else {
+              const fade = sRest[i] < 0.4 ? Math.max(0.02, sRest[i] / 0.4) : 1.0;
+              instDummy.position.set(x, y, z);
+              instDummy.rotation.set(0, sRot[i3 + 1], 0);
+              instDummy.scale.setScalar(sc * fade);
+            }
+            instDummy.updateMatrix();
+            gk.shedIm.setMatrixAt(i, instDummy.matrix);
+            continue;
+          }
+
+          // Pendulum swing + spiral tumbling descent driven by seasonal wind
+          const swingX = Math.sin(safeElapsed * 2.2 * spd + ph) * 2.4 * windAmp;
+          const swingZ = Math.cos(safeElapsed * 1.9 * spd + ph * 1.3) * 1.8 * windAmp;
+          x += (s.windDir[0] * 0.35 * spd + swingX) * safeDt;
+          y += (-2.85 * spd + Math.sin(safeElapsed * 3.0 + ph) * 0.55) * safeDt;
+          z += (s.windDir[2] * 0.35 * spd + swingZ) * safeDt;
+
+          const surfY = sampleSurfaceHeight(x, z);
+          if (y <= surfY + 0.16) {
+            y = surfY + 0.16;
+            sRest[i] = 1.6 + (spd * 0.9);
+            sPos[i3] = x; sPos[i3 + 1] = y; sPos[i3 + 2] = z;
+            instDummy.position.set(x, y, z);
+            instDummy.rotation.set(0, sRot[i3 + 1], 0);
+            instDummy.scale.setScalar(sc);
+            instDummy.updateMatrix();
+            gk.shedIm.setMatrixAt(i, instDummy.matrix);
+            continue;
+          }
+
+          sPos[i3] = x; sPos[i3 + 1] = y; sPos[i3 + 2] = z;
+          sRot[i3] += (2.4 * spd) * safeDt;
+          sRot[i3 + 1] += (1.7 * spd) * safeDt;
+          sRot[i3 + 2] += (2.9 * spd) * safeDt;
+          instDummy.position.set(x, y, z);
+          instDummy.rotation.set(sRot[i3], sRot[i3 + 1], sRot[i3 + 2]);
+          instDummy.scale.setScalar(sc);
+          instDummy.updateMatrix();
+          gk.shedIm.setMatrixAt(i, instDummy.matrix);
+        }
+        gk.shedIm.instanceMatrix.needsUpdate = true;
       }
 
       // 600 3D Aerodynamic Tumbling Particles with Euler drag + real surface collision & landing

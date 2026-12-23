@@ -673,15 +673,31 @@ function buildCampusInfra() {
   // ---------------------------------------------------------------------------
   const trunks = [];
   const canopies = []; // Each entry: { x, y, z, r, sy, cIdx }
+  const ginkgoTrees = []; // Dedicated real branching fan-leaf ginkgo trees (no sphere blobs!)
   const leafColors = [0x336629, 0x3f7a31, 0x2b5723, 0x4f8a39];
   const ginkgoColors = [0xc9a82b, 0xdfb834];
   let seed = 20261221;
   const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
   function pushOrganicTree(x, y, z, height, crownR, isGinkgo, forcedIdx) {
-    trunks.push({ x, y, z, h: height * 0.58, r: Math.max(0.22, crownR * 0.09), whitewash: !!isGinkgo });
-    // 3 overlapping soft organic canopy spheres per tree
-    const baseC = typeof forcedIdx === "number" ? forcedIdx : (isGinkgo ? 4 + Math.floor(rand() * 2) : Math.floor(rand() * 4));
+    const trunkH = height * (isGinkgo ? 0.62 : 0.58);
+    const trunkR = Math.max(0.22, crownR * 0.09);
+    trunks.push({ x, y, z, h: trunkH, r: trunkR, whitewash: !!isGinkgo });
+    if (isGinkgo && typeof forcedIdx !== "number") {
+      // Check if located along the iconic axial canal History Corridor avenue
+      const dxC = x - cMidX, dzC = z - cMidZ;
+      const proj = dxC * ac.ux + dzC * ac.uz;
+      const perp = Math.abs(-dxC * ac.uz + dzC * ac.ux);
+      const isAvenue = Math.abs(proj) < 275 && perp < 32;
+      ginkgoTrees.push({
+        x, z, baseY: y, height, crownR, trunkH, trunkR,
+        yaw: rand() * Math.PI * 2,
+        isAvenue
+      });
+      return;
+    }
+    // 3 overlapping soft organic canopy spheres per non-ginkgo tree
+    const baseC = typeof forcedIdx === "number" ? forcedIdx : Math.floor(rand() * 4);
     canopies.push({ x, y: y + height * 0.68, z, r: crownR, sy: 0.78 + rand() * 0.2, cIdx: baseC });
     canopies.push({ x: x + (rand() - 0.5) * crownR * 0.75, y: y + height * 0.56, z: z + (rand() - 0.5) * crownR * 0.75, r: crownR * 0.72, sy: 0.76, cIdx: baseC });
     canopies.push({ x: x + (rand() - 0.5) * crownR * 0.65, y: y + height * 0.80, z: z + (rand() - 0.5) * crownR * 0.65, r: crownR * 0.68, sy: 0.72, cIdx: baseC });
@@ -1067,13 +1083,13 @@ function buildCampusInfra() {
     treesGroup.add(plumIm);
   }
 
-  const paletteHex = leafColors.concat(ginkgoColors);
+  const paletteHex = leafColors;
   const leafMats = [];
   const canopyIms = [];
   const sphGeo = new THREE.SphereGeometry(1, 7, 5);
   paletteHex.forEach((hex, cIdx) => {
     const sub = canopies.filter(c => c.cIdx === cIdx);
-    const kind = cIdx >= 4 ? "ginkgo" : (cIdx === 3 ? "cherry" : "foliage");
+    const kind = cIdx === 3 ? "cherry" : "foliage";
     const lMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86 });
     leafMats.push({ mat: lMat, kind, idx: cIdx });
     if (!sub.length) return;
@@ -1091,6 +1107,341 @@ function buildCampusInfra() {
     treesGroup.add(im);
     canopyIms.push({ im, items: sub, kind });
   });
+
+  // ---------------------------------------------------------------------------
+  // 6b. Round 11: Real Bilobed Fan-Shaped Ginkgo Trees (branch skeleton,
+  //     high-res alpha-tested fan-leaf spray clusters, 550 shedding 3D leaves
+  //     & 1,400+ golden leaf carpet — ZERO sphere blobs!)
+  // ---------------------------------------------------------------------------
+  function drawBilobedFanLeaf(ctx, cx, cy, size, rot, shade) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    // Petiole stem
+    ctx.strokeStyle = `rgb(${Math.round(140 * shade)},${Math.round(138 * shade)},${Math.round(126 * shade)})`;
+    ctx.lineWidth = Math.max(1.2, size * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(0, size * 0.38);
+    ctx.lineTo(0, 0);
+    ctx.stroke();
+
+    // Neutral bright bilobed fan silhouette (multiplied cleanly by sprayMat.color per season)
+    const r = size;
+    const baseV = Math.round(228 * shade);
+    const hiV = Math.min(255, Math.round(252 * shade));
+    const g = ctx.createRadialGradient(0, -r * 0.08, r * 0.06, 0, -r * 0.15, r * 1.05);
+    g.addColorStop(0.0, `rgb(${Math.round(baseV * 0.90)},${Math.round(baseV * 0.90)},${Math.round(baseV * 0.86)})`);
+    g.addColorStop(0.65, `rgb(${hiV},${hiV},${Math.round(hiV * 0.97)})`);
+    g.addColorStop(1.0, `rgb(${Math.round(baseV * 0.95)},${Math.round(baseV * 0.94)},${Math.round(baseV * 0.90)})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    // Left half of fan arc with wavy scalloped outer edge
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const a = -Math.PI * 0.84 + (i / steps) * (Math.PI * 0.30);
+      const wave = 1.0 + Math.sin(i * 2.1) * 0.045;
+      ctx.lineTo(Math.cos(a) * r * wave, Math.sin(a) * r * wave);
+    }
+    // Iconic central V-shaped bilobed notch
+    ctx.lineTo(0, -r * 0.54);
+    // Right half of fan arc with wavy scalloped outer edge
+    for (let i = 0; i <= steps; i++) {
+      const a = -Math.PI * 0.46 + (i / steps) * (Math.PI * 0.30);
+      const wave = 1.0 + Math.sin(i * 2.1 + 0.8) * 0.045;
+      ctx.lineTo(Math.cos(a) * r * wave, Math.sin(a) * r * wave);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Dichotomous radiating veins
+    ctx.strokeStyle = `rgba(110, 108, 96, ${0.38})`;
+    ctx.lineWidth = Math.max(0.8, size * 0.025);
+    for (let v = 0; v < 9; v++) {
+      const a = -Math.PI * 0.80 + (v / 8) * (Math.PI * 0.60);
+      if (Math.abs(a + Math.PI * 0.5) < 0.05) continue;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.04);
+      ctx.lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function makeGinkgoSprayTex() {
+    const sz = 512;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, sz, sz);
+    // Delicate central woody twig spine
+    ctx.strokeStyle = "rgba(112, 98, 82, 0.92)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(sz * 0.5, sz * 0.92);
+    ctx.quadraticCurveTo(sz * 0.48, sz * 0.52, sz * 0.51, sz * 0.14);
+    ctx.stroke();
+    // 32 overlapping true bilobed fan leaves arranged organically with airy gaps
+    let ls = 7731;
+    const lr = () => { ls = (ls * 16807) % 2147483647; return (ls - 1) / 2147483646; };
+    for (let i = 0; i < 32; i++) {
+      const t = i / 31;
+      const spread = (1.0 - Math.abs(t - 0.52) * 1.35) * 155 + 48;
+      const side = (i % 2 === 0 ? -1 : 1) * (0.28 + lr() * 0.72);
+      const lx = sz * 0.5 + side * spread;
+      const ly = sz * (0.14 + t * 0.70) + (lr() - 0.5) * 28;
+      const lSize = 54 + lr() * 34;
+      const rot = side * (0.45 + lr() * 0.75) + (lr() - 0.5) * 0.45;
+      const shade = 0.80 + lr() * 0.24;
+      drawBilobedFanLeaf(ctx, lx, ly, lSize, rot, shade);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeSingleGinkgoLeafTex() {
+    const sz = 128;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, sz, sz);
+    drawBilobedFanLeaf(ctx, sz * 0.5, sz * 0.68, sz * 0.58, 0, 1.0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  // Gently arched 3-card intersecting spray cluster (full volume from side, front & top-down!)
+  function makeGinkgoSprayGeo() {
+    const pos = [], uvs = [], idx = [];
+    const addCard = (yaw, tiltX, arch) => {
+      const b = pos.length / 3;
+      const ca = Math.cos(yaw), sa = Math.sin(yaw);
+      const ct = Math.cos(tiltX), st = Math.sin(tiltX);
+      const w = 1.05, h = 1.05;
+      const cols = 2, rows = 2;
+      for (let r = 0; r <= rows; r++) {
+        const v = r / rows;
+        const ly = (v - 0.15) * h * 1.15;
+        const zBow = Math.sin(v * Math.PI) * arch;
+        for (let c = 0; c <= cols; c++) {
+          const u = c / cols;
+          const lx = (u - 0.5) * w * 2.0;
+          const rx = lx;
+          const ry = ly * ct - zBow * st;
+          const rz = ly * st + zBow * ct;
+          pos.push(rx * ca + rz * sa, ry, -rx * sa + rz * ca);
+          uvs.push(u, v);
+        }
+      }
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i0 = b + r * (cols + 1) + c;
+          const i1 = i0 + 1, i2 = i0 + (cols + 1), i3 = i2 + 1;
+          idx.push(i0, i1, i2, i1, i3, i2);
+        }
+      }
+    };
+    addCard(0.0, 0.28, 0.22);
+    addCard(Math.PI * 0.34, 0.36, 0.20);
+    addCard(Math.PI * 0.67, 0.42, 0.24);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Sculpted gently cupped 3D single bilobed fan leaf (for tumbling falling leaves & ground carpet)
+  function makeGinkgoLeafGeo() {
+    const pos = [
+      // Base -> left lobe (arched slightly up)
+      0.0, 0.0, 0.30,
+      -0.46, 0.09, -0.04,
+      -0.32, 0.05, -0.44,
+      // Base -> left center notch
+      0.0, 0.0, 0.30,
+      -0.32, 0.05, -0.44,
+      0.0, 0.02, -0.22,
+      // Base -> right center notch
+      0.0, 0.0, 0.30,
+      0.0, 0.02, -0.22,
+      0.32, 0.05, -0.44,
+      // Base -> right lobe
+      0.0, 0.0, 0.30,
+      0.32, 0.05, -0.44,
+      0.46, 0.09, -0.04
+    ];
+    const uvs = [
+      0.50, 0.20, 0.08, 0.56, 0.22, 0.94,
+      0.50, 0.20, 0.22, 0.94, 0.50, 0.72,
+      0.50, 0.20, 0.50, 0.72, 0.78, 0.94,
+      0.50, 0.20, 0.78, 0.94, 0.92, 0.56
+    ];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Build upward-forking dark bark branch skeleton (ginkgoBranchIm)
+  const branchMat = new THREE.MeshStandardMaterial({ color: 0x4b3d30, roughness: 0.92, metalness: 0.0 });
+  const branchItems = [];
+  const sprayItems = [];
+  ginkgoTrees.forEach(tr => {
+    const bCount = 4 + (rand() > 0.5 ? 1 : 0);
+    for (let b = 0; b < bCount; b++) {
+      const az = tr.yaw + (b / bCount) * Math.PI * 2 + (rand() - 0.5) * 0.45;
+      const tiltDeg = 32 + rand() * 16; // 32°–48° upward forking angle
+      const tilt = THREE.MathUtils.degToRad(tiltDeg);
+      const bLen = tr.height * (0.30 + rand() * 0.14);
+      const attachY = tr.baseY + tr.trunkH * (0.56 + (b / bCount) * 0.34);
+      const bRad = tr.trunkR * 0.52;
+      branchItems.push({
+        x: tr.x + Math.sin(az) * Math.sin(tilt) * (bLen * 0.48),
+        y: attachY + Math.cos(tilt) * (bLen * 0.48),
+        z: tr.z + Math.cos(az) * Math.sin(tilt) * (bLen * 0.48),
+        len: bLen, r: bRad, az, tilt
+      });
+    }
+    // 8 layered pyramidal-ovoid fan-leaf spray clusters per ginkgo tree
+    const layers = 8;
+    for (let l = 0; l < layers; l++) {
+      const t = l / (layers - 1);
+      const profile = Math.sin(Math.pow(1.0 - t * 0.78, 0.85) * Math.PI * 0.78);
+      const layerY = tr.baseY + tr.trunkH * 0.56 + t * (tr.height * 0.54);
+      const ringR = tr.crownR * (0.52 * profile + 0.08);
+      const az = tr.yaw + l * 2.39996 + (rand() - 0.5) * 0.3; // golden-angle spiral
+      const sx = tr.x + Math.cos(az) * ringR;
+      const sz = tr.z + Math.sin(az) * ringR;
+      const sc = tr.crownR * (0.48 + 0.24 * profile) * (0.88 + rand() * 0.22);
+      sprayItems.push({
+        x: sx, y: layerY, z: sz,
+        rx: (rand() - 0.5) * 0.32,
+        ry: az + rand() * Math.PI,
+        rz: (rand() - 0.5) * 0.28,
+        s: sc,
+        shade: 0.86 + rand() * 0.26
+      });
+    }
+    // Crown apex spray
+    sprayItems.push({
+      x: tr.x, y: tr.baseY + tr.height * 0.96, z: tr.z,
+      rx: 0, ry: tr.yaw, rz: 0,
+      s: tr.crownR * 0.52,
+      shade: 1.06
+    });
+  });
+
+  const ginkgoBranchIm = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.32, 0.86, 1, 5), branchMat, Math.max(1, branchItems.length)
+  );
+  ginkgoBranchIm.castShadow = true;
+  ginkgoBranchIm.receiveShadow = true;
+  dummy.rotation.order = "YXZ";
+  branchItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(it.tilt, it.az, 0);
+    dummy.scale.set(it.r, it.len, it.r);
+    dummy.updateMatrix();
+    ginkgoBranchIm.setMatrixAt(i, dummy.matrix);
+  });
+  dummy.rotation.order = "XYZ";
+  ginkgoBranchIm.instanceMatrix.needsUpdate = true;
+  treesGroup.add(ginkgoBranchIm);
+
+  const ginkgoSprayMat = new THREE.MeshStandardMaterial({
+    map: makeGinkgoSprayTex(),
+    color: 0x5da246,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    roughness: 0.68,
+    metalness: 0.02
+  });
+  const ginkgoSprayIm = new THREE.InstancedMesh(
+    makeGinkgoSprayGeo(), ginkgoSprayMat, Math.max(1, sprayItems.length)
+  );
+  ginkgoSprayIm.castShadow = true;
+  ginkgoSprayIm.receiveShadow = true;
+  const gColTmp = new THREE.Color();
+  sprayItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set(it.rx, it.ry, it.rz);
+    dummy.scale.set(it.s, it.s * 0.92, it.s);
+    dummy.updateMatrix();
+    ginkgoSprayIm.setMatrixAt(i, dummy.matrix);
+    if (ginkgoSprayIm.setColorAt) {
+      gColTmp.setRGB(it.shade, it.shade, it.shade);
+      ginkgoSprayIm.setColorAt(i, gColTmp);
+    }
+  });
+  ginkgoSprayIm.instanceMatrix.needsUpdate = true;
+  if (ginkgoSprayIm.instanceColor) ginkgoSprayIm.instanceColor.needsUpdate = true;
+  treesGroup.add(ginkgoSprayIm);
+
+  // Single 3D bilobed fan-leaf geometry & texture shared by shedding leaves + golden leaf carpet
+  const ginkgoLeafGeo = makeGinkgoLeafGeo();
+  const ginkgoLeafTex = makeSingleGinkgoLeafTex();
+
+  // 550 Dynamic Shedding 3D Ginkgo Leaves anchored directly to real ginkgoTrees[] crowns
+  const ginkgoShedCount = 550;
+  const avenueGinkgos = ginkgoTrees.filter(t => t.isAvenue);
+  const shedPool = avenueGinkgos.length ? avenueGinkgos : ginkgoTrees;
+  const shedMat = new THREE.MeshStandardMaterial({
+    map: ginkgoLeafTex,
+    color: 0xf4ca3a,
+    alphaTest: 0.28,
+    side: THREE.DoubleSide,
+    roughness: 0.60,
+    metalness: 0.02
+  });
+  const ginkgoShedIm = new THREE.InstancedMesh(ginkgoLeafGeo, shedMat, ginkgoShedCount);
+  ginkgoShedIm.castShadow = false;
+  ginkgoShedIm.receiveShadow = true;
+  ginkgoShedIm.visible = false;
+  const shedPos = new Float32Array(ginkgoShedCount * 3);
+  const shedRot = new Float32Array(ginkgoShedCount * 3);
+  const shedSeeds = new Float32Array(ginkgoShedCount * 3); // speed, phase, scale
+  const shedRest = new Float32Array(ginkgoShedCount);
+  const shedTreeIdx = new Int32Array(ginkgoShedCount);
+  const shedPalette = [0xf8da4c, 0xf0be2c, 0xe49f24, 0xd48e24];
+  for (let i = 0; i < ginkgoShedCount; i++) {
+    // Weight 60% of falling leaves to the scenic History Corridor ginkgo avenue
+    const srcTree = (i % 5 < 3 && avenueGinkgos.length)
+      ? avenueGinkgos[Math.floor(rand() * avenueGinkgos.length)]
+      : ginkgoTrees[Math.floor(rand() * Math.max(1, ginkgoTrees.length))];
+    const tIdx = ginkgoTrees.indexOf(srcTree);
+    shedTreeIdx[i] = tIdx >= 0 ? tIdx : 0;
+    const baseT = srcTree || { x: 304, z: -224, baseY: 0, height: 10, crownR: 4 };
+    const ang = rand() * Math.PI * 2;
+    const rad = rand() * baseT.crownR * 0.95;
+    shedPos[i * 3] = baseT.x + Math.cos(ang) * rad;
+    shedPos[i * 3 + 1] = baseT.baseY + 0.4 + rand() * (baseT.height * 0.9);
+    shedPos[i * 3 + 2] = baseT.z + Math.sin(ang) * rad;
+    shedRot[i * 3] = rand() * Math.PI * 2;
+    shedRot[i * 3 + 1] = rand() * Math.PI * 2;
+    shedRot[i * 3 + 2] = rand() * Math.PI * 2;
+    shedSeeds[i * 3] = 0.7 + rand() * 0.65;
+    shedSeeds[i * 3 + 1] = rand() * Math.PI * 2;
+    shedSeeds[i * 3 + 2] = 0.42 + rand() * 0.34;
+    dummy.position.set(shedPos[i * 3], shedPos[i * 3 + 1], shedPos[i * 3 + 2]);
+    dummy.rotation.set(shedRot[i * 3], shedRot[i * 3 + 1], shedRot[i * 3 + 2]);
+    dummy.scale.setScalar(shedSeeds[i * 3 + 2]);
+    dummy.updateMatrix();
+    ginkgoShedIm.setMatrixAt(i, dummy.matrix);
+    if (ginkgoShedIm.setColorAt) {
+      gColTmp.setHex(shedPalette[i % shedPalette.length]);
+      ginkgoShedIm.setColorAt(i, gColTmp);
+    }
+  }
+  ginkgoShedIm.instanceMatrix.needsUpdate = true;
+  if (ginkgoShedIm.instanceColor) ginkgoShedIm.instanceColor.needsUpdate = true;
+  treesGroup.add(ginkgoShedIm);
 
   // ---------------------------------------------------------------------------
   // 7. Round 2 Seasonal Ecosystem (pure-water lotus ponds, reeds, soaring egrets,
@@ -2279,34 +2630,65 @@ function buildCampusInfra() {
     roadsGroup.add(sg);
   });
 
-  // Autumn fallen golden ginkgo leaves flanking the axial canal promenades
-  const fallenItems = [];
-  for (let i = 0; i < 260; i++) {
-    let u = -265 + rand() * 530;
-    if (u > -38 && u < 38) continue;
-    // Avoid pedestrian canal bridges
+  // Round 11: Dense Golden Fan-Shaped Ginkgo Leaf Carpet (1,400+ 3D leaves under ginkgo trees & canal promenades)
+  const fallenGinkgoItems = [];
+  const cosC = Math.cos(THREE.MathUtils.degToRad(ac.angleDeg));
+  const sinC = Math.sin(THREE.MathUtils.degToRad(ac.angleDeg));
+  // 850 dense golden leaves blanketing the iconic axial canal promenades
+  for (let i = 0; i < 850; i++) {
+    const u = -265 + rand() * 530;
+    if (u > -36 && u < 36) continue;
     if (Math.abs(u + 155) < 5 || Math.abs(u + 75) < 5 || Math.abs(u - 85) < 5 || Math.abs(u - 185) < 5) continue;
     const side = rand() < 0.5 ? -1 : 1;
-    const zLocal = side * (12.6 + rand() * 8.2);
-    fallenItems.push({ x: u, z: zLocal, s: 0.45 + rand() * 0.55, yaw: rand() * Math.PI * 2 });
+    const zLocal = side * (12.2 + rand() * 9.8);
+    const wx = cMidX + u * cosC + zLocal * sinC;
+    const wz = cMidZ - u * sinC + zLocal * cosC;
+    fallenGinkgoItems.push({ x: wx, y: 0.24 + (i % 4) * 0.006, z: wz, s: 0.45 + rand() * 0.52, yaw: rand() * Math.PI * 2 });
+  }
+  // 550+ leaves scattered organically beneath campus ginkgoTrees[]
+  for (let i = 0; i < 650 && ginkgoTrees.length; i++) {
+    const tr = ginkgoTrees[i % ginkgoTrees.length];
+    const ang = rand() * Math.PI * 2;
+    const rad = 0.6 + rand() * (tr.crownR * 1.15);
+    const wx = tr.x + Math.cos(ang) * rad;
+    const wz = tr.z + Math.sin(ang) * rad;
+    if (inAnyWater(wx, wz)) continue;
+    fallenGinkgoItems.push({ x: wx, y: tr.baseY + 0.30 + (i % 3) * 0.006, z: wz, s: 0.48 + rand() * 0.55, yaw: rand() * Math.PI * 2 });
   }
   const fallenMat = new THREE.MeshStandardMaterial({
-    color: 0xe3b530, roughness: 0.72, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+    map: ginkgoLeafTex,
+    color: 0xf2c636,
+    alphaTest: 0.26,
+    roughness: 0.68,
+    metalness: 0.02,
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
   });
-  const fallenGeo = new THREE.CircleGeometry(0.65, 5);
-  fallenGeo.rotateX(-Math.PI / 2);
-  const fallenIm = new THREE.InstancedMesh(fallenGeo, fallenMat, Math.max(1, fallenItems.length));
-  fallenIm.receiveShadow = true;
-  fallenIm.visible = false;
-  fallenItems.forEach((it, i) => {
-    dummy.position.set(it.x, 0.24, it.z);
-    dummy.rotation.set(0, it.yaw, 0);
-    dummy.scale.set(it.s, 1, it.s);
+  const fallenGinkgoIm = new THREE.InstancedMesh(ginkgoLeafGeo, fallenMat, Math.max(1, fallenGinkgoItems.length));
+  fallenGinkgoIm.receiveShadow = true;
+  fallenGinkgoIm.castShadow = false;
+  fallenGinkgoIm.visible = false;
+  const carpetPalette = [0xf6d84a, 0xecb828, 0xdca024, 0xc28628, 0xf2c938];
+  fallenGinkgoItems.forEach((it, i) => {
+    dummy.position.set(it.x, it.y, it.z);
+    dummy.rotation.set((rand() - 0.5) * 0.14, it.yaw, (rand() - 0.5) * 0.14);
+    dummy.scale.set(it.s, it.s, it.s);
     dummy.updateMatrix();
-    fallenIm.setMatrixAt(i, dummy.matrix);
+    fallenGinkgoIm.setMatrixAt(i, dummy.matrix);
+    if (fallenGinkgoIm.setColorAt) {
+      gColTmp.setHex(carpetPalette[i % carpetPalette.length]);
+      fallenGinkgoIm.setColorAt(i, gColTmp);
+    }
   });
-  fallenIm.instanceMatrix.needsUpdate = true;
-  cGroup.add(fallenIm);
+  fallenGinkgoIm.instanceMatrix.needsUpdate = true;
+  if (fallenGinkgoIm.instanceColor) fallenGinkgoIm.instanceColor.needsUpdate = true;
+  treesGroup.add(fallenGinkgoIm);
+  const fallenIm = fallenGinkgoIm;
 
   // Round 7: 3D Aerodynamic Tumbling Particles (600 InstancedMesh curved petals/leaves/snowflakes)
   const particleCount = 600;
@@ -2398,8 +2780,26 @@ function buildCampusInfra() {
     lightPoolMeshes,
     lightPoolMat,
     fallenLeaves: {
-      mesh: fallenIm,
+      mesh: fallenGinkgoIm,
       mat: fallenMat
+    },
+    ginkgo: {
+      sprayMat: ginkgoSprayMat,
+      sprayIm: ginkgoSprayIm,
+      sprayItems,
+      branchIm: ginkgoBranchIm,
+      branchMat,
+      shedIm: ginkgoShedIm,
+      shedMat,
+      shedPos,
+      shedRot,
+      shedSeeds,
+      shedRest,
+      shedTreeIdx,
+      shedCount: ginkgoShedCount,
+      fallenIm: fallenGinkgoIm,
+      fallenMat,
+      trees: ginkgoTrees
     },
     particles3D: {
       im: particleIm,
