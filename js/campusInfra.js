@@ -1398,48 +1398,115 @@ function buildCampusInfra() {
   });
   waterGroup.add(boardwalkGroup);
 
-  // (b) Campus Street Lamps along primary/secondary/tertiary roads (InstancedMesh)
+  // (b) Round 9: Campus-wide Uniform Street Lamp Network (max 650 lamps, zero dark zones)
   const streetLampCoords = [];
-  const usedLampGrid = new Set();
-  for (const r of D.roads) {
-    if (r.bridge) continue;
-    if (r.cls !== "primary" && r.cls !== "secondary" && r.cls !== "tertiary") continue;
-    const stepTarget = r.cls === "primary" ? 56 : (r.cls === "secondary" ? 64 : 74);
-    let acc = 24;
-    let sideFlip = 1;
-    const off = r.width * 0.5 + 1.8;
-    for (let i = 0; i < r.pts.length - 1; i++) {
-      const a = r.pts[i], b = r.pts[i + 1];
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const segLen = Math.hypot(dx, dz);
-      if (segLen < 1) continue;
-      const nx = -dz / segLen, nz = dx / segLen;
-      let d = acc;
-      while (d < segLen && streetLampCoords.length < 155) {
-        const t = d / segLen;
-        const lx = a[0] + dx * t + nx * off * sideFlip;
-        const lz = a[1] + dz * t + nz * off * sideFlip;
-        sideFlip *= -1;
-        const gk = `${Math.round(lx / 22)},${Math.round(lz / 22)}`;
-        if (!usedLampGrid.has(gk) && !inAnyWater(lx, lz)) {
-          let hitB = false;
-          for (const bb of bBoxes) {
-            if (lx > bb[0] && lx < bb[1] && lz > bb[2] && lz < bb[3]) { hitB = true; break; }
-          }
-          if (!hitB) {
-            usedLampGrid.add(gk);
-            streetLampCoords.push({ x: lx, z: lz, ang: Math.atan2(-dz, dx) });
-          }
+  const usedLampBuckets = new Map();
+  function canPlaceLamp(lx, lz, minDist) {
+    if (lx < -1060 || lx > 820 || lz < -740 || lz > 620) return false;
+    if (inAnyWater(lx, lz)) return false;
+    for (let i = 0; i < bBoxes.length; i++) {
+      const bb = bBoxes[i];
+      if (lx > bb[0] && lx < bb[1] && lz > bb[2] && lz < bb[3]) return false;
+    }
+    const cell = 26;
+    const cx = Math.floor(lx / cell), cz = Math.floor(lz / cell);
+    const md2 = minDist * minDist;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const arr = usedLampBuckets.get(`${cx + dx},${cz + dz}`);
+        if (!arr) continue;
+        for (let k = 0; k < arr.length; k++) {
+          const p = arr[k];
+          if ((p[0] - lx) * (p[0] - lx) + (p[1] - lz) * (p[1] - lz) < md2) return false;
         }
-        d += stepTarget;
       }
-      acc = Math.max(8, d - segLen);
+    }
+    return true;
+  }
+  function pushLamp(lx, lz, ang, minDist) {
+    if (streetLampCoords.length >= 650) return false;
+    if (!canPlaceLamp(lx, lz, minDist)) return false;
+    const cell = 26;
+    const key = `${Math.floor(lx / cell)},${Math.floor(lz / cell)}`;
+    let arr = usedLampBuckets.get(key);
+    if (!arr) { arr = []; usedLampBuckets.set(key, arr); }
+    arr.push([lx, lz]);
+    streetLampCoords.push({ x: lx, z: lz, ang });
+    return true;
+  }
+
+  // (b1) Priority: 14m i创街 commercial boulevard dual-side warm lamps every ~22m
+  for (let s = 0; s < iChuangPts.length - 1; s++) {
+    const a = iChuangPts[s], b = iChuangPts[s + 1];
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 1) continue;
+    const nx = -dz / segLen, nz = dx / segLen;
+    const ang = Math.atan2(-dz, dx);
+    for (let d = 8; d < segLen; d += 22) {
+      const t = d / segLen;
+      pushLamp(a[0] + dx * t + nx * 8.1, a[1] + dz * t + nz * 8.1, ang, 18);
+      pushLamp(a[0] + dx * t - nx * 8.1, a[1] + dz * t - nz * 8.1, ang, 18);
+    }
+  }
+
+  // (b2) Priority: Mingyuan Lake lakeside ring & Youth/Library plazas courtyard lamps
+  if (lakePoly && lakePoly.outer) {
+    for (let i = 0; i < lakePoly.outer.length; i += 8) {
+      const p = lakePoly.outer[i];
+      const next = lakePoly.outer[(i + 1) % lakePoly.outer.length];
+      const dx = next[0] - p[0], dz = next[1] - p[1];
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      let lx = p[0] + nx * 3.8, lz = p[1] + nz * 3.8;
+      if (ptInPoly2D(lx, lz, lakePoly.outer)) { lx = p[0] - nx * 3.8; lz = p[1] - nz * 3.8; }
+      if (!nearLongBridgeCorridor(lx, lz, 14.5)) {
+        pushLamp(lx, lz, Math.atan2(-dz, dx), 20);
+      }
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    pushLamp(-505 + Math.cos(a) * 32.5, 192 + Math.sin(a) * 32.5, a, 18);
+  }
+  [[-60, -8], [-96, -8], [-132, -8], [-44, -40], [-44, -74], [-148, -42]].forEach(([lx, lz]) => {
+    pushLamp(lx, lz, 0, 18);
+  });
+
+  // (b3) All campus roads: primary/secondary/tertiary/residential/unclassified/pedestrian (no 155 cap!)
+  const roadOrder = ["primary", "secondary", "tertiary", "residential", "unclassified", "pedestrian"];
+  for (const clsName of roadOrder) {
+    const stepTarget = clsName === "primary" ? 36 : (clsName === "secondary" ? 40 : (clsName === "tertiary" ? 44 : 48));
+    const minDist = clsName === "pedestrian" ? 20 : 24;
+    for (const r of D.roads) {
+      if (r.bridge || r.cls !== clsName) continue;
+      if (/长桥/.test(r.name || "") || r.id === 487495696) continue;
+      let acc = 14;
+      let sideFlip = 1;
+      const off = r.width * 0.5 + 1.8;
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const a = r.pts[i], b = r.pts[i + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const segLen = Math.hypot(dx, dz);
+        if (segLen < 1) continue;
+        const nx = -dz / segLen, nz = dx / segLen;
+        let d = acc;
+        while (d < segLen && streetLampCoords.length < 650) {
+          const t = d / segLen;
+          const lx = a[0] + dx * t + nx * off * sideFlip;
+          const lz = a[1] + dz * t + nz * off * sideFlip;
+          sideFlip *= -1;
+          pushLamp(lx, lz, Math.atan2(-dz, dx), minDist);
+          d += stepTarget;
+        }
+        acc = d - segLen;
+      }
     }
   }
   if (streetLampCoords.length) {
     const sPoleIm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.17, 6.2, 6), lampPoleMat, streetLampCoords.length);
     const sArmIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.12, 1.1), lampPoleMat, streetLampCoords.length);
-    const sGlobeIm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 8, 6), lampGlobeMat, streetLampCoords.length);
+    const sGlobeIm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 8, 6), lampGlobeMat, streetLampCoords.length);
     sPoleIm.castShadow = true; sPoleIm.receiveShadow = true;
     streetLampCoords.forEach((it, i) => {
       dummy.position.set(it.x, 3.1, it.z);
@@ -1546,6 +1613,74 @@ function buildCampusInfra() {
     fmPoleIm.instanceMatrix.needsUpdate = true;
     fmHeadIm.instanceMatrix.needsUpdate = true;
     sportsGroup.add(fmPoleIm, fmHeadIm);
+  }
+
+  // (d2) Round 9: Additive Ground Warm-Gold Light Pools (MeshStandardMaterial, zero Z-fighting)
+  function makeLightPoolGlowTex() {
+    const sz = 128;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(sz * 0.5, sz * 0.5, 2, sz * 0.5, sz * 0.5, sz * 0.49);
+    g.addColorStop(0.0, "rgba(255,226,168,1.0)");
+    g.addColorStop(0.32, "rgba(255,213,138,0.58)");
+    g.addColorStop(0.68, "rgba(255,194,104,0.18)");
+    g.addColorStop(1.0, "rgba(0,0,0,0.0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, sz, sz);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  const poolGlowTex = makeLightPoolGlowTex();
+  const lightPoolMat = new THREE.MeshStandardMaterial({
+    color: 0x000000,
+    emissive: 0xffd58a,
+    emissiveMap: poolGlowTex,
+    emissiveIntensity: 0.0,
+    alphaMap: poolGlowTex,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+    roughness: 1.0,
+    metalness: 0.0
+  });
+  lightPoolMat.userData.isLightPool = true;
+  const lightPoolGeo = new THREE.CircleGeometry(1.0, 18);
+  lightPoolGeo.rotateX(-Math.PI / 2);
+  const lightPoolMeshes = [];
+
+  function addLightPoolBatch(parent, items, yLvl) {
+    if (!items.length) return;
+    const im = new THREE.InstancedMesh(lightPoolGeo, lightPoolMat, items.length);
+    im.visible = false;
+    im.castShadow = false;
+    im.receiveShadow = false;
+    items.forEach((it, i) => {
+      dummy.position.set(it.x, yLvl, it.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(it.r, 1, it.r);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    parent.add(im);
+    lightPoolMeshes.push(im);
+  }
+
+  // Street lamps + i创街 + lakeside courtyard lamps (radius ~11m) & sports floodlights (radius ~28m)
+  const mainPoolItems = [];
+  streetLampCoords.forEach(it => mainPoolItems.push({ x: it.x, z: it.z, r: 11.0 }));
+  floodMastCoords.forEach(it => mainPoolItems.push({ x: it.x, z: it.z, r: 28.0 }));
+  addLightPoolBatch(roadsGroup, mainPoolItems, 0.31);
+
+  // Classic 5-globe canal lamps (radius ~14m, in canal local group space)
+  if (fiveLampCoords.length) {
+    addLightPoolBatch(cGroup, fiveLampCoords.map(it => ({ x: it.x, z: it.z, r: 14.0 })), 0.31);
   }
 
   // (e) Standing Lakeside Egrets (5 birds poised on shallow island banks)
@@ -2106,6 +2241,8 @@ function buildCampusInfra() {
     flowerMats,
     flowerImList,
     lampGlobeMats,
+    lightPoolMeshes,
+    lightPoolMat,
     fallenLeaves: {
       mesh: fallenIm,
       mat: fallenMat

@@ -105,7 +105,7 @@ window.SCU_LIGHTING = (function () {
           if (!mat || patched.has(mat) || skipMatSet.has(mat)) continue;
           if (!mat.isMeshStandardMaterial) continue;
           const ud = mat.userData || {};
-          if (ud.__scuSnowPatched || ud.isLampGlobe || ud.isWindowEmissive) continue;
+          if (ud.__scuSnowPatched || ud.isLampGlobe || ud.isWindowEmissive || ud.isLightPool) continue;
           if (mat.transparent && typeof mat.opacity === "number" && mat.opacity < 0.85) continue;
           if (typeof THREE.BackSide !== "undefined" && mat.side === THREE.BackSide) continue;
           ud.__scuSnowPatched = true;
@@ -241,6 +241,8 @@ window.SCU_LIGHTING = (function () {
       windowEmissive: 0.0,
       lampEmissive: 0.08,
       pointLightIntensity: 0.0,
+      lightPoolOpacity: 0.0,
+      lightPoolEmissive: 0.0,
       water: {
         lake: { color: 0x2d6e84, roughness: 0.28, metalness: 0.14, envMapIntensity: 0.58, normalScale: 0.055 },
         river: { color: 0x38798e, roughness: 0.30, metalness: 0.12, envMapIntensity: 0.52, normalScale: 0.065 },
@@ -277,6 +279,8 @@ window.SCU_LIGHTING = (function () {
       windowEmissive: 0.65,
       lampEmissive: 1.15,
       pointLightIntensity: 0.45,
+      lightPoolOpacity: 0.32,
+      lightPoolEmissive: 0.85,
       water: {
         lake: { color: 0x334c66, roughness: 0.26, metalness: 0.18, envMapIntensity: 0.72, normalScale: 0.060 },
         river: { color: 0x3c556e, roughness: 0.28, metalness: 0.15, envMapIntensity: 0.66, normalScale: 0.070 },
@@ -289,7 +293,7 @@ window.SCU_LIGHTING = (function () {
       bgColor: 0x101c32,
       fogColor: 0x132139,
       fogDensity: 0.00023,
-      exposure: 0.85,
+      exposure: 0.88,
       skyTop: 0x060d1c,
       skyMid: 0x101f3b,
       skyBottom: 0x223a60,
@@ -313,6 +317,8 @@ window.SCU_LIGHTING = (function () {
       windowEmissive: 1.45,
       lampEmissive: 2.40,
       pointLightIntensity: 1.25,
+      lightPoolOpacity: 0.62,
+      lightPoolEmissive: 1.45,
       water: {
         lake: { color: 0x1b3c5e, roughness: 0.28, metalness: 0.16, envMapIntensity: 0.55, normalScale: 0.045 },
         river: { color: 0x204264, roughness: 0.30, metalness: 0.14, envMapIntensity: 0.50, normalScale: 0.052 },
@@ -662,6 +668,7 @@ window.SCU_LIGHTING = (function () {
           const mat = mats[m];
           if (!mat || seen.has(mat)) continue;
           const ud = mat.userData || {};
+          if (ud.isLightPool) continue;
           if (ud.isLampGlobe) {
             seen.add(mat);
             lampMats.push(mat);
@@ -849,12 +856,18 @@ window.SCU_LIGHTING = (function () {
     state.scene.add(fill);
 
     const poolDefs = [
-      { pos: [-95.8, 18, -10], color: 0xffcf86, dist: 175, decay: 1.6 },
-      { pos: [-252, 16, 127], color: 0xffd28c, dist: 185, decay: 1.6 },
-      { pos: [-158, 18, 146], color: 0xffca7a, dist: 170, decay: 1.6 },
-      { pos: [304, 18, -224], color: 0xffd38e, dist: 215, decay: 1.5 },
-      { pos: [601, 20, -443], color: 0xffcf86, dist: 175, decay: 1.6 },
-      { pos: [214, 18, 294], color: 0xffcf86, dist: 165, decay: 1.6 }
+      { pos: [-95.8, 18, -10], color: 0xffcf86, dist: 175, decay: 1.6 },  // Library plaza
+      { pos: [-252, 16, 127], color: 0xffd28c, dist: 185, decay: 1.6 },   // Long Bridge
+      { pos: [-158, 18, 146], color: 0xffca7a, dist: 170, decay: 1.6 },   // Waterfront Aud / T1
+      { pos: [304, 18, -224], color: 0xffd38e, dist: 215, decay: 1.5 },   // Axial Canal
+      { pos: [601, 20, -443], color: 0xffcf86, dist: 175, decay: 1.6 },   // East Gate
+      { pos: [214, 18, 294], color: 0xffcf86, dist: 165, decay: 1.6 },    // South Gate
+      { pos: [-505, 16, 192], color: 0xffcf86, dist: 185, decay: 1.6 },   // Youth Plaza
+      { pos: [-710, 16, 295], color: 0xffd28c, dist: 195, decay: 1.55 },  // i创街 mid
+      { pos: [-720, 18, 460], color: 0xffc97e, dist: 210, decay: 1.55 },  // West South Dorms
+      { pos: [-840, 18, 80], color: 0xffc97e, dist: 215, decay: 1.55 },   // West North Dorms
+      { pos: [190, 22, -560], color: 0xffcf86, dist: 225, decay: 1.55 },  // East Dorms & Dining
+      { pos: [180, 18, -280], color: 0xffd188, dist: 215, decay: 1.55 }   // Liberal Arts / Academic Core
     ];
     state.nightPointLights = poolDefs.map(def => {
       const pl = new THREE.PointLight(def.color, 0.0, def.dist, def.decay);
@@ -1247,6 +1260,18 @@ window.SCU_LIGHTING = (function () {
         pm.color.lerp(targets.particleColor, t);
         pm.emissive.lerp(targets.particleEmissive, t);
         pm.emissiveIntensity = isSnap ? state.targetParticleEmissive : lerpVal(pm.emissiveIntensity, state.targetParticleEmissive, t);
+      }
+      if (sa.lightPoolMat) {
+        const nextOp = isSnap ? p.lightPoolOpacity : lerpVal(sa.lightPoolMat.opacity, p.lightPoolOpacity, t);
+        const nextEm = isSnap ? p.lightPoolEmissive : lerpVal(sa.lightPoolMat.emissiveIntensity, p.lightPoolEmissive, t);
+        sa.lightPoolMat.opacity = nextOp;
+        sa.lightPoolMat.emissiveIntensity = nextEm;
+        const showPools = nextOp > 0.015;
+        if (sa.lightPoolMeshes) {
+          for (let i = 0; i < sa.lightPoolMeshes.length; i++) {
+            sa.lightPoolMeshes[i].visible = showPools;
+          }
+        }
       }
     }
 
