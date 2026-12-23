@@ -724,24 +724,50 @@ function buildCampusInfra() {
     });
   }
 
-  // (d) Scatter trees along campus perimeter parks & lakeside banks (avoiding buildings, gates & Long Bridge deck)
-  const bBoxes = D.buildings.map(b => [b.cx - b.w * 0.58, b.cx + b.w * 0.58, b.cz - b.d * 0.58, b.cz + b.d * 0.58]);
-  // Explicit exclusion zones for hero plazas & gates (Long Bridge now uses exact 14.5m corridor distance!)
+  // (d) Round 10: Unified Accurate Clearance (isTreeSpotClear) + Spatial Hash Anti-Overlap
+  //     Covers all 7 real OSM parks, Jiang'an River dual banks, Lake rim, avenues & dorm/academic lawns.
+  const bBoxes = D.buildings.map(b => [b.cx - b.w * 0.56, b.cx + b.w * 0.56, b.cz - b.d * 0.56, b.cz + b.d * 0.56]);
+  // Tight hero plaza / landmark footprints (no bloated 170m blank cutouts!)
   const clearZones = [
-    [A.eastGate.cx - 85, A.eastGate.cx + 85, A.eastGate.cz - 85, A.eastGate.cz + 85],
-    [214 - 85, 214 + 85, 294 - 75, 294 + 75], // South Gate
-    [-565 - 65, -565 + 65, -145 - 65, -145 + 65], // Baishi Bridge
-    [A.artCollege.cx - 85, A.artCollege.cx + 85, A.artCollege.cz - 105, A.artCollege.cz + 105], // Art College frontage
-    [A.library.cx - 85, A.library.cx + 85, A.library.cz - 85, A.library.cz + 85], // Library plaza
-    [A.interdisciplinary.cx - 95, A.interdisciplinary.cx + 95, A.interdisciplinary.cz - 95, A.interdisciplinary.cz + 95] // Interdisciplinary plaza
+    [A.eastGate.cx - 34, A.eastGate.cx + 34, A.eastGate.cz - 24, A.eastGate.cz + 24],
+    [214 - 30, 214 + 30, 294 - 22, 294 + 22], // South Gate
+    [569 - 14, 569 + 14, -431 - 14, -431 + 14], // Motto Stone
+    [-565 - 26, -565 + 26, -145 - 26, -145 + 26] // Baishi Bridge
   ];
+  const sportsNonParks = D.leisure.filter(l => l.kind !== "park" && l.pts && l.pts.length >= 3);
+  const sportsBoxes = sportsNonParks.map(l => [
+    Math.min(...l.pts.map(p => p[0])), Math.max(...l.pts.map(p => p[0])),
+    Math.min(...l.pts.map(p => p[1])), Math.max(...l.pts.map(p => p[1]))
+  ]);
+  const treeRoads = D.roads
+    .filter(r => !r.bridge && (r.cls === "primary" || r.cls === "secondary" || r.cls === "tertiary" || r.cls === "residential" || r.cls === "unclassified" || r.cls === "pedestrian"))
+    .map(r => {
+      const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]);
+      const margin = r.width * 0.5 + 3.0;
+      return { pts: r.pts, margin, minX: Math.min(...xs) - margin, maxX: Math.max(...xs) + margin, minZ: Math.min(...zs) - margin, maxZ: Math.max(...zs) + margin };
+    });
   const LB_START = [-71.74, 81.33];
   const LB_END = [-432.32, 172.31];
+  const ICHUANG_PTS = [[-915, 380], [-740, 310], [-570, 239], [-505, 192]];
   function nearLongBridgeCorridor(wx, wz, halfW) {
     return segDist2D(wx, wz, LB_START[0], LB_START[1], LB_END[0], LB_END[1]) < halfW;
   }
+  function nearIChuangCorridor(wx, wz, halfW) {
+    for (let i = 0; i < ICHUANG_PTS.length - 1; i++) {
+      if (segDist2D(wx, wz, ICHUANG_PTS[i][0], ICHUANG_PTS[i][1], ICHUANG_PTS[i + 1][0], ICHUANG_PTS[i + 1][1]) < halfW) return true;
+    }
+    return false;
+  }
+  const waterBoxes = D.waterPolygons.map(w => ({
+    w,
+    minX: Math.min(...w.outer.map(p => p[0])), maxX: Math.max(...w.outer.map(p => p[0])),
+    minZ: Math.min(...w.outer.map(p => p[1])), maxZ: Math.max(...w.outer.map(p => p[1]))
+  }));
   function inAnyWater(wx, wz) {
-    for (const w of D.waterPolygons) {
+    for (let i = 0; i < waterBoxes.length; i++) {
+      const wb = waterBoxes[i];
+      if (wx < wb.minX || wx > wb.maxX || wz < wb.minZ || wz > wb.maxZ) continue;
+      const w = wb.w;
       const inO = ptInPoly2D(wx, wz, w.outer);
       const inH = (w.holes || []).some(h => ptInPoly2D(wx, wz, h));
       if (inO && !inH) return true;
@@ -749,59 +775,169 @@ function buildCampusInfra() {
     return false;
   }
   function hitBuildingOrPlaza(wx, wz) {
-    for (const bb of bBoxes) {
+    for (let i = 0; i < bBoxes.length; i++) {
+      const bb = bBoxes[i];
       if (wx > bb[0] && wx < bb[1] && wz > bb[2] && wz < bb[3]) return true;
     }
-    for (const cz of clearZones) {
+    for (let i = 0; i < clearZones.length; i++) {
+      const cz = clearZones[i];
       if (wx > cz[0] && wx < cz[1] && wz > cz[2] && wz < cz[3]) return true;
     }
     if (wx > -192 && wx < -170 && wz > -34 && wz < -10) return true; // boardwalk entrance
-    if (nearLongBridgeCorridor(wx, wz, 14.5)) return true; // exact Long Bridge deck clearance
-    if (Math.hypot(wx + 158, wz - 146) < 34) return true; // Waterfront Auditorium
+    if (nearLongBridgeCorridor(wx, wz, 14.5)) return true; // Long Bridge deck
+    if (Math.hypot(wx + 158, wz - 146) < 34) return true; // Waterfront Aud
+    if (Math.hypot(wx + 95.81, wz + 56.61) < 54) return true; // Library core
+    if (Math.hypot(wx + 514.06, wz - 24.63) < 48) return true; // Art College core
+    if (Math.hypot(wx - 660, wz + 335) < 46) return true; // 55m Interdisciplinary core
+    if (Math.hypot(wx + 505, wz - 192) < 35) return true; // Youth Plaza center
+    if (Math.hypot(wx - 222, wz - 174) < 50) return true; // Comprehensive B/C core
+    if (Math.hypot(wx - 0, wz - 0) < 38) return true; // Knowledge Plaza fountain
+    return false;
+  }
+  function hitSportsOrRoad(wx, wz) {
+    for (let i = 0; i < sportsBoxes.length; i++) {
+      const sb = sportsBoxes[i];
+      if (wx < sb[0] || wx > sb[1] || wz < sb[2] || wz > sb[3]) continue;
+      if (ptInPoly2D(wx, wz, sportsNonParks[i].pts)) return true;
+    }
+    if (nearIChuangCorridor(wx, wz, 10.0)) return true;
+    for (let i = 0; i < treeRoads.length; i++) {
+      const rd = treeRoads[i];
+      if (wx < rd.minX || wx > rd.maxX || wz < rd.minZ || wz > rd.maxZ) continue;
+      const m2 = rd.margin * rd.margin;
+      for (let j = 0; j < rd.pts.length - 1; j++) {
+        const a = rd.pts[j], b = rd.pts[j + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+        const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((wx - a[0]) * dx + (wz - a[1]) * dz) / l2)) : 0;
+        const px = a[0] + t * dx - wx, pz = a[1] + t * dz - wz;
+        if (px * px + pz * pz < m2) return true;
+      }
+    }
     return false;
   }
 
-  // Forest-University density: 1500 campus park/perimeter random samples (reuses existing InstancedMesh!)
-  for (let i = 0; i < 1500; i++) {
-    const px = -1040 + rand() * 1900;
-    const pz = -720 + rand() * 1220;
-    if (hitBuildingOrPlaza(px, pz)) continue;
-    if (inAnyWater(px, pz)) continue;
-    pushOrganicTree(px, 0.05, pz, 8.2 + rand() * 5.8, 3.6 + rand() * 2.5, rand() > 0.80);
+  // 9m spatial hash grid preventing trunk clumping while allowing fluffy overlapping canopies
+  const treeGrid = new Map();
+  const TREE_CELL = 9.0;
+  const MAX_TOTAL_TREES = 4650;
+  trunks.forEach(t => {
+    const k = `${Math.floor(t.x / TREE_CELL)},${Math.floor(t.z / TREE_CELL)}`;
+    let arr = treeGrid.get(k);
+    if (!arr) { arr = []; treeGrid.set(k, arr); }
+    arr.push([t.x, t.z]);
+  });
+  function isTreeSpotClear(wx, wz, minSpacing, skipRoadCheck) {
+    if (trunks.length >= MAX_TOTAL_TREES) return false;
+    if (inAnyWater(wx, wz) || hitBuildingOrPlaza(wx, wz)) return false;
+    if (!skipRoadCheck && hitSportsOrRoad(wx, wz)) return false;
+    const cx = Math.floor(wx / TREE_CELL), cz = Math.floor(wz / TREE_CELL);
+    const ms2 = minSpacing * minSpacing;
+    const reach = Math.ceil(minSpacing / TREE_CELL);
+    for (let dx = -reach; dx <= reach; dx++) {
+      for (let dz = -reach; dz <= reach; dz++) {
+        const arr = treeGrid.get(`${cx + dx},${cz + dz}`);
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const p = arr[i];
+          if ((p[0] - wx) * (p[0] - wx) + (p[1] - wz) * (p[1] - wz) < ms2) return false;
+        }
+      }
+    }
+    return true;
+  }
+  function addHashedTree(wx, wy, wz, height, crownR, isGinkgo, forcedIdx, minSpacing, skipRoadCheck) {
+    if (!isTreeSpotClear(wx, wz, minSpacing, skipRoadCheck)) return false;
+    pushOrganicTree(wx, wy, wz, height, crownR, isGinkgo, forcedIdx);
+    const k = `${Math.floor(wx / TREE_CELL)},${Math.floor(wz / TREE_CELL)}`;
+    let arr = treeGrid.get(k);
+    if (!arr) { arr = []; treeGrid.set(k, arr); }
+    arr.push([wx, wz]);
+    return true;
   }
 
-  // (d2) Tree-lined avenues every ~24m along primary/secondary/tertiary roads (reuses existing InstancedMesh!)
-  const usedAveGrid = new Set();
+  // (d1) All 7 real OSM `park` forest polygons (>500,000 m²!) planted via jittered forest grid
+  const parkForestCounts = {};
+  const osmParks = D.leisure.filter(l => l.kind === "park" && l.pts && l.pts.length >= 3);
+  for (const park of osmParks) {
+    const minX = Math.min(...park.pts.map(p => p[0])), maxX = Math.max(...park.pts.map(p => p[0]));
+    const minZ = Math.min(...park.pts.map(p => p[1])), maxZ = Math.max(...park.pts.map(p => p[1]));
+    let count = 0;
+    const step = 12.8;
+    for (let gx = minX + 4; gx <= maxX - 4; gx += step) {
+      for (let gz = minZ + 4; gz <= maxZ - 4; gz += step) {
+        const px = gx + (rand() - 0.5) * 8.4;
+        const pz = gz + (rand() - 0.5) * 8.4;
+        if (!ptInPoly2D(px, pz, park.pts)) continue;
+        const roll = rand();
+        const isGinkgo = roll > 0.88;
+        const forcedIdx = roll > 0.78 && roll <= 0.88 ? 3 : undefined;
+        if (addHashedTree(px, 0.05, pz, 8.2 + rand() * 7.0, 3.8 + rand() * 2.9, isGinkgo, forcedIdx, 7.6, false)) {
+          count++;
+        }
+      }
+    }
+    parkForestCounts[park.id] = count;
+  }
+
+  // (d2) Jiang'an River dual banks & Mingyuan Lake outer green corridor (~18m spacing)
+  for (const w of D.waterPolygons) {
+    if (w.kind !== "river" && w.kind !== "lake") continue;
+    const pts = w.outer;
+    let distAcc = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.5) continue;
+      distAcc += segLen;
+      if (distAcc < 18) continue;
+      distAcc = 0;
+      const nx = -dz / segLen, nz = dx / segLen;
+      const off = 6.5 + rand() * 14.5;
+      let tx = a[0] + nx * off, tz = a[1] + nz * off;
+      if (inAnyWater(tx, tz)) {
+        tx = a[0] - nx * off; tz = a[1] - nz * off;
+      }
+      if (inAnyWater(tx, tz)) continue;
+      addHashedTree(tx, 0.05, tz, 8.5 + rand() * 5.8, 3.8 + rand() * 2.4, rand() > 0.88, rand() > 0.84 ? 3 : undefined, 8.0, false);
+    }
+  }
+
+  // (d3) Tree-lined avenues every ~24m along primary/secondary/tertiary roads (fixed short-segment accumulator!)
   for (const r of D.roads) {
     if (r.bridge) continue;
     if (r.cls !== "primary" && r.cls !== "secondary" && r.cls !== "tertiary") continue;
+    if (/长桥/.test(r.name || "") || r.id === 487495696) continue;
     const off = r.width * 0.5 + 3.8;
-    let acc = 12;
+    let acc = 10;
     for (let i = 0; i < r.pts.length - 1; i++) {
       const a = r.pts[i], b = r.pts[i + 1];
       const dx = b[0] - a[0], dz = b[1] - a[1];
       const segLen = Math.hypot(dx, dz);
-      if (segLen < 1) continue;
+      if (segLen < 0.5) continue;
       const nx = -dz / segLen, nz = dx / segLen;
       let d = acc;
       while (d < segLen) {
-        const t = d / segLen;
+        const t = Math.max(0, d / segLen);
         [-1, 1].forEach(side => {
           const tx = a[0] + dx * t + nx * off * side;
           const tz = a[1] + dz * t + nz * off * side;
-          const gk = `${Math.round(tx / 14)},${Math.round(tz / 14)}`;
-          if (!usedAveGrid.has(gk) && !inAnyWater(tx, tz) && !hitBuildingOrPlaza(tx, tz)) {
-            usedAveGrid.add(gk);
-            pushOrganicTree(tx, 0.05, tz, 9.0 + rand() * 3.8, 3.6 + rand() * 1.4, r.cls === "primary" && rand() > 0.55);
-          }
+          addHashedTree(tx, 0.05, tz, 9.0 + rand() * 4.0, 3.6 + rand() * 1.5, r.cls === "primary" && rand() > 0.52, undefined, 10.0, true);
         });
         d += 24;
       }
-      acc = Math.max(4, d - segLen);
+      acc = d - segLen;
     }
   }
 
-  // (d3) Dense Friendship Forest Island (holes[0]: 58+ tall trees) & West Lake Island (holes[1]: 38+ trees)
+  // (d4) Open dorm courtyards, academic lawns & campus perimeter shelter belts
+  for (let i = 0; i < 2400; i++) {
+    const px = -1080 + rand() * 2040;
+    const pz = -980 + rand() * 1840;
+    addHashedTree(px, 0.05, pz, 8.2 + rand() * 6.0, 3.6 + rand() * 2.5, rand() > 0.84, rand() > 0.88 ? 3 : undefined, 11.2, false);
+  }
+
+  // (d5) Dense Friendship Forest Island (holes[0]: 58+ tall trees) & West Lake Island (holes[1]: 38+ trees)
   const lakeRef = D.waterPolygons.find(w => w.kind === "lake");
   const islandTreeSpecs = [
     { hIdx: 0, target: 58, minH: 9.2, maxH: 15.2 },
@@ -820,14 +956,14 @@ function buildCampusInfra() {
         const pz = minZ + rand() * (maxZ - minZ);
         if (!ptInPoly2D(px, pz, hole)) continue;
         if (polyEdgeDist2D(px, pz, hole) < 1.8) continue;
-        if (nearLongBridgeCorridor(px, pz, 14.5)) continue;
-        pushOrganicTree(px, 0.05, pz, spec.minH + rand() * (spec.maxH - spec.minH), 3.8 + rand() * 2.2, rand() > 0.84, rand() > 0.86 ? 3 : undefined);
-        added++;
+        if (addHashedTree(px, 0.05, pz, spec.minH + rand() * (spec.maxH - spec.minH), 3.8 + rand() * 2.2, rand() > 0.84, rand() > 0.86 ? 3 : undefined, 6.2, true)) {
+          added++;
+        }
       }
     });
   }
 
-  // (d4) Lush shoreline framing around Long Bridge east & west ends (exact 14.5m bridge corridor kept clear)
+  // (d6) Lush shoreline framing around Long Bridge east & west ends (exact 14.5m bridge corridor kept clear)
   [[-76, 82, 26], [-428, 172, 28]].forEach(([ex, ez, rad]) => {
     let added = 0, tries = 0;
     while (added < 10 && tries < 180) {
@@ -836,9 +972,9 @@ function buildCampusInfra() {
       const r = 15 + rand() * rad;
       const px = ex + Math.cos(a) * r;
       const pz = ez + Math.sin(a) * r;
-      if (inAnyWater(px, pz) || hitBuildingOrPlaza(px, pz)) continue;
-      pushOrganicTree(px, 0.05, pz, 8.8 + rand() * 4.5, 3.8 + rand() * 1.8, false, rand() > 0.78 ? 3 : undefined);
-      added++;
+      if (addHashedTree(px, 0.05, pz, 8.8 + rand() * 4.5, 3.8 + rand() * 1.8, false, rand() > 0.78 ? 3 : undefined, 7.5, false)) {
+        added++;
+      }
     }
   });
 
@@ -934,7 +1070,7 @@ function buildCampusInfra() {
   const paletteHex = leafColors.concat(ginkgoColors);
   const leafMats = [];
   const canopyIms = [];
-  const sphGeo = new THREE.SphereGeometry(1, 9, 7);
+  const sphGeo = new THREE.SphereGeometry(1, 7, 5);
   paletteHex.forEach((hex, cIdx) => {
     const sub = canopies.filter(c => c.cIdx === cIdx);
     const kind = cIdx >= 4 ? "ginkgo" : (cIdx === 3 ? "cherry" : "foliage");
@@ -1776,7 +1912,7 @@ function buildCampusInfra() {
   const willows = [];
   const willowSpots = [];
   if (lakePoly) {
-    for (let i = 0; i < lakePoly.outer.length && willowSpots.length < 24; i += 12) {
+    for (let i = 0; i < lakePoly.outer.length && willowSpots.length < 34; i += 9) {
       const p = lakePoly.outer[i];
       const next = lakePoly.outer[(i + 1) % lakePoly.outer.length];
       const dx = next[0] - p[0], dz = next[1] - p[1];
@@ -1788,7 +1924,7 @@ function buildCampusInfra() {
       }
       if (ptInPoly2D(wx, wz, lakePoly.outer)) continue;
       if (wx > -192 && wx < -170 && wz > -36 && wz < -8) continue; // boardwalk entry
-      if (Math.hypot(wx + 95.8, wz + 56.6) < 58) continue; // Library
+      if (Math.hypot(wx + 95.8, wz + 56.6) < 54) continue; // Library
       if (nearLongBridgeCorridor(wx, wz, 15.0)) continue; // Long Bridge
       if (Math.hypot(wx + 158, wz - 146) < 34) continue; // Waterfront Aud
       willowSpots.push([wx, wz]);
@@ -1806,6 +1942,23 @@ function buildCampusInfra() {
         added++;
       }
     });
+  }
+  // Add ~24 weeping willows along Jiang'an River banks (total willows ~74-82)
+  for (const w of D.waterPolygons) {
+    if (w.kind !== "river") continue;
+    let added = 0;
+    for (let i = 0; i < w.outer.length && added < 12 && willowSpots.length < 80; i += 10) {
+      const p = w.outer[i];
+      const next = w.outer[(i + 1) % w.outer.length];
+      const dx = next[0] - p[0], dz = next[1] - p[1];
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      let wx = p[0] + nx * 4.2, wz = p[1] + nz * 4.2;
+      if (inAnyWater(wx, wz)) { wx = p[0] - nx * 4.2; wz = p[1] - nz * 4.2; }
+      if (inAnyWater(wx, wz) || hitBuildingOrPlaza(wx, wz)) continue;
+      willowSpots.push([wx, wz]);
+      added++;
+    }
   }
   const wTrunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 6.2, 6);
   const wFrondGeo = new THREE.ConeGeometry(2.6, 5.8, 7);
@@ -2235,6 +2388,7 @@ function buildCampusInfra() {
     pierRipples,
     willows,
     willowMat,
+    parkForestCounts,
     cedarMat,
     plumMat,
     shrubMats: { loropetalumMat, privetMat, boxwoodMat },
