@@ -2,10 +2,191 @@
 // Rayleigh-Mie atmospheric scattering sky dome (logDepthBuf compatible),
 // 3D aerodynamic tumbling InstancedMesh particles, winter rooftop snow & crown thinning,
 // 6 real warm-gold night PointLights, and smooth orthogonal 4-season x 3-preset controller.
-// Exposes window.SCU_LIGHTING = { init, setPreset, getPreset, setSeason, getSeason, update }.
+// Exposes window.SCU_LIGHTING = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, update }.
 window.SCU_LIGHTING = (function () {
   const LAT_RAD = 30.559 * Math.PI / 180;
   const DEG = Math.PI / 180;
+
+  // Shared physical snow uniforms injected into opaque MeshStandardMaterials via onBeforeCompile
+  const snowUniforms = {
+    uSnowCover: { value: 0.0 },
+    uSnowTime: { value: 0.0 }
+  };
+
+  // Spatial height grid (160 x 120 covering x:[-1100,900], z:[-850,650]) for particle surface collisions
+  const HGRID_W = 160;
+  const HGRID_H = 120;
+  const HGRID_X0 = -1100;
+  const HGRID_Z0 = -850;
+  const HGRID_DX = 2000 / HGRID_W;
+  const HGRID_DZ = 1500 / HGRID_H;
+  const heightGrid = new Float32Array(HGRID_W * HGRID_H);
+
+  function stampBoxHeight(cx, cz, hw, hd, h) {
+    const ix0 = Math.max(0, Math.floor((cx - hw - HGRID_X0) / HGRID_DX));
+    const ix1 = Math.min(HGRID_W - 1, Math.ceil((cx + hw - HGRID_X0) / HGRID_DX));
+    const iz0 = Math.max(0, Math.floor((cz - hd - HGRID_Z0) / HGRID_DZ));
+    const iz1 = Math.min(HGRID_H - 1, Math.ceil((cz + hd - HGRID_Z0) / HGRID_DZ));
+    for (let iz = iz0; iz <= iz1; iz++) {
+      const row = iz * HGRID_W;
+      for (let ix = ix0; ix <= ix1; ix++) {
+        if (h > heightGrid[row + ix]) heightGrid[row + ix] = h;
+      }
+    }
+  }
+
+  function buildSurfaceHeightGrid() {
+    heightGrid.fill(0.0);
+    const D = window.SCU_OSM_DATA;
+    if (!D) return;
+    if (D.buildings) {
+      for (let i = 0; i < D.buildings.length; i++) {
+        const b = D.buildings[i];
+        if (!b || !b.height) continue;
+        stampBoxHeight(b.cx, b.cz, (b.w || 16) * 0.5, (b.d || 16) * 0.5, b.height);
+      }
+    }
+    const A = D.anchors || {};
+    if (A.library) stampBoxHeight(A.library.cx, A.library.cz, 56, 50, 24);
+    if (A.interdisciplinary) stampBoxHeight(A.interdisciplinary.cx, A.interdisciplinary.cz, 45, 45, 55);
+    if (A.artCollege) stampBoxHeight(A.artCollege.cx, A.artCollege.cz, 52, 48, 18);
+    if (A.eastGate) stampBoxHeight(A.eastGate.cx, A.eastGate.cz, 34, 16, 18);
+    stampBoxHeight(222, 174, 54, 42, 24);   // 综合楼 B/C
+    stampBoxHeight(214, 294, 28, 12, 14);   // 南门
+    stampBoxHeight(-96, 174, 52, 36, 20);   // 一教组团
+    stampBoxHeight(-158, 146, 22, 18, 14);  // 水上报告厅
+    stampBoxHeight(-635, 210, 32, 24, 15);  // 西园一餐厅
+    // Long Bridge deck height sample
+    for (let s = 0; s <= 32; s++) {
+      const t = s / 32;
+      stampBoxHeight(-71.74 + (-432.32 + 71.74) * t, 81.33 + (172.31 - 81.33) * t, 10, 10, 4.2);
+    }
+    // 不高山 Gaussian elevation
+    if (A.bugaoHill) {
+      const bh = A.bugaoHill;
+      const ix0 = Math.max(0, Math.floor((bh.cx - bh.rx * 1.3 - HGRID_X0) / HGRID_DX));
+      const ix1 = Math.min(HGRID_W - 1, Math.ceil((bh.cx + bh.rx * 1.3 - HGRID_X0) / HGRID_DX));
+      const iz0 = Math.max(0, Math.floor((bh.cz - bh.rz * 1.3 - HGRID_Z0) / HGRID_DZ));
+      const iz1 = Math.min(HGRID_H - 1, Math.ceil((bh.cz + bh.rz * 1.3 - HGRID_Z0) / HGRID_DZ));
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const wz = HGRID_Z0 + (iz + 0.5) * HGRID_DZ;
+        const v = (wz - bh.cz) / bh.rz;
+        const row = iz * HGRID_W;
+        for (let ix = ix0; ix <= ix1; ix++) {
+          const wx = HGRID_X0 + (ix + 0.5) * HGRID_DX;
+          const u = (wx - bh.cx) / bh.rx;
+          const r2 = u * u + v * v;
+          if (r2 < 1.45) {
+            const h = bh.height * Math.exp(-r2 * 1.95) * (1 - r2 / 1.45);
+            if (h > heightGrid[row + ix]) heightGrid[row + ix] = h;
+          }
+        }
+      }
+    }
+  }
+
+  function sampleSurfaceHeight(x, z) {
+    const ix = Math.floor((x - HGRID_X0) / HGRID_DX);
+    const iz = Math.floor((z - HGRID_Z0) / HGRID_DZ);
+    if (ix < 0 || ix >= HGRID_W || iz < 0 || iz >= HGRID_H) return 0.0;
+    return heightGrid[iz * HGRID_W + ix];
+  }
+
+  function injectPhysicalSnowShader(groups, skipMatSet) {
+    const patched = new Set();
+    for (let gi = 0; gi < groups.length; gi++) {
+      const grp = groups[gi];
+      if (!grp) continue;
+      grp.traverse(obj => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (let mi = 0; mi < mats.length; mi++) {
+          const mat = mats[mi];
+          if (!mat || patched.has(mat) || skipMatSet.has(mat)) continue;
+          if (!mat.isMeshStandardMaterial) continue;
+          const ud = mat.userData || {};
+          if (ud.__scuSnowPatched || ud.isLampGlobe || ud.isWindowEmissive) continue;
+          if (mat.transparent && typeof mat.opacity === "number" && mat.opacity < 0.85) continue;
+          if (typeof THREE.BackSide !== "undefined" && mat.side === THREE.BackSide) continue;
+          ud.__scuSnowPatched = true;
+          mat.userData = ud;
+          patched.add(mat);
+          const prevCompile = mat.onBeforeCompile;
+          mat.onBeforeCompile = function (shader, renderer) {
+            if (typeof prevCompile === "function") prevCompile(shader, renderer);
+            shader.uniforms.uSnowCover = snowUniforms.uSnowCover;
+            shader.uniforms.uSnowTime = snowUniforms.uSnowTime;
+            shader.vertexShader = shader.vertexShader
+              .replace(
+                "#include <common>",
+                "#include <common>\nvarying vec3 vSnowWorldPos;\nvarying vec3 vSnowWorldNormal;"
+              )
+              .replace(
+                "#include <worldpos_vertex>",
+                [
+                  "#include <worldpos_vertex>",
+                  "vec4 scuWp = vec4(transformed, 1.0);",
+                  "vec3 scuWn = objectNormal;",
+                  "#ifdef USE_INSTANCING",
+                  "  scuWp = instanceMatrix * scuWp;",
+                  "  scuWn = mat3(instanceMatrix) * scuWn;",
+                  "#endif",
+                  "scuWp = modelMatrix * scuWp;",
+                  "scuWn = mat3(modelMatrix) * scuWn;",
+                  "vSnowWorldPos = scuWp.xyz;",
+                  "float scuNl = length(scuWn);",
+                  "vSnowWorldNormal = scuNl > 0.0001 ? scuWn / scuNl : vec3(0.0, 1.0, 0.0);"
+                ].join("\n")
+              );
+            shader.fragmentShader = shader.fragmentShader
+              .replace(
+                "#include <common>",
+                [
+                  "#include <common>",
+                  "uniform float uSnowCover;",
+                  "uniform float uSnowTime;",
+                  "varying vec3 vSnowWorldPos;",
+                  "varying vec3 vSnowWorldNormal;",
+                  "float scuSnowHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }",
+                  "float scuSnowNoise(vec2 p){",
+                  "  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);",
+                  "  return mix(mix(scuSnowHash(i), scuSnowHash(i + vec2(1.0, 0.0)), f.x),",
+                  "             mix(scuSnowHash(i + vec2(0.0, 1.0)), scuSnowHash(i + vec2(1.0, 1.0)), f.x), f.y);",
+                  "}"
+                ].join("\n")
+              )
+              .replace(
+                "#include <color_fragment>",
+                [
+                  "#include <color_fragment>",
+                  "float scuSnowMask = 0.0;",
+                  "if (uSnowCover > 0.002) {",
+                  "  float scuUp = smoothstep(0.42, 0.86, normalize(vSnowWorldNormal).y);",
+                  "  float scuN1 = scuSnowNoise(vSnowWorldPos.xz * 0.055);",
+                  "  float scuN2 = scuSnowNoise(vSnowWorldPos.xz * 0.19 + vec2(13.7, -7.3));",
+                  "  float scuDrift = clamp(0.62 + 0.34 * scuN1 + 0.22 * scuN2, 0.0, 1.15);",
+                  "  scuSnowMask = clamp(uSnowCover * scuUp * scuDrift, 0.0, 0.94);",
+                  "  float scuSparkle = smoothstep(0.88, 0.99, scuSnowNoise(vSnowWorldPos.xz * 1.45 + vec2(uSnowTime * 0.18, -uSnowTime * 0.12))) * 0.06 * scuSnowMask;",
+                  "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.94, 0.98) + vec3(scuSparkle), scuSnowMask);",
+                  "}"
+                ].join("\n")
+              )
+              .replace(
+                "#include <roughnessmap_fragment>",
+                "#include <roughnessmap_fragment>\nif (scuSnowMask > 0.002) { roughnessFactor = mix(roughnessFactor, 0.86, scuSnowMask); }"
+              )
+              .replace(
+                "#include <metalnessmap_fragment>",
+                "#include <metalnessmap_fragment>\nif (scuSnowMask > 0.002) { metalnessFactor = mix(metalnessFactor, 0.02, scuSnowMask); }"
+              );
+          };
+          mat.customProgramCacheKey = () => "scu_phys_snow_v1";
+          mat.needsUpdate = true;
+        }
+      });
+    }
+    return patched.size;
+  }
 
   function computeSolarPos(declDeg, hourAngleDeg, radius) {
     const dec = declDeg * DEG;
@@ -400,7 +581,10 @@ window.SCU_LIGHTING = (function () {
     targetExposure: PRESETS.day.exposure,
     targetFogDensity: PRESETS.day.fogDensity,
     targetParticleEmissive: 0.0,
-    targetParticleScale: [0.42, 0.42, 0.42]
+    targetParticleScale: [0.42, 0.42, 0.42],
+    pRestTimer: null,
+    pVel: null,
+    patchedSnowCount: 0
   };
 
   function makeSnowGroundTex() {
@@ -690,6 +874,29 @@ window.SCU_LIGHTING = (function () {
       state.infra && state.infra.sportsGroup
     ]);
 
+    // Build spatial surface height grid for realistic particle landing & resting
+    buildSurfaceHeightGrid();
+    const pt = state.infra && state.infra.seasonalAssets && state.infra.seasonalAssets.particles3D;
+    if (pt && pt.count) {
+      state.pRestTimer = new Float32Array(pt.count);
+      state.pVel = new Float32Array(pt.count * 3);
+    }
+
+    // Inject global world-space upward-normal physical snow shader onto opaque campus materials
+    const skipSnow = new Set();
+    const wm = state.infra && state.infra.waterMaterials;
+    if (wm) {
+      [wm.lakeMat, wm.riverMat, wm.canalMat, wm.poolMat].forEach(m => { if (m) skipSnow.add(m); });
+    }
+    state.patchedSnowCount = injectPhysicalSnowShader([
+      state.heroesGroup,
+      state.osmBuildingsGroup,
+      state.infra && state.infra.groundGroup,
+      state.infra && state.infra.hillsGroup,
+      state.infra && state.infra.roadsGroup,
+      state.infra && state.infra.sportsGroup
+    ], skipSnow);
+
     recomputeTargets(true);
     return api;
   }
@@ -881,6 +1088,10 @@ window.SCU_LIGHTING = (function () {
     return state.currentSeason;
   }
 
+  function getSnowCover() {
+    return snowUniforms.uSnowCover.value;
+  }
+
   function lerpVal(a, b, t) {
     return a + (b - a) * t;
   }
@@ -964,7 +1175,8 @@ window.SCU_LIGHTING = (function () {
       syncWater(wm.poolMat, targets.poolColor, p.water.pool);
     }
 
-    // Physical rooftop snow accumulation on OSM buildings (osmBuildingsGroup.userData.seasonalRoofMats)
+    // Let the physical upward-normal shader drive realistic snow drifts;
+    // keep seasonalRoofMats gently synchronized (only slight tint boost so zero flat double-white clipping)
     const roofMats = state.osmBuildingsGroup && state.osmBuildingsGroup.userData && state.osmBuildingsGroup.userData.seasonalRoofMats;
     if (roofMats && roofMats.length) {
       state.curSnowAmount = isSnap ? s.snowAmount : lerpVal(state.curSnowAmount, s.snowAmount, t);
@@ -972,9 +1184,9 @@ window.SCU_LIGHTING = (function () {
       for (let i = 0; i < roofMats.length; i++) {
         const rm = roofMats[i];
         if (!rm || !rm.userData || !rm.userData.baseColor) continue;
-        rm.color.copy(rm.userData.baseColor).lerp(targets.snowColor, sn * 0.88);
+        rm.color.copy(rm.userData.baseColor).lerp(targets.snowColor, sn * 0.12);
         const baseR = typeof rm.userData.baseRoughness === "number" ? rm.userData.baseRoughness : 0.82;
-        rm.roughness = lerpVal(baseR, 0.94, sn);
+        rm.roughness = lerpVal(baseR, 0.88, sn);
       }
     }
 
@@ -1070,6 +1282,16 @@ window.SCU_LIGHTING = (function () {
     const s = state.targetSeason;
 
     if (state.skyMat) state.skyMat.uniforms.uTime.value = safeElapsed;
+
+    // Physical snowfall accumulation (0 -> 0.92 over ~5.5s in winter) & smooth melt back to 0
+    snowUniforms.uSnowTime.value = safeElapsed;
+    const goalSnow = state.currentSeason === "winter" ? 0.92 : 0.0;
+    const curSnow = snowUniforms.uSnowCover.value;
+    if (curSnow < goalSnow) {
+      snowUniforms.uSnowCover.value = Math.min(goalSnow, curSnow + safeDt * 0.18);
+    } else if (curSnow > goalSnow) {
+      snowUniforms.uSnowCover.value = Math.max(goalSnow, curSnow - safeDt * 0.34);
+    }
 
     if (state.transitioning) {
       const alpha = 1.0 - Math.exp(-safeDt * 4.5);
@@ -1172,7 +1394,7 @@ window.SCU_LIGHTING = (function () {
         }
       }
 
-      // 600 3D Aerodynamic Tumbling Particles driven by shared 3D wind field (zero allocations)
+      // 600 3D Aerodynamic Tumbling Particles with Euler drag + real surface collision & landing
       const pt = sa.particles3D;
       if (pt && pt.im) {
         const p3 = s.p3d;
@@ -1180,28 +1402,85 @@ window.SCU_LIGHTING = (function () {
         const rot = pt.rot;
         const rs = pt.rotSpeed;
         const seeds = pt.seeds;
+        const rest = state.pRestTimer;
+        const vel = state.pVel;
         const sc = state.targetParticleScale;
         const count = pt.count;
         const isFireflyNight = state.currentSeason === "summer" && state.currentPreset === "night";
+        const canLand = p3.speedY < -0.5;
         for (let i = 0; i < count; i++) {
           const i3 = i * 3;
           const spd = seeds[i3];
           const ph = seeds[i3 + 1];
           const amp = seeds[i3 + 2];
           let x = pos[i3], y = pos[i3 + 1], z = pos[i3 + 2];
-          // Spatially coherent 3D gust field
-          const gustX = Math.sin(z * 0.012 + safeElapsed * 0.75 + ph) * amp * 2.8 * windAmp;
-          const gustZ = Math.cos(x * 0.011 + safeElapsed * 0.62 + ph) * amp * 2.4 * windAmp;
-          const flutterY = Math.sin(safeElapsed * 1.8 + ph) * amp * 0.65;
-          x += (p3.driftX * spd + gustX) * safeDt;
-          y += (p3.speedY * spd + flutterY) * safeDt;
-          z += (p3.driftZ * spd + gustZ) * safeDt;
-          if (y < 1.5) y = 86.0;
-          else if (y > 88.0) y = 2.0;
+
+          if (rest && rest[i] > 0) {
+            // Resting flat on rooftop, bridge deck, hill, or ground (fades down in final 0.45s)
+            rest[i] -= safeDt;
+            const rt = rest[i];
+            if (rt <= 0) {
+              x = -820 + ((i * 73.1 + safeElapsed * 19.3) % 1440);
+              z = -500 + ((i * 97.7 + safeElapsed * 13.7) % 920);
+              y = 74.0 + (i % 18);
+              pos[i3] = x; pos[i3 + 1] = y; pos[i3 + 2] = z;
+              if (vel) { vel[i3] = 0; vel[i3 + 1] = 0; vel[i3 + 2] = 0; }
+              instDummy.position.set(x, y, z);
+              instDummy.rotation.set(rot[i3], rot[i3 + 1], rot[i3 + 2]);
+              instDummy.scale.set(sc[0], sc[1], sc[2]);
+            } else {
+              const fade = rt < 0.45 ? Math.max(0.01, rt / 0.45) : 1.0;
+              instDummy.position.set(x, y, z);
+              instDummy.rotation.set(0, rot[i3 + 1], 0);
+              instDummy.scale.set(sc[0] * fade, sc[1] * fade, sc[2] * fade);
+            }
+            instDummy.updateMatrix();
+            pt.im.setMatrixAt(i, instDummy.matrix);
+            continue;
+          }
+
+          // Spatially coherent 3D wind gust field + Euler velocity damping
+          const gustX = p3.driftX * spd + Math.sin(z * 0.012 + safeElapsed * 0.75 + ph) * amp * 2.8 * windAmp;
+          const gustZ = p3.driftZ * spd + Math.cos(x * 0.011 + safeElapsed * 0.62 + ph) * amp * 2.4 * windAmp;
+          const termY = p3.speedY * spd + Math.sin(safeElapsed * 1.8 + ph) * amp * 0.65;
+          if (vel) {
+            const drag = Math.min(1.0, safeDt * 2.6);
+            vel[i3] += (gustX - vel[i3]) * drag;
+            vel[i3 + 1] += (termY - vel[i3 + 1]) * drag;
+            vel[i3 + 2] += (gustZ - vel[i3 + 2]) * drag;
+            x += vel[i3] * safeDt;
+            y += vel[i3 + 1] * safeDt;
+            z += vel[i3 + 2] * safeDt;
+          } else {
+            x += gustX * safeDt;
+            y += termY * safeDt;
+            z += gustZ * safeDt;
+          }
+
           if (x < -820) x += 1440;
           else if (x > 620) x -= 1440;
           if (z < -500) z += 920;
           else if (z > 420) z -= 920;
+
+          if (canLand && rest) {
+            const surfY = sampleSurfaceHeight(x, z);
+            if (y <= surfY + 0.14) {
+              y = surfY + 0.14;
+              rest[i] = 1.5 + Math.min(1.5, spd * 1.1);
+              rot[i3] = 0; rot[i3 + 2] = 0;
+              pos[i3] = x; pos[i3 + 1] = y; pos[i3 + 2] = z;
+              instDummy.position.set(x, y, z);
+              instDummy.rotation.set(0, rot[i3 + 1], 0);
+              instDummy.scale.set(sc[0], sc[1], sc[2]);
+              instDummy.updateMatrix();
+              pt.im.setMatrixAt(i, instDummy.matrix);
+              continue;
+            }
+          } else if (y < 1.5) {
+            y = 86.0;
+          } else if (y > 88.0) {
+            y = 2.0;
+          }
           pos[i3] = x; pos[i3 + 1] = y; pos[i3 + 2] = z;
 
           const rx = (rot[i3] += rs[i3] * p3.spinMult * safeDt);
@@ -1220,6 +1499,6 @@ window.SCU_LIGHTING = (function () {
     }
   }
 
-  const api = { init, setPreset, getPreset, setSeason, getSeason, update };
+  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, update };
   return api;
 })();
