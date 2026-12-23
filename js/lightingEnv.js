@@ -2,7 +2,7 @@
 // Rayleigh-Mie atmospheric scattering sky dome (logDepthBuf compatible),
 // 3D aerodynamic tumbling InstancedMesh particles, winter rooftop snow & crown thinning,
 // 6 real warm-gold night PointLights, and smooth orthogonal 4-season x 3-preset controller.
-// Exposes window.SCU_LIGHTING = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, requestShadowUpdate, update }.
+// Exposes window.SCU_LIGHTING = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, getSynergyStats, requestShadowUpdate, update }.
 window.SCU_LIGHTING = (function () {
   const LAT_RAD = 30.559 * Math.PI / 180;
   const DEG = Math.PI / 180;
@@ -670,7 +670,8 @@ window.SCU_LIGHTING = (function () {
     targetParticleScale: [0.42, 0.42, 0.42],
     pRestTimer: null,
     pVel: null,
-    patchedSnowCount: 0
+    patchedSnowCount: 0,
+    heroSynergy: null
   };
 
   function makeSnowGroundTex() {
@@ -777,6 +778,221 @@ window.SCU_LIGHTING = (function () {
     state.emissiveCache = general;
     state.windowEmissiveCache = winMats;
     state.lampGlobeCache = lampMats;
+  }
+
+  const _synTmpCol = new THREE.Color();
+  const SYN_MAPPED_LAWN_TINT = {
+    spring: new THREE.Color(0xf2ffe0),
+    summer: new THREE.Color(0xffffff),
+    autumn: new THREE.Color(0xf2d084),
+    winter: new THREE.Color(0xcfd9e2)
+  };
+  const SYN_MAPPED_HEDGE_TINT = {
+    spring: new THREE.Color(0xf4ffe8),
+    summer: new THREE.Color(0xffffff),
+    autumn: new THREE.Color(0xe6d69a),
+    winter: new THREE.Color(0xc6d2dc)
+  };
+
+  function bindHeroSeasonalSynergy(heroesGroup, sa, skipSnow) {
+    const syn = {
+      ginkgos: [],
+      ginkgoMats: [],
+      deciduous: [],
+      deciduousMats: [],
+      willows: [],
+      willowMats: [],
+      lawns: [],
+      lawnMats: [],
+      hedges: [],
+      hedgeMats: [],
+      flowers: [],
+      waters: [],
+      waterMats: []
+    };
+    if (!heroesGroup) return syn;
+
+    const sf = sa && sa.sharedFoliage;
+    // Share ONE centered clone per spray geometry so hero crowns stay anchored on their trunks
+    let heroBroadleafGeo = null;
+    let heroGinkgoGeo = null;
+    if (sf && sf.broadleafGeo && typeof sf.broadleafGeo.clone === "function") {
+      heroBroadleafGeo = sf.broadleafGeo.clone();
+      heroBroadleafGeo.computeBoundingBox();
+      if (heroBroadleafGeo.boundingBox) {
+        const bc = new THREE.Vector3();
+        heroBroadleafGeo.boundingBox.getCenter(bc);
+        heroBroadleafGeo.translate(0, -bc.y, 0);
+      }
+    }
+    if (sf && sf.ginkgoSprayGeo && typeof sf.ginkgoSprayGeo.clone === "function") {
+      heroGinkgoGeo = sf.ginkgoSprayGeo.clone();
+      heroGinkgoGeo.computeBoundingBox();
+      if (heroGinkgoGeo.boundingBox) {
+        const gc = new THREE.Vector3();
+        heroGinkgoGeo.boundingBox.getCenter(gc);
+        heroGinkgoGeo.translate(0, -gc.y, 0);
+      }
+    }
+
+    const ginkgoMatSet = new Set();
+    const deciduousMatSet = new Set();
+    const willowMatSet = new Set();
+    const lawnMatSet = new Set();
+    const hedgeMatSet = new Set();
+    const waterMatSet = new Set();
+
+    const getSat = (c) => {
+      if (!c) return 0;
+      const mx = Math.max(c.r, c.g, c.b);
+      const mn = Math.min(c.r, c.g, c.b);
+      return mx - mn;
+    };
+    const isGreenish = (c) => c && c.g > 0.12 && c.g > c.r * 1.08 && c.g > c.b * 1.08;
+    const isYellowGreen = (c) => c && c.r > 0.20 && c.g > 0.28 && c.b < 0.22;
+
+    heroesGroup.traverse((obj) => {
+      if (!obj || !obj.isMesh || !obj.material || Array.isArray(obj.material)) return;
+      const mat = obj.material;
+      if (!mat.isMeshStandardMaterial) return;
+      const gt = obj.geometry ? obj.geometry.type : "";
+      const raw = (obj.userData && obj.userData.info) ? String(obj.userData.info) : "";
+      const clean = raw.replace(/<br\s*\/?>/gi, " | ").replace(/<[^>]+>/g, "");
+      const subM = clean.match(/子构件:\s*([^|]+)/);
+      const sub = subM ? subM[1].trim() : "";
+      const col = mat.color;
+      const sat = getSat(col);
+      const hex = col ? col.getHex() : 0;
+
+      // 1) Mirror water canals / reflecting pools (strictly exclude pool bottoms & skylights)
+      const isWaterSub = /镜面水渠|镜面水池/.test(sub) && !/池底|池沿|驳岸|压顶|汀步桥|栏|望柱|跨桥|石堰/.test(sub);
+      if (isWaterSub && gt === "BoxGeometry" && col && col.b >= col.r * 1.25) {
+        syn.waters.push(obj);
+        if (!waterMatSet.has(mat)) {
+          waterMatSet.add(mat);
+          syn.waterMats.push(mat);
+        }
+        if (skipSnow) skipSnow.add(mat);
+        return;
+      }
+
+      // 2) Willows (bridge & baishiBridge IcosahedronGeometry crowns)
+      if (gt === "IcosahedronGeometry" && obj.isInstancedMesh && isGreenish(col)) {
+        if (heroBroadleafGeo && sf && sf.broadleafTex) {
+          obj.geometry = heroBroadleafGeo;
+          mat.map = sf.broadleafTex;
+          mat.alphaTest = 0.30;
+          mat.side = THREE.DoubleSide;
+          mat.roughness = 0.74;
+          mat.metalness = 0.02;
+          mat.needsUpdate = true;
+        }
+        syn.willows.push(obj);
+        if (!willowMatSet.has(mat)) {
+          willowMatSet.add(mat);
+          syn.willowMats.push(mat);
+        }
+        if (skipSnow) skipSnow.add(mat);
+        return;
+      }
+
+      // 3) Ginkgos & deciduous tree crowns (DodecahedronGeometry; strictly exclude stone sculptures/rocks)
+      if (gt === "DodecahedronGeometry") {
+        const isStone = /石|岩|雕塑/.test(sub) || sat < 0.14 || !obj.isInstancedMesh;
+        if (isStone) return;
+        const isGinkgo = /银杏/.test(sub) || (clean.includes("交叉学科") && /乔木/.test(sub) && isYellowGreen(col));
+        if (isGinkgo) {
+          if (heroGinkgoGeo && sf && sf.ginkgoSprayTex) {
+            obj.geometry = heroGinkgoGeo;
+            mat.map = sf.ginkgoSprayTex;
+            mat.alphaTest = 0.30;
+            mat.side = THREE.DoubleSide;
+            mat.roughness = 0.68;
+            mat.metalness = 0.02;
+            mat.needsUpdate = true;
+          }
+          if (!ginkgoMatSet.has(mat)) {
+            ginkgoMatSet.add(mat);
+            syn.ginkgoMats.push(mat);
+            injectGinkgoSprayShader({ sprayMat: mat });
+          }
+          syn.ginkgos.push(obj);
+          if (skipSnow) skipSnow.add(mat);
+        } else if (isGreenish(col)) {
+          if (heroBroadleafGeo && sf && sf.broadleafTex) {
+            obj.geometry = heroBroadleafGeo;
+            mat.map = sf.broadleafTex;
+            mat.alphaTest = 0.30;
+            mat.side = THREE.DoubleSide;
+            mat.roughness = 0.74;
+            mat.metalness = 0.02;
+            mat.needsUpdate = true;
+          }
+          syn.deciduous.push(obj);
+          if (!deciduousMatSet.has(mat)) {
+            deciduousMatSet.add(mat);
+            syn.deciduousMats.push(mat);
+          }
+          if (skipSnow) skipSnow.add(mat);
+        }
+        return;
+      }
+
+      // 4) Seasonal flowers (strictly exclude planters, curbs, and coral-red canteen annex!)
+      const isEastFlower = /时令红花带/.test(sub) && !/花箱/.test(sub);
+      const isSouthFlower = /红色花卉镶边带/.test(sub) && !/挡边/.test(sub);
+      const isPlazaFlower = clean.includes("青春广场") && obj.isInstancedMesh && gt === "BoxGeometry" && hex === 0xb32d29;
+      const isArtFlower = clean.includes("艺术学院") && gt === "CylinderGeometry" && (hex === 0x9c2e2c || hex === 0xd4b634);
+      if (isEastFlower || isSouthFlower || isPlazaFlower || isArtFlower) {
+        syn.flowers.push(obj);
+        return;
+      }
+
+      // 5) Hedges / shrubs / trailing vines (strictly exclude stone walls/curbs/roofs)
+      const isRockOrWall = /石|岩|墙体|女儿墙|压顶|挡边|花箱|台阶|门|柱|梁|檐|屋面|雕塑|路缘/.test(sub);
+      const isHedgeSub = (/修剪绿篱|背景绿篱|修剪绿植灌木|修剪常绿灌木|低矮灌木绿化带|灌木绿篱|垂直垂落绿藤/.test(sub) && !/挡边|花箱|压顶/.test(sub));
+      const isCompSphereHedge = clean.includes("综合楼") && gt === "SphereGeometry" && hex === 0x386927;
+      const isPlazaPlanterShrub = clean.includes("青春广场") && obj.isInstancedMesh && gt === "BoxGeometry" && hex === 0x455c2b;
+      if (isHedgeSub || isCompSphereHedge || isPlazaPlanterShrub) {
+        syn.hedges.push(obj);
+        if (!hedgeMatSet.has(mat)) {
+          hedgeMatSet.add(mat);
+          syn.hedgeMats.push({ mat, hasMap: !!mat.map, baseColor: mat.color.clone() });
+        }
+        return;
+      }
+
+      // 6) Lawns / eco green roofs / planted tree-pit grass / ecological islands
+      const isLawnSub = (
+        /草坪|草地|长条绿带|滨水绿化带|景观绿岛|生态绿洲|浅滩绿岛|生态岛|种植土|草皮树池|绿植屋面/.test(sub)
+        && !isRockOrWall
+      ) || (/草坪屋面|绿植屋面|屋面草坪/.test(sub) && !/石材步道|台阶|收边|压顶|挡条|女儿墙|檐口/.test(sub));
+      if (isLawnSub && (isGreenish(col) || (mat.map && !mat.transparent))) {
+        syn.lawns.push(obj);
+        if (!lawnMatSet.has(mat)) {
+          lawnMatSet.add(mat);
+          syn.lawnMats.push({ mat, hasMap: !!mat.map, baseColor: mat.color.clone() });
+        }
+      }
+    });
+
+    return syn;
+  }
+
+  function getSynergyStats() {
+    const syn = state.heroSynergy;
+    if (!syn) {
+      return { ginkgos: 0, deciduous: 0, willows: 0, lawns: 0, hedges: 0, flowers: 0, waters: 0 };
+    }
+    return {
+      ginkgos: syn.ginkgos.length,
+      deciduous: syn.deciduous.length,
+      willows: syn.willows.length,
+      lawns: syn.lawns.length,
+      hedges: syn.hedges.length,
+      flowers: syn.flowers.length,
+      waters: syn.waters.length
+    };
   }
 
   function init(ctx) {
@@ -994,6 +1210,12 @@ window.SCU_LIGHTING = (function () {
       if (gkRef.shedMat) skipSnow.add(gkRef.shedMat);
       if (gkRef.fallenMat) skipSnow.add(gkRef.fallenMat);
     }
+    // Round 15: Bind all 10 LOD3 hero modules into unified seasonal foliage, flowers & water synergy
+    state.heroSynergy = bindHeroSeasonalSynergy(
+      state.heroesGroup,
+      state.infra && state.infra.seasonalAssets,
+      skipSnow
+    );
     state.patchedSnowCount = injectPhysicalSnowShader([
       state.heroesGroup,
       state.osmBuildingsGroup,
@@ -1015,6 +1237,12 @@ window.SCU_LIGHTING = (function () {
     [wm.lakeMat, wm.riverMat, wm.canalMat].forEach(mat => {
       if (mat && mat.envMap !== env) mat.envMap = env;
     });
+    if (state.heroSynergy && state.heroSynergy.waterMats) {
+      const hwm = state.heroSynergy.waterMats;
+      for (let i = 0; i < hwm.length; i++) {
+        if (hwm[i] && hwm[i].envMap !== env) hwm[i].envMap = env;
+      }
+    }
   }
 
   function updateLotusPadScales(lotus, scale) {
@@ -1163,6 +1391,12 @@ window.SCU_LIGHTING = (function () {
         sa.flowerImList[i].visible = !!s.flowersVisible;
       }
     }
+    if (state.heroSynergy && state.heroSynergy.flowers) {
+      const hf = state.heroSynergy.flowers;
+      for (let i = 0; i < hf.length; i++) {
+        hf[i].visible = !!s.flowersVisible;
+      }
+    }
 
     applyWaterEnvMap(state.currentPreset);
     if (state.sun) {
@@ -1292,6 +1526,59 @@ window.SCU_LIGHTING = (function () {
       syncWater(wm.canalMat, targets.canalColor, p.water.canal);
       syncWater(wm.rimMat, targets.rimColor, p.water.rim);
       syncWater(wm.poolMat, targets.poolColor, p.water.pool);
+    }
+    if (state.heroSynergy) {
+      const syn = state.heroSynergy;
+      // Hero mirror canals & reflecting pools
+      for (let i = 0; i < syn.waterMats.length; i++) {
+        const wmat = syn.waterMats[i];
+        wmat.color.lerp(targets.canalColor, t);
+        if (typeof p.water.canal.roughness === "number") {
+          const goalR = Math.max(0.08, Math.min(0.65, p.water.canal.roughness + s.waterRoughShift));
+          wmat.roughness = isSnap ? goalR : lerpVal(wmat.roughness, goalR, t);
+        }
+        if (typeof p.water.canal.envMapIntensity === "number") {
+          wmat.envMapIntensity = isSnap ? p.water.canal.envMapIntensity : lerpVal(wmat.envMapIntensity, p.water.canal.envMapIntensity, t);
+        }
+      }
+      // Hero ginkgos (eastGate & interdisciplinary)
+      for (let i = 0; i < syn.ginkgoMats.length; i++) {
+        syn.ginkgoMats[i].color.lerp(targets.ginkgoSprayColor, t);
+      }
+      const showHeroGinkgo = s.ginkgoSprayScale > 0.2;
+      for (let i = 0; i < syn.ginkgos.length; i++) {
+        syn.ginkgos[i].visible = showHeroGinkgo;
+      }
+      // Hero deciduous trees (teaching1, artCollege, comprehensive, plaza, bridge)
+      for (let i = 0; i < syn.deciduousMats.length; i++) {
+        syn.deciduousMats[i].color.lerp(targets.leafTargets[1], t);
+      }
+      // Hero willows (bridge & baishiBridge)
+      for (let i = 0; i < syn.willowMats.length; i++) {
+        syn.willowMats[i].color.lerp(targets.willowColor, t);
+      }
+      // Hero lawns (preserve textured greenRoof natural brightness with balanced seasonal multiply tint)
+      const mappedLawnGoal = SYN_MAPPED_LAWN_TINT[state.currentSeason] || SYN_MAPPED_LAWN_TINT.summer;
+      for (let i = 0; i < syn.lawnMats.length; i++) {
+        const lm = syn.lawnMats[i];
+        if (lm.hasMap) {
+          _synTmpCol.copy(lm.baseColor).multiply(mappedLawnGoal);
+          lm.mat.color.lerp(_synTmpCol, t);
+        } else {
+          lm.mat.color.lerp(targets.parkColor, t);
+        }
+      }
+      // Hero hedges & vines (same balanced tint for textured southGate evergreen hedge)
+      const mappedHedgeGoal = SYN_MAPPED_HEDGE_TINT[state.currentSeason] || SYN_MAPPED_HEDGE_TINT.summer;
+      for (let i = 0; i < syn.hedgeMats.length; i++) {
+        const hm = syn.hedgeMats[i];
+        if (hm.hasMap) {
+          _synTmpCol.copy(hm.baseColor).multiply(mappedHedgeGoal);
+          hm.mat.color.lerp(_synTmpCol, t);
+        } else {
+          hm.mat.color.lerp(targets.shrubGreen, t);
+        }
+      }
     }
 
     // Let the physical upward-normal shader drive realistic snow drifts;
@@ -1739,6 +2026,6 @@ window.SCU_LIGHTING = (function () {
     }
   }
 
-  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, requestShadowUpdate, update };
+  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, getSynergyStats, requestShadowUpdate, update };
   return api;
 })();

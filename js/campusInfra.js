@@ -1556,8 +1556,10 @@ function buildCampusInfra() {
   ginkgoBranchIm.instanceMatrix.needsUpdate = true;
   treesGroup.add(ginkgoBranchIm);
 
+  const ginkgoSprayTex = makeGinkgoSprayTex();
+  const ginkgoSprayGeo = makeGinkgoSprayGeo();
   const ginkgoSprayMat = new THREE.MeshStandardMaterial({
-    map: makeGinkgoSprayTex(),
+    map: ginkgoSprayTex,
     color: 0x5da246,
     alphaTest: 0.30,
     side: THREE.DoubleSide,
@@ -1565,7 +1567,7 @@ function buildCampusInfra() {
     metalness: 0.02
   });
   const ginkgoSprayIm = new THREE.InstancedMesh(
-    makeGinkgoSprayGeo(), ginkgoSprayMat, Math.max(1, sprayItems.length)
+    ginkgoSprayGeo, ginkgoSprayMat, Math.max(1, sprayItems.length)
   );
   ginkgoSprayIm.castShadow = true;
   ginkgoSprayIm.receiveShadow = true;
@@ -3083,6 +3085,12 @@ function buildCampusInfra() {
       fallenIm: fallenGinkgoIm,
       fallenMat,
       trees: ginkgoTrees
+    },
+    sharedFoliage: {
+      broadleafGeo: broadleafSprayGeo,
+      broadleafTex: broadleafSprayTex,
+      ginkgoSprayGeo,
+      ginkgoSprayTex
     },
     particles3D: {
       im: particleIm,
