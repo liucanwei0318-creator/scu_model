@@ -1809,6 +1809,12 @@ window.SCU_LIGHTING = (function () {
     const sa = state.infra && state.infra.seasonalAssets;
     if (sa) {
       if (sa.groundMat) sa.groundMat.color.lerp(targets.groundColor, t);
+      if (sa.outerUrbanMat) {
+        const urbanTarget = state.currentSeason === "winter" ? 0xc2c8ce : (state.currentPreset === "night" ? 0x62666c : 0xaab0ad);
+        if (!state._urbanTargetCol) state._urbanTargetCol = new THREE.Color();
+        state._urbanTargetCol.setHex(urbanTarget);
+        sa.outerUrbanMat.color.lerp(state._urbanTargetCol, t);
+      }
       if (sa.parkMat) sa.parkMat.color.lerp(targets.parkColor, t);
       if (sa.hillMat) sa.hillMat.color.lerp(targets.hillTint, t);
       if (sa.leafMats) {

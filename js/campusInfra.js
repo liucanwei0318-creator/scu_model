@@ -37,9 +37,45 @@ function buildCampusInfra() {
   }
 
   // ---------------------------------------------------------------------------
-  // 1. Campus Datum Ground Plane (Y = 0.0, subtly textured grass/urban campus base)
+  // 1. Exact SCU Jiang'an Campus Red-Line Boundary & Clipped Grass vs Urban Context (Plan B)
   // ---------------------------------------------------------------------------
-  const grassPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("campus_grass", 58, 50) : null;
+  const CAMPUS_BOUNDARY_POLY = [
+    [-950, 622],   // SW corner (inside 川大路二段 / 长城路一段)
+    [-745, 588],
+    [-525, 522],
+    [-304, 480],
+    [-35,  398],
+    [183,  344],
+    [391,  276],
+    [570,  146],
+    [735,  5],
+    [905, -125],   // SE/E corner (inside 川大路二段 / 黄河中路一段)
+    [790, -280],
+    [706, -388],
+    [630, -482],
+    [552, -578],
+    [468, -672],
+    [360, -725],   // NE notch keeping 东园5栋 inside
+    [180, -715],
+    [-80, -675],
+    [-290, -650],
+    [-515, -660],
+    [-760, -655],
+    [-960, -615],  // NW corner
+    [-1050, -340], // W edge keeping 纳米医学技术实验楼 & 21舍 inside
+    [-1048, -100],
+    [-1038, 80],
+    [-1015, 290],
+    [-985, 480]
+  ];
+  const isInsideCampus = (wx, wz) => ptInPoly2D(wx, wz, CAMPUS_BOUNDARY_POLY);
+  window.SCU_CAMPUS_BOUNDARY = {
+    poly: CAMPUS_BOUNDARY_POLY,
+    isInside: isInsideCampus
+  };
+
+  // On-campus PBR lush grass strictly clipped to real campus red-line polygon (Y = 0.0)
+  const grassPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("campus_grass", 1, 1) : null;
   const groundMat = new THREE.MeshStandardMaterial(grassPBR ? {
     map: grassPBR.map,
     normalMap: grassPBR.normalMap,
@@ -52,23 +88,69 @@ function buildCampusInfra() {
     metalness: 0.0,
     envMapIntensity: 0.85
   } : { color: 0x5c724c, roughness: 0.94, metalness: 0.0 });
-  const groundMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(3400, 2900),
-    groundMat
-  );
+  const groundGeo = new THREE.ShapeGeometry(ptsToShape(CAMPUS_BOUNDARY_POLY, []));
+  {
+    const gPos = groundGeo.attributes.position;
+    const gUv = groundGeo.attributes.uv;
+    for (let i = 0; i < gPos.count; i++) {
+      gUv.setXY(i, gPos.getX(i) / 58, gPos.getY(i) / 58);
+    }
+    gUv.needsUpdate = true;
+    groundGeo.setAttribute("uv2", new THREE.BufferAttribute(gUv.array.slice(), 2));
+  }
+  const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.rotation.x = -Math.PI / 2;
-  groundMesh.position.set(-120, 0.0, -100);
+  groundMesh.position.y = 0.0;
   groundMesh.receiveShadow = true;
-  groundMesh.userData = { info: U.makeInfo("江安校区基准地坪", "真实 WGS-84 投影基准面 (Y = 0m = 480m ASL)，所有建筑与道路严丝合缝。", 0, 0, 0) };
+  groundMesh.name = "Campus_RedLine_Grass";
+  groundMesh.userData = { info: U.makeInfo("江安校区红线地坪", "沿川大路二段、黄河中路一段、大件路文星段、长城路一段精准裁剪的校园基准面 (Y = 0m = 480m ASL)。", 0, 0, 0) };
   groundGroup.add(groundMesh);
 
-  // Subtle exterior context apron (urban beige-gray outside campus ring)
+  // Off-campus muted low-saturation urban ground plane (Plan B: subtle urban gray-beige + city grid)
+  function makeOuterUrbanTex() {
+    const sz = 512;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#919391";
+    ctx.fillRect(0, 0, sz, sz);
+    let s = 31337;
+    const ur = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let i = 0; i < 420; i++) {
+      const gx = ur() * sz, gy = ur() * sz, rw = 10 + ur() * 32, rh = 10 + ur() * 32;
+      ctx.fillStyle = ur() > 0.5 ? "rgba(164,166,162,0.16)" : "rgba(116,118,116,0.14)";
+      ctx.fillRect(gx, gy, rw, rh);
+    }
+    ctx.strokeStyle = "rgba(96,100,104,0.16)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= sz; i += 128) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, sz); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(sz, i); ctx.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(32, 32);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+  const outerUrbanMat = new THREE.MeshStandardMaterial({
+    map: makeOuterUrbanTex(),
+    color: 0xaab0ad,
+    roughness: 0.95,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1
+  });
   const outerApron = new THREE.Mesh(
     new THREE.PlaneGeometry(7600, 7600),
-    new THREE.MeshStandardMaterial({ color: 0x72767a, roughness: 0.96 })
+    outerUrbanMat
   );
   outerApron.rotation.x = -Math.PI / 2;
-  outerApron.position.set(-120, -2.0, -100);
+  outerApron.position.set(-120, -0.08, -100);
+  outerApron.receiveShadow = true;
+  outerApron.name = "OffCampus_Urban_Base";
   groundGroup.add(outerApron);
 
   // ---------------------------------------------------------------------------
@@ -621,6 +703,10 @@ function buildCampusInfra() {
     path: makeWalkMat(0xc0baae),
     cycleway: makeWalkMat(0x9c7b70)
   };
+  // Distinct muted light gray-beige municipal road style for off-campus streets (Plan B)
+  const offCampusRoadMat = new THREE.MeshStandardMaterial({
+    color: 0x9fa19e, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
+  });
   const roadCurbMat = new THREE.MeshStandardMaterial(concPBR ? {
     map: concPBR.map, normalMap: concPBR.normalMap, normalScale: new THREE.Vector2(0.65, 0.65),
     roughnessMap: concPBR.roughnessMap, color: 0x9b968e, roughness: 1.0, metalness: 0.03
@@ -665,7 +751,9 @@ function buildCampusInfra() {
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, r.bridge ? bridgeMat : (roadMats[r.cls] || roadMats.residential));
+    const midPt = pts[Math.floor(pts.length / 2)];
+    const isOffCampusRoad = !r.bridge && !isInsideCampus(midPt[0], midPt[1]);
+    const m = new THREE.Mesh(geo, r.bridge ? bridgeMat : (isOffCampusRoad ? offCampusRoadMat : (roadMats[r.cls] || roadMats.residential)));
     m.receiveShadow = true;
     if (r.name) {
       const mid = pts[Math.floor(pts.length / 2)];
@@ -1117,6 +1205,7 @@ function buildCampusInfra() {
   });
   function isTreeSpotClear(wx, wz, minSpacing, skipRoadCheck) {
     if (trunks.length >= MAX_TOTAL_TREES) return false;
+    if (!isInsideCampus(wx, wz)) return false;
     if (inAnyWater(wx, wz) || hitBuildingOrPlaza(wx, wz)) return false;
     if (!skipRoadCheck && hitSportsOrRoad(wx, wz)) return false;
     const cx = Math.floor(wx / TREE_CELL), cz = Math.floor(wz / TREE_CELL);
@@ -2368,6 +2457,7 @@ function buildCampusInfra() {
   const usedLampBuckets = new Map();
   function canPlaceLamp(lx, lz, minDist) {
     if (lx < -1060 || lx > 820 || lz < -740 || lz > 620) return false;
+    if (!isInsideCampus(lx, lz)) return false;
     if (inAnyWater(lx, lz)) return false;
     for (let i = 0; i < bBoxes.length; i++) {
       const bb = bBoxes[i];
@@ -2669,6 +2759,206 @@ function buildCampusInfra() {
   });
   lightPoolIm.instanceMatrix.needsUpdate = true;
   roadsGroup.add(lightPoolIm);
+
+  // ---------------------------------------------------------------------------
+  // 8b. SCU Perimeter Wall (Red-Brick Pillars + Dark Wrought-Iron Fence, 3 Draw Calls)
+  // ---------------------------------------------------------------------------
+  const gateOpenings = [
+    [601.3, -443.1, 38],  // East Gate
+    [88.5, 355.0, 36],    // South Gate (real)
+    [214.0, 294.0, 28],   // South Gate plaza gap
+    [-967, 644, 32],      // SW Gate / Wenxing corner
+    [-925, 385, 24]       // i创街 west exit
+  ];
+  const wallPlinths = [];
+  const wallPillars = [];
+  const wallFences = [];
+  function isWallGap(mx, mz) {
+    if (inAnyWater(mx, mz)) return true;
+    for (let i = 0; i < gateOpenings.length; i++) {
+      const g = gateOpenings[i];
+      if (Math.hypot(mx - g[0], mz - g[1]) < g[2]) return true;
+    }
+    return false;
+  }
+  for (let i = 0; i < CAMPUS_BOUNDARY_POLY.length; i++) {
+    const a = CAMPUS_BOUNDARY_POLY[i];
+    const b = CAMPUS_BOUNDARY_POLY[(i + 1) % CAMPUS_BOUNDARY_POLY.length];
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz);
+    if (len < 2) continue;
+    const yaw = Math.atan2(-dz, dx);
+    const step = 12.0;
+    const nSegs = Math.max(1, Math.round(len / step));
+    for (let s = 0; s < nSegs; s++) {
+      const t0 = s / nSegs, t1 = (s + 1) / nSegs;
+      const x0 = a[0] + dx * t0, z0 = a[1] + dz * t0;
+      const x1 = a[0] + dx * t1, z1 = a[1] + dz * t1;
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+      const sl = Math.hypot(x1 - x0, z1 - z0);
+      if (isWallGap(mx, mz)) continue;
+      wallPlinths.push({ x: mx, z: mz, len: sl + 0.1, yaw });
+      wallFences.push({ x: mx, z: mz, len: sl, yaw });
+      if (!isWallGap(x0, z0)) wallPillars.push({ x: x0, z: z0, yaw });
+    }
+  }
+  if (wallPlinths.length) {
+    const wPlinthMat = new THREE.MeshStandardMaterial({ color: 0x7c7974, roughness: 0.88, metalness: 0.04 });
+    const wPillarMat = new THREE.MeshStandardMaterial({ color: 0x863a2e, roughness: 0.82, metalness: 0.04 });
+    const wFenceMat = new THREE.MeshStandardMaterial({ color: 0x2c3238, roughness: 0.52, metalness: 0.65 });
+    const wPlinthIm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.72, 0.48), wPlinthMat, wallPlinths.length);
+    const wPillarIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 2.75, 0.84), wPillarMat, Math.max(1, wallPillars.length));
+    const wFenceIm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1.80, 0.14), wFenceMat, wallFences.length);
+    wPlinthIm.castShadow = true; wPlinthIm.receiveShadow = true;
+    wPillarIm.castShadow = true; wPillarIm.receiveShadow = true;
+    wFenceIm.castShadow = true; wFenceIm.receiveShadow = true;
+    wPlinthIm.name = "SCU_Wall_Plinth";
+    wPillarIm.name = "SCU_Wall_BrickPillars";
+    wFenceIm.name = "SCU_Wall_IronFence";
+    wallPlinths.forEach((w, i) => {
+      dummy.position.set(w.x, 0.34, w.z);
+      dummy.rotation.set(0, w.yaw, 0);
+      dummy.scale.set(w.len, 1, 1);
+      dummy.updateMatrix();
+      wPlinthIm.setMatrixAt(i, dummy.matrix);
+    });
+    wallFences.forEach((w, i) => {
+      dummy.position.set(w.x, 1.56, w.z);
+      dummy.rotation.set(0, w.yaw, 0);
+      dummy.scale.set(w.len, 1, 1);
+      dummy.updateMatrix();
+      wFenceIm.setMatrixAt(i, dummy.matrix);
+    });
+    wallPillars.forEach((w, i) => {
+      dummy.position.set(w.x, 1.35, w.z);
+      dummy.rotation.set(0, w.yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      wPillarIm.setMatrixAt(i, dummy.matrix);
+    });
+    wPlinthIm.instanceMatrix.needsUpdate = true;
+    wPillarIm.instanceMatrix.needsUpdate = true;
+    wFenceIm.instanceMatrix.needsUpdate = true;
+    roadsGroup.add(wPlinthIm, wPillarIm, wFenceIm);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8c. Real Surrounding Urban Districts (Plan B: Low-Saturation Matte Context Blocks, 2 Draw Calls)
+  //     Mapped to 川大江安花园, 南门商业, 金色校园广场/文星镇, 花红小区, 泰新路航空港, 大件路园区
+  // ---------------------------------------------------------------------------
+  function makeMutedUrbanTex(baseHex, winHex, cols, rows) {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    const cw = 256 / cols, rh = 256 / rows;
+    ctx.fillStyle = winHex;
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        ctx.fillRect(col * cw + cw * 0.20, r * rh + rh * 0.28, cw * 0.60, rh * 0.44);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const offResBlocks = [];
+  const offComBlocks = [];
+  function distToPolyEdge(px, pz) {
+    let best = 1e9;
+    for (let i = 0; i < CAMPUS_BOUNDARY_POLY.length; i++) {
+      const a = CAMPUS_BOUNDARY_POLY[i];
+      const b = CAMPUS_BOUNDARY_POLY[(i + 1) % CAMPUS_BOUNDARY_POLY.length];
+      best = Math.min(best, segDist2D(px, pz, a[0], a[1], b[0], b[1]));
+    }
+    return best;
+  }
+  function isOffCampusSpotClear(cx, cz, hw, hd) {
+    if (isInsideCampus(cx, cz)) return false;
+    if (distToPolyEdge(cx, cz) < Math.max(hw, hd) + 22) return false;
+    if (inAnyWater(cx, cz)) return false;
+    for (let i = 0; i < bBoxes.length; i++) {
+      const bb = bBoxes[i];
+      if (cx + hw + 6 > bb[0] && cx - hw - 6 < bb[1] && cz + hd + 6 > bb[2] && cz - hd - 6 < bb[3]) return false;
+    }
+    for (let i = 0; i < treeRoads.length; i++) {
+      const rd = treeRoads[i];
+      const pad = Math.max(hw, hd) + 5;
+      if (cx + pad < rd.minX || cx - pad > rd.maxX || cz + pad < rd.minZ || cz - pad > rd.maxZ) continue;
+      for (let j = 0; j < rd.pts.length - 1; j++) {
+        const a = rd.pts[j], b = rd.pts[j + 1];
+        if (segDist2D(cx, cz, a[0], a[1], b[0], b[1]) < rd.margin + Math.min(hw, hd) * 0.72) return false;
+      }
+    }
+    return true;
+  }
+  function addDistrictGrid(x0, x1, z0, z1, stepX, stepZ, minH, maxH, minW, maxW, isComm, yawDeg) {
+    const yaw = THREE.MathUtils.degToRad(yawDeg || 0);
+    for (let gx = x0; gx <= x1; gx += stepX) {
+      for (let gz = z0; gz <= z1; gz += stepZ) {
+        const cx = gx + (rand() - 0.5) * stepX * 0.24;
+        const cz = gz + (rand() - 0.5) * stepZ * 0.24;
+        const w = minW + rand() * (maxW - minW);
+        const d = (isComm ? 18 : 14) + rand() * (isComm ? 14 : 10);
+        const h = minH + rand() * (maxH - minH);
+        if (!isOffCampusSpotClear(cx, cz, w * 0.5, d * 0.5)) continue;
+        (isComm ? offComBlocks : offResBlocks).push({ x: cx, z: cz, w, d, h, yaw: yaw + (rand() - 0.5) * 0.08 });
+      }
+    }
+  }
+  // Real surrounding neighborhoods mapped around SCU Jiang'an
+  addDistrictGrid(-480, 420, 440, 820, 74, 62, 18, 34, 34, 52, false, 16);   // South: 川大江安花园
+  addDistrictGrid(-280, 320, 390, 560, 68, 48, 8, 14, 28, 44, true, 16);     // South: 川大路二段商业裙楼
+  addDistrictGrid(440, 960, 120, 760, 78, 66, 18, 32, 34, 52, false, -14);   // SE: 花红小区 / 羊双路
+  addDistrictGrid(-1180, -560, 640, 920, 66, 54, 8, 15, 28, 42, true, 14);   // SW: 金色校园广场 / 文星镇商业街
+  addDistrictGrid(-1280, -640, 760, 980, 78, 64, 20, 38, 34, 48, false, 14); // SW: 文星花园公寓群
+  addDistrictGrid(-1420, -1100, -480, 600, 72, 68, 15, 26, 26, 40, false, 10); // West: 长城路一段公寓带
+  addDistrictGrid(560, 1080, -820, -80, 82, 74, 22, 44, 32, 52, false, -52); // NE: 黄河中路一段 / 泰新路航空港
+  addDistrictGrid(-1060, 260, -960, -730, 86, 68, 10, 18, 36, 58, true, 8);  // NW/N: 大件路文星段园区
+
+  const offResMat = new THREE.MeshStandardMaterial({
+    map: makeMutedUrbanTex("#b4b5b0", "rgba(92,98,104,0.34)", 6, 8),
+    color: 0xc2c4c0, roughness: 0.90, metalness: 0.02
+  });
+
+  const offComMat = new THREE.MeshStandardMaterial({
+    map: makeMutedUrbanTex("#a9a69f", "rgba(84,88,94,0.38)", 8, 4),
+    color: 0xbab7b0, roughness: 0.88, metalness: 0.03
+  });
+
+  const offBlockGeo = new THREE.BoxGeometry(1, 1, 1);
+  if (offResBlocks.length) {
+    const offResIm = new THREE.InstancedMesh(offBlockGeo, offResMat, offResBlocks.length);
+    offResIm.castShadow = false;
+    offResIm.receiveShadow = true;
+    offResIm.name = "OffCampus_Urban_Residential";
+    offResBlocks.forEach((b, i) => {
+      dummy.position.set(b.x, b.h * 0.5 - 0.05, b.z);
+      dummy.rotation.set(0, b.yaw, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      offResIm.setMatrixAt(i, dummy.matrix);
+    });
+    offResIm.instanceMatrix.needsUpdate = true;
+    roadsGroup.add(offResIm);
+  }
+  if (offComBlocks.length) {
+    const offComIm = new THREE.InstancedMesh(offBlockGeo, offComMat, offComBlocks.length);
+    offComIm.castShadow = false;
+    offComIm.receiveShadow = true;
+    offComIm.name = "OffCampus_Urban_Commercial";
+    offComBlocks.forEach((b, i) => {
+      dummy.position.set(b.x, b.h * 0.5 - 0.05, b.z);
+      dummy.rotation.set(0, b.yaw, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      offComIm.setMatrixAt(i, dummy.matrix);
+    });
+    offComIm.instanceMatrix.needsUpdate = true;
+    roadsGroup.add(offComIm);
+  }
   // (e) Standing Lakeside Egrets (5 birds poised on shallow island banks)
   const standingEgrets = [];
   const legMat = new THREE.MeshStandardMaterial({ color: 0x3b3d38, roughness: 0.7 });
@@ -3411,6 +3701,13 @@ function buildCampusInfra() {
 
   const seasonalAssets = {
     groundMat,
+    outerUrbanMat,
+    offCampusCounts: {
+      residential: offResBlocks.length,
+      commercial: offComBlocks.length,
+      wallPillars: wallPillars.length,
+      wallFences: wallFences.length
+    },
     parkMat,
     hillMat,
     leafMats,

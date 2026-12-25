@@ -698,13 +698,21 @@ function buildOSMBuildings() {
     grp.plaqueTarget = bestChoice;
   }
 
+  const offCampusWallMat = new THREE.MeshStandardMaterial({
+    color: 0xb2b4b0, roughness: 0.92, metalness: 0.02
+  });
+  const offCampusRoofMat = new THREE.MeshStandardMaterial({
+    color: 0x9ea2a0, roughness: 0.94, metalness: 0.02
+  });
+
   let mountedSignCount = 0;
   let labIdx = 0;
   for (const b of D.buildings) {
     if (b.replacedByHero || REPLACED_BY_HERO_IDS.has(b.id)) continue;
     if (!b.outer || b.outer.length < 3) continue;
 
-    const dormInfo = getDormGroupInfo(b);
+    const isOffCampus = Boolean(window.SCU_CAMPUS_BOUNDARY && !window.SCU_CAMPUS_BOUNDARY.isInside(b.cx, b.cz));
+    const dormInfo = isOffCampus ? null : getDormGroupInfo(b);
     const name = dormInfo ? dormInfo.normalizedName : (b.name || "");
     const bHeight = (b.id === 12871433) ? Math.max(b.height, 21.5) : b.height;
     const isWenke = /文科/.test(name);
@@ -720,7 +728,10 @@ function buildOSMBuildings() {
     let wallMat = mats.academic;
     let roofMat = mats.roofParapet;
 
-    if (isWenke) {
+    if (isOffCampus) {
+      wallMat = offCampusWallMat;
+      roofMat = offCampusRoofMat;
+    } else if (isWenke) {
       wallMat = mats.wenke;
       roofMat = mats.wenkeRoof;
     } else if (isT1) {
@@ -872,7 +883,9 @@ function buildOSMBuildings() {
     // Dorms: EXACTLY ONE plaque per normalized dorm group (West 1–22, East 1–8), street/i创街-facing, never inner courtyard!
     let signSpec = null;
     let edge = null;
-    if (dormInfo) {
+    if (isOffCampus) {
+      // Skip campus facade plaques for off-campus context buildings
+    } else if (dormInfo) {
       const grp = dormGroups.get(dormInfo.key);
       if (grp && grp.plaqueTarget && grp.plaqueTarget.b === b) {
         edge = grp.plaqueTarget.edge;
