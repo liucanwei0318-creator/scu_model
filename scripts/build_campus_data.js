@@ -518,7 +518,7 @@ for (const entry of (LEDGER.landmarks || [])) {
 }
 if (ledgerById.youthPlaza) {
   const yp = ledgerById.youthPlaza;
-  const r = 18.5 * (yp.plazaScale || 2.95) * 0.92;
+  const r = 18.5 * (yp.plazaScale || 2.95) * 1.03;
   const ring = [];
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;

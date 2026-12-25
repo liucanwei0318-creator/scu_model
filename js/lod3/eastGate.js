@@ -247,13 +247,22 @@ function buildEastGateLOD2(gateConfig) {
   // =========================================================================
   // 2. 组件三（基底先行）：东门内外石材入口广场、外环路斜切接驳坪与门后中轴镜面水渠
   // =========================================================================
-  // 2.1 东门外侧迎宾广场 (严格按东侧外环路斜向内路缘斜切收边，零穿模无缝接驳)
-  // 东侧外环路内侧路缘线在局部坐标系内为: lz_road_inner(lx) = 20.12 + lx * 0.5731
+  const includeCanal = cfg.includeCanal !== false;
+
+  // 2.1 东门外侧迎宾广场
+  // 独立模式下按东侧外环路斜向内路缘斜切收边；全校模式下采用与中轴水渠严格正交的对称矩形礼仪广场
   const outerApronShape = new THREE.Shape();
-  outerApronShape.moveTo(-16.0, 17.5);
-  outerApronShape.lineTo(16.0, 17.5);
-  outerApronShape.lineTo(16.0, -29.2);
-  outerApronShape.lineTo(-16.0, -10.9);
+  if (includeCanal) {
+    outerApronShape.moveTo(-16.0, 17.5);
+    outerApronShape.lineTo(16.0, 17.5);
+    outerApronShape.lineTo(16.0, -29.2);
+    outerApronShape.lineTo(-16.0, -10.9);
+  } else {
+    outerApronShape.moveTo(-16.0, 16.5);
+    outerApronShape.lineTo(16.0, 16.5);
+    outerApronShape.lineTo(16.0, -16.5);
+    outerApronShape.lineTo(-16.0, -16.5);
+  }
   outerApronShape.closePath();
   const outerApronGeo = new THREE.ExtrudeGeometry(outerApronShape, { depth: elevY + 0.75, bevelEnabled: false });
   outerApronGeo.rotateX(-Math.PI / 2);
@@ -265,11 +274,10 @@ function buildEastGateLOD2(gateConfig) {
   const outerApronMesh = new THREE.Mesh(outerApronGeo, mats.plazaDarkStone);
   outerApronMesh.position.y = -0.75;
   outerApronMesh.receiveShadow = true;
-  outerApronMesh.userData = { info: `${infoBase}<br>子构件: 东门深灰褐色大尺度石材礼仪广场（与东侧外环路斜切无缝接驳）` };
+  outerApronMesh.userData = { info: `${infoBase}<br>子构件: 东门深灰褐色大尺度石材礼仪广场（${includeCanal ? '与东侧外环路斜切无缝接驳' : '与中轴水渠正交对称矩形铺装'}）` };
   group.add(outerApronMesh);
 
   // 门后中轴线两侧对称人行步道与银杏林荫大道 (z ∈ [-67.5, -17.5]) — 仅在独立模式 (includeCanal !== false) 构建
-  const includeCanal = cfg.includeCanal !== false;
   if (includeCanal) {
     addBox(-16.0, -3.6, -0.75, elevY, -67.5, -17.5, mats.plazaDarkStone, '门后中轴水渠西侧对称银杏林荫步道', 0.16);
     addBox(3.6, 16.0, -0.75, elevY, -67.5, -17.5, mats.plazaDarkStone, '门后中轴水渠东侧对称银杏林荫步道', 0.16);
@@ -278,8 +286,9 @@ function buildEastGateLOD2(gateConfig) {
 
   // 贯穿三座拱门洞口的浅灰花岗岩礼仪引导条带
   [-2.30, 2.30, -9.10, -5.30, 5.30, 9.10].forEach((gx) => {
-    const zMax = Math.min(18.5, 19.8 + gx * 0.57);
-    addBox(gx - 0.18, gx + 0.18, elevY + 0.008, elevY + 0.028, -16.5, zMax, mats.plazaLightBand, '三拱轴线浅灰花岗岩地面分格导引带', 0.25);
+    const zMin = includeCanal ? -16.5 : -16.0;
+    const zMax = includeCanal ? Math.min(18.5, 19.8 + gx * 0.57) : 16.0;
+    addBox(gx - 0.18, gx + 0.18, elevY + 0.008, elevY + 0.028, zMin, zMax, mats.plazaLightBand, '三拱轴线浅灰花岗岩地面分格导引带', 0.25);
   });
   [-12.5, -6.5, 0.0, 6.5].forEach((gz) => {
     addBox(-15.5, 15.5, elevY + 0.008, elevY + 0.028, gz - 0.18, gz + 0.18, mats.plazaLightBand, '广场横向浅灰花岗岩分格条石', 0.25);

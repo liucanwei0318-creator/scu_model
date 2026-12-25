@@ -760,7 +760,7 @@ function buildCampusInfra() {
   }
 
   // Round 7: Continuous 14m warm-stone pedestrian avenue 「i创街 / 西园商业街」 linking dorms to 青春广场
-  const iChuangPts = [[-915, 380], [-740, 310], [-610, 224], [-539.9, 171.2]];
+  const iChuangPts = [[-915, 380], [-740, 310], [-610, 224], [-580.2, 201.6]];
   const iChuangPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 28, 3) : null;
   const iChuangMat = new THREE.MeshStandardMaterial(iChuangPBR ? {
     map: iChuangPBR.map, normalMap: iChuangPBR.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
@@ -1037,7 +1037,7 @@ function buildCampusInfra() {
     });
   const LB_START = [-71.74, 81.33];
   const LB_END = [-432.32, 172.31];
-  const ICHUANG_PTS = [[-915, 380], [-740, 310], [-610, 224], [-539.9, 171.2]];
+  const ICHUANG_PTS = [[-915, 380], [-740, 310], [-610, 224], [-580.2, 201.6]];
   function nearLongBridgeCorridor(wx, wz, halfW) {
     return segDist2D(wx, wz, LB_START[0], LB_START[1], LB_END[0], LB_END[1]) < halfW;
   }
