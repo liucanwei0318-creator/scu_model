@@ -38,7 +38,7 @@ function buildLongBridgeLOD2(bridgeConfig) {
     railMetal: new THREE.MeshStandardMaterial({ color: 0xaab0b4, roughness: 0.34, metalness: 0.72 }),
     lampPole: new THREE.MeshStandardMaterial({ color: 0x9ea4a9, roughness: 0.36, metalness: 0.74 }),
     lampHead: new THREE.MeshStandardMaterial({ color: 0x353b42, roughness: 0.40, metalness: 0.74 }),
-    lampGlow: new THREE.MeshStandardMaterial({ color: 0xdcd4c4, emissive: 0xffd084, emissiveIntensity: 0.08, roughness: 0.24 }),
+    lampGlow: new THREE.MeshStandardMaterial({ color: 0xffd896, emissive: 0xff981c, emissiveIntensity: 0.08, roughness: 0.24 }),
     islandSoil: new THREE.MeshStandardMaterial({ color: 0x4b633c, roughness: 0.92 }),
     islandShore: new THREE.MeshStandardMaterial({ color: 0x5c7246, roughness: 0.94 }),
     willowLeaf: new THREE.MeshStandardMaterial({ color: 0x4d6b41, roughness: 0.86 }),

@@ -171,7 +171,7 @@ window.SCU_LIGHTING = (function () {
           if (!mat || patched.has(mat) || skipMatSet.has(mat)) continue;
           if (!mat.isMeshStandardMaterial) continue;
           const ud = mat.userData || {};
-          if (ud.__scuSnowPatched || ud.isLampGlobe || ud.isWindowEmissive) continue;
+          if (ud.__scuSnowPatched || ud.isLampGlobe || ud.isWindowEmissive || ud.isLightPool) continue;
           if (mat.transparent && typeof mat.opacity === "number" && mat.opacity < 0.85) continue;
           if (typeof THREE.BackSide !== "undefined" && mat.side === THREE.BackSide) continue;
           ud.__scuSnowPatched = true;
@@ -306,6 +306,8 @@ window.SCU_LIGHTING = (function () {
       emissiveScale: 0.35,
       windowEmissive: 0.0,
       lampEmissive: 0.06,
+      lightPoolOpacity: 0.0,
+      lightPoolEmissive: 0.0,
       dynamicLampIntensity: 0.0,
       waterLampStrength: 0.0,
       waterSunSpec: 0.72,
@@ -343,7 +345,9 @@ window.SCU_LIGHTING = (function () {
       dayFactor: 0.42,
       emissiveScale: 1.35,
       windowEmissive: 1.25,
-      lampEmissive: 2.35,
+      lampEmissive: 1.60,
+      lightPoolOpacity: 0.42,
+      lightPoolEmissive: 0.85,
       dynamicLampIntensity: 110.0,
       waterLampStrength: 0.85,
       waterSunSpec: 0.95,
@@ -381,7 +385,9 @@ window.SCU_LIGHTING = (function () {
       dayFactor: 0.04,
       emissiveScale: 1.95,
       windowEmissive: 1.65,
-      lampEmissive: 3.40,
+      lampEmissive: 2.15,
+      lightPoolOpacity: 0.68,
+      lightPoolEmissive: 1.35,
       dynamicLampIntensity: 210.0,
       waterLampStrength: 1.45,
       waterSunSpec: 0.28,
@@ -1352,12 +1358,12 @@ window.SCU_LIGHTING = (function () {
     // 8. Youth Plaza & West Canteen (calibrated centers)
     addAccent(-620, 9, 220, 0xffc680, 64, 225, 95);
     addAccent(-540, 8, 171, 0xffd094, 62, 215, 90);
-    // 9. Long Bridge (averaged centerline)
-    addAccent(-255, 9, 119, 0xffd29a, 72, 195, 85);
-    addAccent(-135, 8, 89, 0x9ebce4, 68, 185, 80);
-    // 10. Baishi Bridge
-    addAccent(-562, 9, -145, 0xd6e2f2, 58, 195, 82);
-    addAccent(-570, 8, -124, 0xffd4a0, 56, 185, 78);
+    // 9. Long Bridge (averaged centerline — warm golden-amber lamps)
+    addAccent(-255, 9, 119, 0xffb042, 72, 195, 85);
+    addAccent(-135, 8, 89, 0xffa83c, 68, 185, 80);
+    // 10. Baishi Bridge (warm golden-amber)
+    addAccent(-562, 9, -145, 0xffb858, 58, 195, 82);
+    addAccent(-570, 8, -124, 0xffb042, 56, 185, 78);
 
     for (let i = 0; i < 6; i++) {
       const pl = new THREE.PointLight(0xffc888, 0.0, 62, 2.0);
@@ -1911,6 +1917,16 @@ window.SCU_LIGHTING = (function () {
     for (let i = 0; i < lampMats.length; i++) {
       const mat = lampMats[i];
       mat.emissiveIntensity = isSnap ? p.lampEmissive : lerpVal(mat.emissiveIntensity, p.lampEmissive, t);
+    }
+    const lpAsset = state.infra && state.infra.seasonalAssets && state.infra.seasonalAssets.lightPool;
+    if (lpAsset && lpAsset.mat && lpAsset.im) {
+      const goalOp = p.lightPoolOpacity || 0.0;
+      const goalEm = p.lightPoolEmissive || 0.0;
+      const nextOp = isSnap ? goalOp : lerpVal(lpAsset.mat.opacity, goalOp, t);
+      const nextEm = isSnap ? goalEm : lerpVal(lpAsset.mat.emissiveIntensity, goalEm, t);
+      lpAsset.mat.opacity = nextOp;
+      lpAsset.mat.emissiveIntensity = nextEm;
+      lpAsset.im.visible = nextOp > 0.015;
     }
     const dls = state.dynamicLampLights;
     if (dls) {

@@ -2267,7 +2267,7 @@ function buildCampusInfra() {
   // ---------------------------------------------------------------------------
   const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.56, metalness: 0.55 });
   const lampGlobeMat = new THREE.MeshStandardMaterial({
-    color: 0xdcd4c4, emissive: 0xffc470, emissiveIntensity: 0.06, roughness: 0.25, metalness: 0.05
+    color: 0xffd896, emissive: 0xff9e24, emissiveIntensity: 0.06, roughness: 0.25, metalness: 0.05
   });
   lampGlobeMat.userData.isLampGlobe = true;
   const floodHeadMat = new THREE.MeshStandardMaterial({
@@ -2598,6 +2598,77 @@ function buildCampusInfra() {
       lampPositions.push({ x: wx, y: 7.4, z: wz });
     });
   }
+
+  // Zero-cost campus-wide warm golden ground glow pools (1 InstancedMesh draw call)
+  function makeWarmLightPoolTex() {
+    const sz = 128;
+    const c = document.createElement("canvas");
+    c.width = sz; c.height = sz;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(sz * 0.5, sz * 0.5, 2, sz * 0.5, sz * 0.5, sz * 0.5);
+    g.addColorStop(0.0, "rgba(255, 200, 96, 1.0)");
+    g.addColorStop(0.28, "rgba(255, 168, 48, 0.72)");
+    g.addColorStop(0.62, "rgba(255, 140, 22, 0.24)");
+    g.addColorStop(1.0, "rgba(255, 125, 10, 0.0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, sz, sz);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const poolCoords = [];
+  lampPositions.forEach(lp => poolCoords.push({ x: lp.x, y: 0.26, z: lp.z, d: 16.0 }));
+  // 18 warm golden glow pools along Long Bridge twin decks (matches ledger/heroAdapter scale[1])
+  const lbLedger = (window.SCU_LEDGER && Array.isArray(window.SCU_LEDGER.heroes))
+    ? window.SCU_LEDGER.heroes.find(h => h.id === "longBridge")
+    : null;
+  const lbStart = (lbLedger && lbLedger.start) ? lbLedger.start : A.longBridge.start;
+  const lbEnd = (lbLedger && lbLedger.end) ? lbLedger.end : A.longBridge.end;
+  const lbScaleY = (lbLedger && Array.isArray(lbLedger.scale)) ? lbLedger.scale[1] : 1.15;
+  for (let i = 0; i < 18; i++) {
+    const t = (i + 0.5) / 18;
+    const deckYWorld = (0.72 + 0.55 * Math.sin(t * Math.PI)) * lbScaleY + 0.14;
+    poolCoords.push({
+      x: lbStart[0] + (lbEnd[0] - lbStart[0]) * t,
+      y: deckYWorld,
+      z: lbStart[1] + (lbEnd[1] - lbStart[1]) * t,
+      d: 15.0
+    });
+  }
+  const lightPoolTex = makeWarmLightPoolTex();
+  const lightPoolMat = new THREE.MeshStandardMaterial({
+    map: lightPoolTex,
+    color: 0xffa828,
+    emissive: 0xff9820,
+    emissiveMap: lightPoolTex,
+    emissiveIntensity: 0.0,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    roughness: 1.0,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
+  });
+  lightPoolMat.userData.isLightPool = true;
+  const lightPoolGeo = new THREE.PlaneGeometry(1, 1);
+  lightPoolGeo.rotateX(-Math.PI / 2);
+  const lightPoolIm = new THREE.InstancedMesh(lightPoolGeo, lightPoolMat, Math.max(1, poolCoords.length));
+  lightPoolIm.castShadow = false;
+  lightPoolIm.receiveShadow = false;
+  lightPoolIm.visible = false;
+  lightPoolIm.name = "Campus_Warm_LightPools";
+  poolCoords.forEach((p, i) => {
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(p.d, 1, p.d);
+    dummy.updateMatrix();
+    lightPoolIm.setMatrixAt(i, dummy.matrix);
+  });
+  lightPoolIm.instanceMatrix.needsUpdate = true;
+  roadsGroup.add(lightPoolIm);
   // (e) Standing Lakeside Egrets (5 birds poised on shallow island banks)
   const standingEgrets = [];
   const legMat = new THREE.MeshStandardMaterial({ color: 0x3b3d38, roughness: 0.7 });
@@ -3372,6 +3443,11 @@ function buildCampusInfra() {
     flowerImList,
     lampGlobeMats,
     lampPositions,
+    lightPool: {
+      im: lightPoolIm,
+      mat: lightPoolMat,
+      count: poolCoords.length
+    },
     fallenLeaves: {
       mesh: fallenGinkgoIm,
       mat: fallenMat,
