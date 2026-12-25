@@ -1,20 +1,31 @@
-// Adapter that mounts the user's ORIGINAL 8 handcrafted LOD3 hero building modules
-// (migrated untouched from scu_index into js/lod3/) onto their REAL WGS-84 OSM survey anchors
-// at true 1 unit = 1 meter scale, plus the cantilevered Waterfront Auditorium & skybridges for 一教A/B/C/D.
+// Adapter that mounts all 10 handcrafted LOD3 hero building modules onto their REAL WGS-84
+// survey anchors from the Single Source of Truth (window.SCU_OSM_DATA.ledger / campus_ledger.json)
+// with non-uniform [scaleX, scaleY, scaleZ] so building heights match real-world meters.
 function buildMigratedLOD3Heroes() {
   const D = window.SCU_OSM_DATA;
   const A = D.anchors;
   const U = window.SCU_UTILS;
+  const L = D.ledger || {};
+  const byId = {};
+  [...(L.landmarks || []), ...(L.bridges || []), ...(L.keyPlaces || [])].forEach(e => { byId[e.id] = e; });
+
   const heroGroup = new THREE.Group();
   heroGroup.name = "Migrated_LOD3_Heroes";
+
+  function applyScale(obj, scale) {
+    if (Array.isArray(scale) && scale.length === 3) {
+      obj.scale.set(scale[0], scale[1], scale[2]);
+    } else if (typeof scale === "number") {
+      obj.scale.setScalar(scale);
+    }
+  }
 
   function wrapHero(child, x, z, rotDeg, scale, label, detail) {
     const wrapper = new THREE.Group();
     wrapper.position.set(x, 0, z);
-    wrapper.rotation.y = THREE.MathUtils.degToRad(rotDeg);
-    wrapper.scale.setScalar(scale);
+    wrapper.rotation.y = THREE.MathUtils.degToRad(rotDeg || 0);
+    applyScale(wrapper, scale);
     wrapper.add(child);
-    // Keep crisp base ground elevation & tag rich info
     const info = U.makeInfo(label, detail, x, z, 12);
     child.traverse(obj => {
       if (obj.isMesh && (!obj.userData || !obj.userData.info)) {
@@ -29,22 +40,24 @@ function buildMigratedLOD3Heroes() {
     return wrapper;
   }
 
-  // 1. 江安图书馆 (js/lod3/library.js, ~40u x 40u local -> scale ~2.35x to match OSM 106m x 96m peninsula)
-  // Local -X is front entrance ("圖書館"); rotate 136° so -X faces SE (+0.72, +0.70) toward Knowledge Plaza and +X faces Mingyuan Lake
+  // 1. 江安图书馆 (js/lod3/library.js) — ~96m plan, calibrated ~30m height
+  const libE = byId.library || { x: A.library.cx, z: A.library.cz, rotDeg: 136, scale: [2.38, 1.25, 2.38] };
   const libObj = buildLibraryLOD2({ id: "L1", name: "江安图书馆", x: 0, y: 0, z: 0, rotDeg: 0 });
   wrapHero(
-    libObj, A.library.cx, A.library.cz, 136, 2.38,
+    libObj, libE.x, libE.z, libE.rotDeg, libE.scale,
     "【LOD3 原版迁移】江安图书馆",
-    "完整保留 scu_index 精细贝塞尔曲面幕墙、螺旋塔冠与金色「圖書館」题字，按 OSM 实测圆形半岛坐标与真实比例 (≈96m) 校准。"
+    libE.summary || "完整保留贝塞尔曲面幕墙、螺旋塔冠与金色「圖書館」题字，平面 ≈96m、实高 ≈30m。"
   );
 
-  // 2. 长桥 (js/lod3/bridge.js) — Exact OSM span from (-71.74, 81.33) to (-432.32, 172.31)
-  const lbS = A.longBridge.start;
-  const lbE = A.longBridge.end;
+  // 2. 长桥 (js/lod3/bridge.js) — Averaged OSM north & south deck centerline, western 友谊林 island [0.72, 0.83]
+  const lbE_cfg = byId.longBridge || {};
+  const lbS = lbE_cfg.start || A.longBridge.start;
+  const lbE = lbE_cfg.end || A.longBridge.end;
   const lbLen = Math.hypot(lbE[0] - lbS[0], lbE[1] - lbS[1]);
-  const lbScale = 1.65; // Makes 12u width -> 19.8m total twin-deck width (matches real satellite!)
-  const lbLocalLen = lbLen / lbScale;
+  const lbScaleArr = Array.isArray(lbE_cfg.scale) ? lbE_cfg.scale : [1.65, 1.15, 1.65];
+  const lbLocalLen = lbLen / lbScaleArr[0];
   const lbRot = Math.atan2(-(lbE[1] - lbS[1]), lbE[0] - lbS[0]);
+  const lbIsland = lbE_cfg.islandSpan || [0.72, 0.83];
   const bridgeObj = buildLongBridgeLOD2({
     id: "S5",
     name: "长桥 (Long Bridge)",
@@ -55,9 +68,9 @@ function buildMigratedLOD3Heroes() {
     totalWidth: 12.0,
     deckWidth: 4.8,
     slotWidth: 2.4,
-    lightWells: [[0.03, 0.16], [0.20, 0.34], [0.38, 0.50], [0.68, 0.80], [0.84, 0.94]],
-    crossBridges: [[0.16, 0.20], [0.34, 0.38], [0.64, 0.68], [0.80, 0.84]],
-    islandSpan: [0.50, 0.64],
+    lightWells: [[0.03, 0.16], [0.20, 0.34], [0.38, 0.56], [0.58, 0.70], [0.85, 0.95]],
+    crossBridges: [[0.16, 0.20], [0.34, 0.38], [0.56, 0.58], [0.70, 0.72], [0.83, 0.85]],
+    islandSpan: lbIsland,
     waterY: 0.04,
     bankY: 0.72,
     camberPeak: 0.55
@@ -65,18 +78,19 @@ function buildMigratedLOD3Heroes() {
   const lbWrap = new THREE.Group();
   lbWrap.position.set(lbS[0], 0, lbS[1]);
   lbWrap.rotation.y = lbRot;
-  lbWrap.scale.setScalar(lbScale);
+  applyScale(lbWrap, lbScaleArr);
   lbWrap.add(bridgeObj);
   heroGroup.add(lbWrap);
 
-  // 3. 白石桥 (js/lod3/baishiBridge.js) — Exact OSM span (-554.3, -181.1) -> (-575.6, -109.5)
-  // Native local geometry expects L=60u; scale X by osmLen/60 and Y/Z cleanly to preserve exact 4+1+4 arches!
-  const bsS = A.baishiBridge.start;
-  const bsE = A.baishiBridge.end;
+  // 3. 白石桥 (js/lod3/baishiBridge.js) — Exact OSM span, ~24m real width
+  const bsCfg = byId.baishiBridge || {};
+  const bsS = bsCfg.start || A.baishiBridge.start;
+  const bsE = bsCfg.end || A.baishiBridge.end;
   const bsLen = Math.hypot(bsE[0] - bsS[0], bsE[1] - bsS[1]);
   const bsMidX = (bsS[0] + bsE[0]) * 0.5;
   const bsMidZ = (bsS[1] + bsE[1]) * 0.5;
   const bsRot = Math.atan2(-(bsE[1] - bsS[1]), bsE[0] - bsS[0]);
+  const bsScaleArr = Array.isArray(bsCfg.scale) ? bsCfg.scale : [1.04, 1.12, 2.15];
   const bsObj = buildBaishiBridgeLOD2({
     start: [-30, 0],
     end: [30, 0],
@@ -87,58 +101,57 @@ function buildMigratedLOD3Heroes() {
   const bsWrap = new THREE.Group();
   bsWrap.position.set(bsMidX, 0.0, bsMidZ);
   bsWrap.rotation.y = bsRot;
-  bsWrap.scale.set((bsLen / 60) * 1.08, 1.45, 1.55);
+  bsWrap.scale.set((bsLen / 60) * bsScaleArr[0], bsScaleArr[1], bsScaleArr[2]);
   bsWrap.add(bsObj);
   heroGroup.add(bsWrap);
 
-  // 4. 艺术学院与美术馆 (js/lod3/artCollege.js)
-  // Round 13: rotDeg 96° aligns with scu_index+145° (~97.7°) and OSM 604434193 riverfront; verified 0 dense-edge water hits
+  // 4. 艺术学院与美术馆 (js/lod3/artCollege.js) — aligned with OSM -72.8°, ~20m height
+  const artE = byId.artCollege || { x: A.artCollege.cx, z: A.artCollege.cz, rotDeg: 107, scale: [3.20, 1.22, 2.60] };
   const artObj = buildArtCollegeLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    artObj, A.artCollege.cx, A.artCollege.cz, 96, 2.75,
+    artObj, artE.x, artE.z, artE.rotDeg, artE.scale,
     "【LOD3 原版迁移】艺术学院与美术馆",
-    "完整保留 scu_index 15.74° 覆土绿坡屋面、7 座圆形采光井、ART 钟楼、毛石长墙与美术馆，校准至江安河西岸 OSM 实测位置。"
+    artE.summary || "江安河西岸 15.74° 覆土绿坡屋面、7 座圆形采光井、ART 钟楼与毛石长墙。"
   );
 
-  // 5. 综合楼 B座与C座·逸夫教学楼 (js/lod3/comprehensive.js)
-  // Round 16: rotDeg -53° (+180° flip) so L-arms embrace 行政楼 (182.7, 236.0) from NE matching OSM 604461377,
-  // C座「逸夫教学楼」glass atrium/steps/canopy face SW (-0.80, +0.60) toward 行政楼/明远广场/南门 (plaza apron min dist 7.7m, building >10m)
+  // 5. 综合楼 B/C 座·逸夫教学楼 (js/lod3/comprehensive.js) — 127° flips L-corner NE embracing Admin
+  const compE = byId.comprehensive || { x: 198.16, z: 186.88, rotDeg: 127, scale: [1.72, 1.55, 1.72] };
   const compObj = buildComprehensiveBuildingLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    compObj, 222, 174, -53, 1.72,
+    compObj, compE.x, compE.z, compE.rotDeg, compE.scale,
     "【LOD3 原版迁移】综合楼 B/C 座（逸夫教学楼）",
-    "完整保留 scu_index 4 组悬挑百叶玻璃盒、蓝玻中庭与二层钢桁架雨篷，精准落位 OSM 综合楼轮廓并避让行政楼。"
+    compE.summary || "4 组悬挑百叶玻璃盒、蓝玻中庭与二层钢桁架雨篷，L 型拐角朝 NE 合抱行政楼。"
   );
 
-  // 6. 东门·国立四川大学古典三拱牌坊 (js/lod3/eastGate.js)
-  // Round 13: rotDeg 128° (+180° flip) so +Z front faces NE toward 黄河中路一段 and -Z canal runs SW straight into axial canal
-  const egObj = buildEastGateLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
+  // 6. 东门·国立四川大学古典三拱牌坊 (js/lod3/eastGate.js) — ~13m height, includeCanal=false avoids 文科楼一区 overlap
+  const egE = byId.eastGate || { x: A.eastGate.cx, z: A.eastGate.cz, rotDeg: 128, scale: [1.35, 1.05, 1.35], includeCanal: false };
+  const egObj = buildEastGateLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 }, includeCanal: egE.includeCanal !== undefined ? egE.includeCanal : false });
   wrapHero(
-    egObj, A.eastGate.cx, A.eastGate.cz, 128, 2.0,
+    egObj, egE.x, egE.z, egE.rotDeg, egE.scale,
     "【LOD3 原版迁移】东门（国立四川大学三拱牌坊）",
-    "完整保留 scu_index 24u 三拱古典牌坊、红砂岩须弥座、「學大川四立國」匾额、校训景墙与银杏树阵，归位景观水道东北端。"
+    egE.summary || "三拱古典牌坊、红砂岩须弥座与校训景墙，实高 ≈13m。"
   );
 
-  // 7. 南门·双层错位花岗岩门楼与题字照壁 (js/lod3/southGate.js)
-  // Round 13: rotDeg 196° (-164°) parallel to 川大路二段 (16°) so -Z golden 「四 川 大 學」 screen wall faces SSE outward
+  // 7. 南门·双层错位花岗岩门楼与题字照壁 (js/lod3/southGate.js) — real entrance (88.5, 355.0), ~9m height
+  const sgE = byId.southGate || { x: 88.5, z: 355.0, rotDeg: 196, scale: [1.55, 1.05, 1.55] };
   const sgObj = buildSouthGateLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    sgObj, 214, 294, 196, 1.95,
+    sgObj, sgE.x, sgE.z, sgE.rotDeg, sgE.scale,
     "【LOD3 原版迁移】南门（双石塔与四川大学金字照壁）",
-    "完整保留 scu_index 双层错位花岗岩门楼、青铜校徽盘与金色「四川大學」照壁，面向东南外侧川大路二段。"
+    sgE.summary || "川大路二段北侧真实南门入口，双层错位花岗岩门楼与金色「四川大學」照壁。"
   );
 
   // 8. 交叉学科大楼（55m 多学科交叉融合平台及艺术教育中心, js/lod3/interdisciplinary.js）
-  // Round 13: rotDeg 128° (+180° flip) so +Z reflecting pool & portal front face NE parallel to eastGate & 黄河中路一段
+  const intE = byId.interdisciplinary || { x: A.interdisciplinary.cx, z: A.interdisciplinary.cz, rotDeg: 128, scale: [1.22, 1.68, 1.18] };
   const interObj = buildInterdisciplinaryBuildingLOD2({ anchor: { x: 0, y: 0, z: 0, rotDeg: 0 } });
   wrapHero(
-    interObj, A.interdisciplinary.cx, A.interdisciplinary.cz, 128, 1.68,
+    interObj, intE.x, intE.z, intE.rotDeg, intE.scale,
     "【LOD3 重塑地标】交叉学科大楼（55m）",
-    "55m 实高多学科交叉融合平台及艺术教育中心：斜切白色雕塑主楼、腰部微弯折肋立面、倾斜梯形巨型穿堂洞口与镜面水池。"
+    intE.summary || "55m 实高多学科交叉融合平台及艺术教育中心，紧邻东门南侧与未来游泳馆东北。"
   );
 
-  // 9. 第一教学楼组团与水上报告厅 (js/lod3/teaching1.js) — Replaces OSM 一教A/B/C/D (604436540–604436543)
-  // Round 13: rotDeg 216° parallel to OSM 604436540 shoreline (35.8°); +Z auditorium juts into Mingyuan Lake >=33.1m clear of Long Bridge
+  // 9. 第一教学楼组团与水上报告厅 (js/lod3/teaching1.js) — ~20m height
+  const t1E = byId.teaching1 || { x: -96, z: 174, rotDeg: 216, scale: [2.05, 1.55, 2.05] };
   const t1Obj = buildFirstTeachingComplexLOD2({
     id: "L2_FIRST_TEACHING",
     name: "第一教学楼组团与水上报告厅",
@@ -149,30 +162,32 @@ function buildMigratedLOD3Heroes() {
     cantileverEndZ: 25.0
   });
   wrapHero(
-    t1Obj, -96, 174, 216, 2.15,
+    t1Obj, t1E.x, t1E.z, t1E.rotDeg, t1E.scale,
     "【LOD3 原版迁移】第一教学楼组团与水上报告厅",
-    "完整保留 scu_index 一教 A/B/C/D 白框砖红教学楼、柠檬黄楼梯间、双空中玻璃连廊与悬挑水上报告厅，精准沿明远湖岸线落位且避让长桥。"
+    t1E.summary || "一教 A/B/C/D 白框砖红教学楼、双空中玻璃连廊与悬挑水上报告厅，实高 ≈20m。"
   );
 
-  // 10. 青春广场与西园一餐厅 (js/lod3/plaza.js) — Plaza at A.youthPlaza (-505, 192); Canteen replaces OSM 599571305
-  // Round 13: canteen rotDeg 105° aligns with OSM street (105.2°), nudged to (-632,196) clearing 599589116 (12.1m), 12舍 (15.7m), 13舍 (32.8m)
+  // 10. 青春广场与西园一餐厅 (js/lod3/plaza.js) — OSM 925856181 & 599571305 exact centers
+  const ypE = byId.youthPlaza || { x: -539.9, z: 171.2, plazaScale: 2.95 };
+  const wcE = byId.westCanteen || { x: -627.7, z: 223.9, rotDeg: 105, scale: [2.45, 1.55, 2.45] };
+  const wcScaleArr = Array.isArray(wcE.scale) ? wcE.scale : [2.45, 1.55, 2.45];
   const plazaObj = buildYouthPlazaLOD2({
     id: "N2",
     name: "青春广场与西园一餐厅",
-    center: [A.youthPlaza.cx, A.youthPlaza.cz],
-    plazaScale: 1.80,
+    center: [ypE.x, ypE.z],
+    plazaScale: ypE.plazaScale || 2.95,
     includeApron: false,
     outerRadius: 18.5,
     outerLawnRadius: 21.4,
     elevationY: 0.22,
     courtSize: 16.0,
     courtRotDeg: 15.5,
-    canteenAnchor: { x: -632, y: 0.0, z: 196, rotDeg: 105, scale: 2.35 }
+    canteenAnchor: { x: wcE.x, y: 0.0, z: wcE.z, rotDeg: wcE.rotDeg || 105, scale: wcScaleArr[0], scaleY: wcScaleArr[1] }
   });
   wrapHero(
     plazaObj, 0, 0, 0, 1.0,
     "【LOD3 原版迁移】青春广场与西园一餐厅",
-    "完整保留 scu_index 青春广场双色铺装、11 座石墩斜凳花坛、多球灯阵，以及西园一餐厅蓝色放射金属屋面、「西園一餐廳」匾额与珊瑚红附楼。"
+    "对齐 OSM 925856181 实测青春广场中心及 ≈110m 直径，与西园一餐厅（599571305）精确落位。"
   );
 
   return heroGroup;

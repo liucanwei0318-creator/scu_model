@@ -1064,10 +1064,11 @@ window.SCU_LIGHTING = (function () {
     state.scene = ctx.scene;
     state.renderer = ctx.renderer;
     state.camera = ctx.camera || null;
+    state.controls = ctx.controls || null;
     state.infra = ctx.infra;
     state.osmBuildingsGroup = ctx.osmBuildingsGroup;
     state.heroesGroup = ctx.heroesGroup;
-    state.maxDynamicLamps = 10;
+    if (typeof state.maxDynamicLamps !== "number") state.maxDynamicLamps = 10;
     state.lastLampCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
     state.activeLampPosList = [];
     state.lampCandidateIdx = [];
@@ -1315,46 +1316,48 @@ window.SCU_LIGHTING = (function () {
         );
       });
     };
-    // 1. Library (4 exact benchmark anchors)
+    // 1. Library (calibrated scale [2.38, 1.25, 2.38])
     addLocalAccents(AN.library, 136, 2.38, [
-      { lx: -12, ly: 4.2, lz: -22.5, color: 0xffc680, dist: 58, nightI: 260, duskI: 115 },
-      { lx: 12,  ly: 8.5, lz: -23.5, color: 0xffcca0, dist: 62, nightI: 240, duskI: 100 },
-      { lx: -21, ly: 4.0, lz: 0,     color: 0xffbe72, dist: 54, nightI: 250, duskI: 110 },
-      { lx: -4,  ly: 24.5, lz: -18,  color: 0x9ec0e8, dist: 95, nightI: 220, duskI: 90 }
+      { lx: -12, ly: 2.3, lz: -22.5, color: 0xffc680, dist: 58, nightI: 260, duskI: 115 },
+      { lx: 12,  ly: 4.5, lz: -23.5, color: 0xffcca0, dist: 62, nightI: 240, duskI: 100 },
+      { lx: -21, ly: 2.2, lz: 0,     color: 0xffbe72, dist: 54, nightI: 250, duskI: 110 },
+      { lx: -4,  ly: 13.0, lz: -18,  color: 0x9ec0e8, dist: 85, nightI: 220, duskI: 90 }
     ]);
     // 2. Teaching 1 & Waterfront Auditorium (lakeside front facing Mingyuan Lake)
-    addAccent(-138, 18, 128, 0xffcc8c, 85, 340, 120);
-    addAccent(-84, 18, 138, 0xffcca0, 82, 310, 110);
-    // 3. Comprehensive B/C
-    addAccent(208, 14, 156, 0xffc888, 68, 230, 100);
-    addAccent(242, 14, 186, 0xffca96, 65, 220, 95);
+    addAccent(-138, 14, 128, 0xffcc8c, 85, 340, 120);
+    addAccent(-84, 14, 138, 0xffcca0, 82, 310, 110);
+    // 3. Comprehensive B/C (calibrated center 198.16, 186.88)
+    addAccent(184, 13, 198, 0xffc888, 68, 230, 100);
+    addAccent(212, 13, 168, 0xffca96, 65, 220, 95);
     // 4. Art College
     if (AN.artCollege) {
-      addAccent(AN.artCollege.cx - 16, 12, AN.artCollege.cz + 18, 0xffd096, 62, 215, 92);
-      addAccent(AN.artCollege.cx + 18, 12, AN.artCollege.cz - 14, 0xffca90, 60, 205, 88);
+      addAccent(AN.artCollege.cx - 16, 10, AN.artCollege.cz + 18, 0xffd096, 62, 215, 92);
+      addAccent(AN.artCollege.cx + 18, 10, AN.artCollege.cz - 14, 0xffca90, 60, 205, 88);
     }
-    // 5. Interdisciplinary 55m
+    // 5. Interdisciplinary 55m (calibrated 594, -355)
     if (AN.interdisciplinary) {
-      addAccent(AN.interdisciplinary.cx - 22, 12, AN.interdisciplinary.cz + 18, 0xffca90, 75, 240, 100);
-      addAccent(AN.interdisciplinary.cx + 16, 36, AN.interdisciplinary.cz - 12, 0xa8c6ea, 85, 230, 95);
+      addAccent(AN.interdisciplinary.cx - 20, 12, AN.interdisciplinary.cz + 16, 0xffca90, 75, 240, 100);
+      addAccent(AN.interdisciplinary.cx + 14, 34, AN.interdisciplinary.cz - 12, 0xa8c6ea, 85, 230, 95);
     }
-    // 6. East Gate
+    // 6. East Gate (calibrated 588, -436)
     if (AN.eastGate) {
-      addAccent(AN.eastGate.cx - 10, 11, AN.eastGate.cz + 14, 0xffc478, 56, 230, 105);
-      addAccent(AN.eastGate.cx + 12, 9, AN.eastGate.cz - 10, 0xffca8a, 52, 215, 95);
+      addAccent(AN.eastGate.cx - 8, 8, AN.eastGate.cz + 10, 0xffc478, 52, 220, 100);
+      addAccent(AN.eastGate.cx + 10, 7, AN.eastGate.cz - 8, 0xffca8a, 48, 205, 90);
     }
-    // 7. South Gate
-    addAccent(202, 10, 282, 0xffc478, 54, 215, 95);
-    addAccent(226, 10, 304, 0xffca8a, 54, 205, 90);
-    // 8. Youth Plaza & West Canteen
-    addAccent(-616, 12, 194, 0xffc680, 64, 225, 95);
-    addAccent(-505, 10, 192, 0xffd094, 58, 215, 90);
-    // 9. Long Bridge
-    addAccent(-252, 12, 127, 0xffd29a, 72, 195, 85);
-    addAccent(-130, 10, 96, 0x9ebce4, 68, 185, 80);
+    // 7. South Gate (calibrated real entrance 88.5, 355.0)
+    if (AN.southGate) {
+      addAccent(AN.southGate.cx - 10, 7, AN.southGate.cz - 8, 0xffc478, 50, 215, 95);
+      addAccent(AN.southGate.cx + 10, 7, AN.southGate.cz + 8, 0xffca8a, 50, 205, 90);
+    }
+    // 8. Youth Plaza & West Canteen (calibrated centers)
+    addAccent(-620, 9, 220, 0xffc680, 64, 225, 95);
+    addAccent(-540, 8, 171, 0xffd094, 62, 215, 90);
+    // 9. Long Bridge (averaged centerline)
+    addAccent(-255, 9, 119, 0xffd29a, 72, 195, 85);
+    addAccent(-135, 8, 89, 0x9ebce4, 68, 185, 80);
     // 10. Baishi Bridge
-    addAccent(-562, 11, -145, 0xd6e2f2, 58, 195, 82);
-    addAccent(-570, 9, -124, 0xffd4a0, 56, 185, 78);
+    addAccent(-562, 9, -145, 0xd6e2f2, 58, 195, 82);
+    addAccent(-570, 8, -124, 0xffd4a0, 56, 185, 78);
 
     for (let i = 0; i < 6; i++) {
       const pl = new THREE.PointLight(0xffc888, 0.0, 62, 2.0);
@@ -1617,6 +1620,7 @@ window.SCU_LIGHTING = (function () {
     if (!state.scene) return;
     if (name !== "day" && name !== "dusk" && name !== "night") return;
     state.currentPreset = name;
+    if (state.lastAccentCamPos) state.lastAccentCamPos.set(1e9, 1e9, 1e9);
     recomputeTargets(!!instant);
   }
 
@@ -1950,7 +1954,6 @@ window.SCU_LIGHTING = (function () {
         });
       }
     }
-    if (state.lastAccentCamPos) state.lastAccentCamPos.set(1e9, 1e9, 1e9);
   }
 
   function updateLandmarkAccentPool(force) {
@@ -2009,11 +2012,14 @@ window.SCU_LIGHTING = (function () {
     const dls = state.dynamicLampLights;
     const lamps = state.lampPositions;
     if (!dls || !lamps || !lamps.length || !state.camera) return;
-    const cx = state.camera.position.x;
-    const cy = state.camera.position.y;
-    const cz = state.camera.position.z;
-    if (!force && state.lastLampCamPos.distanceToSquared(state.camera.position) < 4.0) return;
-    state.lastLampCamPos.copy(state.camera.position);
+    // Focus selection around 70% controls.target + 30% camera.position so high-angle views light what user inspects
+    const hasTgt = state.controls && state.controls.target;
+    const cx = hasTgt ? (state.controls.target.x * 0.7 + state.camera.position.x * 0.3) : state.camera.position.x;
+    const cy = hasTgt ? (state.controls.target.y * 0.7 + state.camera.position.y * 0.3) : state.camera.position.y;
+    const cz = hasTgt ? (state.controls.target.z * 0.7 + state.camera.position.z * 0.3) : state.camera.position.z;
+    const dxL = cx - state.lastLampCamPos.x, dyL = cy - state.lastLampCamPos.y, dzL = cz - state.lastLampCamPos.z;
+    if (!force && (dxL * dxL + dyL * dyL + dzL * dzL) < 4.0) return;
+    state.lastLampCamPos.set(cx, cy, cz);
 
     const k = Math.min(state.maxDynamicLamps || 10, dls.length, lamps.length);
     // Select k nearest lamps to camera with minimal allocations
@@ -2055,6 +2061,18 @@ window.SCU_LIGHTING = (function () {
   function setMaxDynamicLamps(n) {
     state.maxDynamicLamps = Math.max(0, Math.min(10, Number(n) || 8));
     updateDynamicLampPool(true);
+  }
+
+  function setShadowMapSize(size) {
+    if (!state.sun || !state.sun.shadow) return;
+    const sz = Math.max(512, Math.min(4096, Number(size) || 2048));
+    if (state.sun.shadow.mapSize.x === sz && state.sun.shadow.mapSize.y === sz) return;
+    state.sun.shadow.mapSize.set(sz, sz);
+    if (state.sun.shadow.map) {
+      state.sun.shadow.map.dispose();
+      state.sun.shadow.map = null;
+    }
+    requestShadowUpdate();
   }
 
   function update(dt, elapsed) {
@@ -2357,6 +2375,6 @@ window.SCU_LIGHTING = (function () {
     }
   }
 
-  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, getSynergyStats, requestShadowUpdate, setMaxDynamicLamps, update };
+  const api = { init, setPreset, getPreset, setSeason, getSeason, getSnowCover, getSynergyStats, requestShadowUpdate, setMaxDynamicLamps, setShadowMapSize, update };
   return api;
 })();

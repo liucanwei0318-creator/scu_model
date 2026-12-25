@@ -268,10 +268,13 @@ function buildEastGateLOD2(gateConfig) {
   outerApronMesh.userData = { info: `${infoBase}<br>子构件: 东门深灰褐色大尺度石材礼仪广场（与东侧外环路斜切无缝接驳）` };
   group.add(outerApronMesh);
 
-  // 门后中轴线两侧对称人行步道与银杏林荫大道 (z ∈ [-67.5, -17.5])
-  addBox(-16.0, -3.6, -0.75, elevY, -67.5, -17.5, mats.plazaDarkStone, '门后中轴水渠西侧对称银杏林荫步道', 0.16);
-  addBox(3.6, 16.0, -0.75, elevY, -67.5, -17.5, mats.plazaDarkStone, '门后中轴水渠东侧对称银杏林荫步道', 0.16);
-  addBox(-3.6, 3.6, -0.75, elevY, -67.5, -65.5, mats.plazaDarkStone, '中轴水渠远端横向亲水跨桥衔接坪', 0.16);
+  // 门后中轴线两侧对称人行步道与银杏林荫大道 (z ∈ [-67.5, -17.5]) — 仅在独立模式 (includeCanal !== false) 构建
+  const includeCanal = cfg.includeCanal !== false;
+  if (includeCanal) {
+    addBox(-16.0, -3.6, -0.75, elevY, -67.5, -17.5, mats.plazaDarkStone, '门后中轴水渠西侧对称银杏林荫步道', 0.16);
+    addBox(3.6, 16.0, -0.75, elevY, -67.5, -17.5, mats.plazaDarkStone, '门后中轴水渠东侧对称银杏林荫步道', 0.16);
+    addBox(-3.6, 3.6, -0.75, elevY, -67.5, -65.5, mats.plazaDarkStone, '中轴水渠远端横向亲水跨桥衔接坪', 0.16);
+  }
 
   // 贯穿三座拱门洞口的浅灰花岗岩礼仪引导条带
   [-2.30, 2.30, -9.10, -5.30, 5.30, 9.10].forEach((gx) => {
@@ -282,7 +285,8 @@ function buildEastGateLOD2(gateConfig) {
     addBox(-15.5, 15.5, elevY + 0.008, elevY + 0.028, gz - 0.18, gz + 0.18, mats.plazaLightBand, '广场横向浅灰花岗岩分格条石', 0.25);
   });
 
-  // 2.2 穿过中央主拱门后的中轴线长条形景观水渠/镜面水池 (z ∈ [-65.5, -6.5], x ∈ [-3.6, +3.6])
+  // 2.2 穿过中央主拱门后的中轴线长条形景观水渠/镜面水池 (独立模式启用；全校模式下由 OSM 景观水道接管，避免穿模文科楼一区)
+  if (includeCanal) {
   const cX0 = -3.60, cX1 = 3.60, cZ0 = -65.50, cZ1 = -6.50;
   addBox(cX0, cX1, -0.50, -0.18, cZ0, cZ1, mats.canalBasin, '门后中轴线长条形景观水渠深灰池底');
   addBox(cX0 + 0.32, cX1 - 0.32, -0.18, waterY, cZ0 + 0.32, cZ1 - 0.32, mats.mirrorWater, '门后中轴线镜面水渠（高反射倒影水面，直连W6景观水渠3）');
@@ -336,6 +340,7 @@ function buildEastGateLOD2(gateConfig) {
   addInst(canalRails, new THREE.BoxGeometry(1, 1, 1), mats.balustradeWhite, (r, d) => {
     d.position.set(r.x, r.y, r.z); d.rotation.set(0, 0, 0); d.scale.set(r.w, r.h, r.len);
   }, `中轴镜面水渠两侧白石栏板阵列 (${canalRails.length} 跨)`);
+  } // end if (includeCanal)
 
   // =========================================================================
   // 3. 组件一：“中高两边低”三拱门主体与梯形收分墩体 (参考图1、图3)
@@ -662,13 +667,15 @@ function buildEastGateLOD2(gateConfig) {
   ginkgoList.push({ x: 7.2,  z: 14.2, h: 6.9, r: 1.62, gold: false });
   ginkgoList.push({ x: 13.8, z: 14.2, h: 7.1, r: 1.70, gold: true });
 
-  // (b) 门后中轴线镜面水渠两侧对称双排银杏林荫大道 (共 24 株)
+  // (b) 门后中轴线镜面水渠两侧对称双排银杏林荫大道 (共 24 株，仅独立模式启用)
+  if (includeCanal) {
   for (let gz = -14.0; gz >= -62.0; gz -= 9.6) {
     const isGold = Math.abs(Math.round(gz)) % 2 === 1;
     ginkgoList.push({ x: -6.4,  z: gz, h: 6.4, r: 1.52, gold: isGold });
     ginkgoList.push({ x: -12.6, z: gz, h: 6.8, r: 1.62, gold: !isGold });
     ginkgoList.push({ x:  6.4,  z: gz, h: 6.4, r: 1.52, gold: isGold });
     ginkgoList.push({ x:  12.6, z: gz, h: 6.8, r: 1.62, gold: !isGold });
+  }
   }
 
   addInst(ginkgoList, new THREE.CylinderGeometry(0.95, 1.12, 0.14, 14), mats.treeLawn, (t, d) => {

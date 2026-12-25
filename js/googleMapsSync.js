@@ -106,7 +106,15 @@
         <strong>卫星底图暂未加载</strong><br>
         <span style="font-size:12px;color:#cbd5e1;">${err.message || "网络受限或 API Key 受限制"}</span><br>
         <span style="font-size:11px;color:#94a3b8;display:block;margin-top:8px;">请通过 <code>一键启动预览.bat</code> (<code>node server.js</code>) 启动本地服务，并确认 <code>.env</code> 中已填入有效的 Google Maps Platform API Key。左侧 3D 场景可正常独立浏览。</span>
+        <button id="btn-maps-retry" type="button" style="margin-top:10px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.12);color:#f8fafc;cursor:pointer;font-size:12px;">重试加载</button>
       </div>`;
+      const retryBtn = statusEl.querySelector("#btn-maps-retry");
+      if (retryBtn) {
+        retryBtn.addEventListener("click", () => {
+          initFailed = false;
+          initMapsPane(containerEl, statusEl, onMapClickXZ);
+        }, { once: true });
+      }
       return false;
     }
   }

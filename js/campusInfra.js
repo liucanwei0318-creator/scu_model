@@ -544,11 +544,15 @@ function buildCampusInfra() {
     }
   }
 
-  // Unified South Gate – Admin – Comprehensive Civic Granite Plaza ([150,210] to [255,305])
+  // Unified South Gate – Fountain Plaza apron (real entrance at 88.5, 355.0) + Admin – Comprehensive Civic Plaza
   const civicPlazaPts = [
-    [150, 210], [255, 210], [255, 305], [150, 305]
+    [150, 210], [250, 210], [250, 265], [150, 265]
+  ];
+  const southGatePlazaPts = [
+    [30, 268], [135, 268], [135, 378], [30, 378]
   ];
   const civicPlazaShape = ptsToShape(civicPlazaPts, []);
+  const southGatePlazaShape = ptsToShape(southGatePlazaPts, []);
 
   const apronConcPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("arch_concrete", 1, 1) : null;
   const apronGranPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("granite_plaza", 1, 1) : null;
@@ -582,7 +586,7 @@ function buildCampusInfra() {
     roadsGroup.add(granMesh);
   }
   {
-    const civicGeo = mergeShapesWorldUV([civicPlazaShape], 0.048, 0.12);
+    const civicGeo = mergeShapesWorldUV([civicPlazaShape, southGatePlazaShape], 0.048, 0.12);
     const civicMesh = new THREE.Mesh(civicGeo, graniteApronMat);
     civicMesh.receiveShadow = true;
     civicMesh.name = "Civic_SouthGate_Plaza_Apron";
@@ -756,7 +760,7 @@ function buildCampusInfra() {
   }
 
   // Round 7: Continuous 14m warm-stone pedestrian avenue 「i创街 / 西园商业街」 linking dorms to 青春广场
-  const iChuangPts = [[-915, 380], [-740, 310], [-570, 239], [-505, 192]];
+  const iChuangPts = [[-915, 380], [-740, 310], [-610, 224], [-539.9, 171.2]];
   const iChuangPBR = window.SCU_PBR ? window.SCU_PBR.getPBRSet("stone_walkway", 28, 3) : null;
   const iChuangMat = new THREE.MeshStandardMaterial(iChuangPBR ? {
     map: iChuangPBR.map, normalMap: iChuangPBR.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
@@ -1033,7 +1037,7 @@ function buildCampusInfra() {
     });
   const LB_START = [-71.74, 81.33];
   const LB_END = [-432.32, 172.31];
-  const ICHUANG_PTS = [[-915, 380], [-740, 310], [-570, 239], [-505, 192]];
+  const ICHUANG_PTS = [[-915, 380], [-740, 310], [-610, 224], [-539.9, 171.2]];
   function nearLongBridgeCorridor(wx, wz, halfW) {
     return segDist2D(wx, wz, LB_START[0], LB_START[1], LB_END[0], LB_END[1]) < halfW;
   }
@@ -1074,7 +1078,7 @@ function buildCampusInfra() {
     if (Math.hypot(wx + 95.81, wz + 56.61) < 54) return true; // Library core
     if (Math.hypot(wx + 514.06, wz - 24.63) < 48) return true; // Art College core
     if (Math.hypot(wx - 660, wz + 335) < 46) return true; // 55m Interdisciplinary core
-    if (Math.hypot(wx + 505, wz - 192) < 35) return true; // Youth Plaza center
+    if (Math.hypot(wx + 539.9, wz - 171.2) < 55) return true; // Youth Plaza center
     if (Math.hypot(wx - 222, wz - 174) < 50) return true; // Comprehensive B/C core
     if (Math.hypot(wx - 0, wz - 0) < 38) return true; // Knowledge Plaza fountain
     return false;
@@ -2428,7 +2432,7 @@ function buildCampusInfra() {
   }
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    pushLamp(-505 + Math.cos(a) * 32.5, 192 + Math.sin(a) * 32.5, a, 18);
+    pushLamp(-539.9 + Math.cos(a) * 51.0, 171.2 + Math.sin(a) * 51.0, a, 18);
   }
   [[-60, -8], [-96, -8], [-132, -8], [-44, -40], [-44, -74], [-148, -42]].forEach(([lx, lz]) => {
     pushLamp(lx, lz, 0, 18);
@@ -2926,8 +2930,8 @@ function buildCampusInfra() {
   // Youth Plaza outer landscaped ring
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    const px = -505 + Math.cos(a) * 35.5;
-    const pz = 192 + Math.sin(a) * 35.5;
+    const px = -539.9 + Math.cos(a) * 55.5;
+    const pz = 171.2 + Math.sin(a) * 55.5;
     if (inAnyWater(px, pz)) continue;
     if (i % 3 === 0) shrubRed.push({ x: px, z: pz, s: 1.15 });
     else if (i % 3 === 1) shrubGold.push({ x: px, z: pz, s: 1.08 });

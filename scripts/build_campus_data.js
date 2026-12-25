@@ -6,7 +6,13 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const RAW_PATH = path.join(ROOT, "data", "osm_raw.json");
+const LEDGER_PATH = path.join(ROOT, "data", "campus_ledger.json");
 const OUT_PATH = path.join(ROOT, "data", "campusData.js");
+const LEDGER = JSON.parse(fs.readFileSync(LEDGER_PATH, "utf8"));
+const ledgerById = {};
+for (const entry of [...(LEDGER.landmarks || []), ...(LEDGER.bridges || []), ...(LEDGER.keyPlaces || [])]) {
+  ledgerById[entry.id] = entry;
+}
 
 const ORIGIN_LAT = 30.55900;
 const ORIGIN_LNG = 103.99850;
@@ -199,11 +205,12 @@ for (const r of rels) {
   for (const m of (r.members || [])) if (m.type === "way") relMemberWayIds.add(m.ref);
 }
 
-const HERO_REPLACED_IDS = new Set([
-  599647565, // 江安图书馆 -> js/lod3/library.js
-  604434193, // 艺术学院 -> js/lod3/artCollege.js
-  604461377  // 综合楼 -> js/lod3/comprehensive.js
-]);
+const HERO_REPLACED_IDS = new Set();
+for (const entry of (LEDGER.landmarks || [])) {
+  for (const id of (entry.replacedOsmIds || [])) HERO_REPLACED_IDS.add(Number(id));
+}
+// Extrude 未来游泳馆 (way 1174250744, tagged leisure=sports_centre instead of building=*)
+const EXTRUDED_LEISURE_BUILDING_IDS = new Set([1174250744]);
 
 // Duplicate unnamed sub-polygons overlapping larger named OSM parent buildings
 const DUPLICATE_OVERLAP_IDS = new Set([
@@ -309,6 +316,24 @@ for (const r of rels) {
   });
 }
 
+// Also extrude sports buildings tagged leisure=sports_centre (e.g. 未来游泳馆 1174250744)
+for (const id of EXTRUDED_LEISURE_BUILDING_IDS) {
+  const w = wayMap.get(id);
+  if (!w) continue;
+  const pts = dedupeRing(wayPts(w));
+  if (pts.length < 3) continue;
+  const bb = bboxOf(pts);
+  if (!inBounds(bb)) continue;
+  rawBuildings.push({
+    id: w.id, name: (w.tags && w.tags.name) || "游泳馆", category: "gym",
+    levels: 3, height: 15.0, area: Math.abs(signedArea(pts)),
+    outer: ensureCCW(pts), holes: [],
+    cx: bb.cx, cz: bb.cz, w: bb.w, d: bb.d,
+    rotDeg: principalAngleDeg(pts),
+    replacedByHero: false
+  });
+}
+
 // General deduplication: drop any unnamed building that overlaps a larger named building
 const namedParents = rawBuildings.filter(b => b.name && !b.replacedByHero);
 const buildings = rawBuildings.filter(b => {
@@ -390,6 +415,7 @@ for (const w of wayMap.values()) {
 const leisure = [];
 for (const w of wayMap.values()) {
   if (!w.tags || !w.tags.leisure) continue;
+  if (EXTRUDED_LEISURE_BUILDING_IDS.has(w.id)) continue;
   const pts = dedupeRing(wayPts(w));
   if (pts.length < 3) continue;
   const bb = bboxOf(pts);
@@ -422,8 +448,13 @@ const t1B = findBldg(604436543);
 const t1C = findBldg(604436542);
 const t1D = findBldg(604436541);
 
-const lbWest = wayPts(findWay(925892660));
-const lbEast = wayPts(findWay(681334499));
+const lbWestS = wayPts(findWay(925892660));
+const lbWestN = wayPts(findWay(925892661));
+const lbEastS = wayPts(findWay(681334499));
+const lbEastN = wayPts(findWay(681334500));
+const avgPt = (a, b) => [+((a[0] + b[0]) * 0.5).toFixed(2), +((a[1] + b[1]) * 0.5).toFixed(2)];
+const lbStartAvg = avgPt(lbEastS[lbEastS.length - 1], lbEastN[lbEastN.length - 1]);
+const lbEndAvg = avgPt(lbWestS[0], lbWestN[0]);
 const bsPts = wayPts(findWay(487495696));
 const canalSW = wayPts(findWay(953475819));
 const canalNE = wayPts(findWay(604526845));
@@ -434,28 +465,18 @@ const cNEbb = bboxOf(canalNE);
 const cDx = cNEbb.cx - cSWbb.cx, cDz = cNEbb.cz - cSWbb.cz;
 const cLen = Math.hypot(cDx, cDz) || 1;
 const cUx = cDx / cLen, cUz = cDz / cLen;
-// Furthest point of canalNE along (cUx, cUz)
-let maxProj = -Infinity, eastEnd = [cNEbb.cx, cNEbb.cz];
-for (const p of canalNE) {
-  const pr = p[0] * cUx + p[1] * cUz;
-  if (pr > maxProj) { maxProj = pr; eastEnd = p; }
-}
 const canalAngleDeg = +(Math.atan2(-cUz, cUx) * 180 / Math.PI).toFixed(2);
 
+// Single Source of Truth anchors from data/campus_ledger.json
 const anchors = {
-  library: { cx: libB.cx, cz: libB.cz, w: libB.w, d: libB.d, rotDeg: libB.rotDeg },
-  artCollege: { cx: artB.cx, cz: artB.cz, w: artB.w, d: artB.d, rotDeg: artB.rotDeg },
-  comprehensive: { cx: compB.cx, cz: compB.cz, w: compB.w, d: compB.d, rotDeg: compB.rotDeg },
+  library: { cx: ledgerById.library.x, cz: ledgerById.library.z, w: libB.w, d: libB.d, rotDeg: ledgerById.library.rotDeg },
+  artCollege: { cx: ledgerById.artCollege.x, cz: ledgerById.artCollege.z, w: artB.w, d: artB.d, rotDeg: ledgerById.artCollege.rotDeg },
+  comprehensive: { cx: ledgerById.comprehensive.x, cz: ledgerById.comprehensive.z, w: compB.w, d: compB.d, rotDeg: ledgerById.comprehensive.rotDeg },
   admin: { cx: adminB.cx, cz: adminB.cz, w: adminB.w, d: adminB.d, rotDeg: adminB.rotDeg },
-  longBridge: {
-    start: lbEast[lbEast.length - 1], // Library side (East)
-    end: lbWest[0]                    // Youth Plaza side (West)
-  },
-  baishiBridge: {
-    start: bsPts[0],
-    end: bsPts[bsPts.length - 1]
-  },
-  youthPlaza: { cx: -505, cz: 192 },
+  longBridge: { start: lbStartAvg, end: lbEndAvg },
+  baishiBridge: { start: bsPts[0], end: bsPts[bsPts.length - 1] },
+  youthPlaza: { cx: ledgerById.youthPlaza.x, cz: ledgerById.youthPlaza.z },
+  westCanteen: { cx: ledgerById.westCanteen.x, cz: ledgerById.westCanteen.z, rotDeg: ledgerById.westCanteen.rotDeg },
   axialCanal: {
     swCenter: [cSWbb.cx, cSWbb.cz],
     neCenter: [cNEbb.cx, cNEbb.cz],
@@ -463,26 +484,17 @@ const anchors = {
     uz: +cUz.toFixed(4),
     angleDeg: canalAngleDeg
   },
-  eastGate: {
-    cx: +(eastEnd[0] + cUx * 45).toFixed(1),
-    cz: +(eastEnd[1] + cUz * 45).toFixed(1),
-    rotDeg: +(canalAngleDeg - 90).toFixed(1)
-  },
-  southGate: {
-    cx: +(adminB.cx + 35).toFixed(1),
-    cz: +(adminB.cz + 108).toFixed(1),
-    rotDeg: -164.0
-  },
-  interdisciplinary: {
-    cx: 660, cz: -335,
-    rotDeg: +(canalAngleDeg - 90).toFixed(1)
-  },
-  waterfrontAud: {
-    cx: -158, cz: 146,
-    rotDeg: 32
-  },
+  eastGate: { cx: ledgerById.eastGate.x, cz: ledgerById.eastGate.z, rotDeg: ledgerById.eastGate.rotDeg },
+  southGate: { cx: ledgerById.southGate.x, cz: ledgerById.southGate.z, rotDeg: ledgerById.southGate.rotDeg },
+  interdisciplinary: { cx: ledgerById.interdisciplinary.x, cz: ledgerById.interdisciplinary.z, rotDeg: ledgerById.interdisciplinary.rotDeg },
+  teaching1: { cx: ledgerById.teaching1.x, cz: ledgerById.teaching1.z, rotDeg: ledgerById.teaching1.rotDeg },
+  waterfrontAud: { cx: ledgerById.waterfrontAud.x, cz: ledgerById.waterfrontAud.z, rotDeg: ledgerById.waterfrontAud.rotDeg },
   teaching1A: { cx: t1A.cx, cz: t1A.cz, w: t1A.w, d: t1A.d },
-  bugaoHill: { cx: -715, cz: -350, rx: 118, rz: 74, height: 15.0 }
+  bugaoHill: {
+    cx: ledgerById.bugaoHill.x, cz: ledgerById.bugaoHill.z,
+    rx: ledgerById.bugaoHill.rx || 118, rz: ledgerById.bugaoHill.rz || 74,
+    height: ledgerById.bugaoHill.height || 15.0
+  }
 };
 
 // Geometric road clipping pass: split non-bridge OSM roads so NO road triangle
@@ -493,15 +505,28 @@ const activeBuildingsForClip = buildings.filter(b => !b.replacedByHero).map(b =>
   bb: bboxOf(b.outer)
 }));
 
-const heroClipPolys = [
-  heroPoly(anchors.library.cx, anchors.library.cz, 132, 2.38, -21, 19, -20, 20),
-  heroPoly(anchors.artCollege.cx, anchors.artCollege.cz, -78, 2.75, -26.5, 27, -13, 11),
-  heroPoly(222, 174, -76, 1.72, -15.5, 15, -25.5, 26.8),
-  heroPoly(anchors.eastGate.cx, anchors.eastGate.cz, anchors.eastGate.rotDeg, 2.0, -24, 24, -18, 42),
-  heroPoly(214, 294, 209, 1.95, -18.5, 18.5, -9.5, 22),
-  heroPoly(anchors.interdisciplinary.cx, anchors.interdisciplinary.cz, anchors.interdisciplinary.rotDeg, 1.68, -28.5, 38.5, -33, 33),
-  heroPoly(anchors.waterfrontAud.cx, anchors.waterfrontAud.cz, anchors.waterfrontAud.rotDeg, 1.0, -34, 4.5, -10, 10)
-].map(poly => ({ outer: poly, holes: [], bb: bboxOf(poly) }));
+const heroClipPolys = [];
+for (const entry of (LEDGER.landmarks || [])) {
+  if (!entry.clipLocalBox) continue;
+  const [lx0, lx1, lz0, lz1] = entry.clipLocalBox;
+  const sx = Array.isArray(entry.scale) ? entry.scale[0] : (entry.scale || 1);
+  heroClipPolys.push({
+    outer: heroPoly(entry.x, entry.z, entry.rotDeg || 0, sx, lx0, lx1, lz0, lz1),
+    holes: [],
+    bb: null
+  });
+}
+if (ledgerById.youthPlaza) {
+  const yp = ledgerById.youthPlaza;
+  const r = 18.5 * (yp.plazaScale || 2.95) * 0.92;
+  const ring = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ring.push([+(yp.x + Math.cos(a) * r).toFixed(2), +(yp.z + Math.sin(a) * r).toFixed(2)]);
+  }
+  heroClipPolys.push({ outer: ring, holes: [], bb: null });
+}
+for (const h of heroClipPolys) h.bb = bboxOf(h.outer);
 
 function pointBlockedForRoad(px, pz, pad) {
   for (const h of heroClipPolys) {
@@ -573,6 +598,7 @@ const outputObj = {
     source: "OpenStreetMap WGS-84 Overpass Survey + Google Earth Elevation"
   },
   anchors,
+  ledger: LEDGER,
   waterPolygons,
   roads,
   leisure,

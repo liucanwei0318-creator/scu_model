@@ -659,6 +659,15 @@ body.maps-open .bottom-hud {
   .info-card { top: 122px; }
 }
 
+@media (max-width: 768px) {
+  .hud-top { top: 8px; left: 8px; right: 8px; gap: 6px; }
+  .brand-pill { padding: 6px 10px; max-width: 100%; }
+  .env-bar { padding: 4px 8px; gap: 4px; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+  .dock { left: 8px; right: 8px; transform: none; max-width: calc(100vw - 16px); overflow-x: auto; justify-content: flex-start; }
+  .caption-pill { display: none; }
+  .explorer-panel, .info-card { left: 8px; right: 8px; width: auto; top: 108px; max-height: 55vh; }
+}
+
 /* ============================================================================
  * Forza Horizon 4-style Season-Change Cinematic Overlay (~2.4s, pure GPU)
  * Strictly pointer-events: none; auto-resets via .is-playing toggle.

@@ -166,6 +166,9 @@ window.SCU_POST = (function () {
     if (window.SCU_LIGHTING && typeof window.SCU_LIGHTING.setMaxDynamicLamps === "function") {
       window.SCU_LIGHTING.setMaxDynamicLamps(cfg.maxDynamicLamps);
     }
+    if (window.SCU_LIGHTING && typeof window.SCU_LIGHTING.setShadowMapSize === "function" && cfg.shadowSize) {
+      window.SCU_LIGHTING.setShadowMapSize(cfg.shadowSize);
+    }
   }
 
   function setQuality(q) {

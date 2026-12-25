@@ -1,7 +1,7 @@
 # 四川大学江安校区 3D 场景测绘级重建报告 (v2)
 
-新项目目录：`c:\Users\liuca\Desktop\川大江安建模\antigrativity`  
-原参照目录（**全程只读，未改动任何文件**）：`c:\Users\liuca\Desktop\川大江安建模\scu_index`
+新项目目录：`.`（当前仓库根目录）  
+原参照目录（**全程只读，未改动任何文件**）：`../scu_index`
 
 ---
 

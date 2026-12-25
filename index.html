@@ -53,9 +53,10 @@
       <button class="tool-btn" id="btn-orbit" type="button">环绕</button>
       <button class="tool-btn" id="btn-quality" type="button" title="渲染画质档位切换（极高 / 均衡 / 流畅）">极高</button>
       <button class="tool-btn" id="btn-fps" type="button" title="帧率上限切换（30fps 省电 / 60fps 流畅）">60fps</button>
+      <button class="tool-btn" id="btn-copy-view" type="button" title="复制当前机位与四季天光分享链接">复制视角</button>
       <div class="v-sep"></div>
-      <div class="compass-box" id="compass-box" title="正北指向 (-Z)">
-        <span class="compass-arrow">▲ N</span>
+      <div class="compass-box" id="compass-box" title="点击回正正北 (-Z)" role="button" tabindex="0">
+        <span class="compass-arrow" id="compass-arrow">▲ N</span>
         <span class="compass-sub">-Z</span>
       </div>
     </div>
@@ -226,6 +227,17 @@
       const heroesGroup = buildMigratedLOD3Heroes();
       scene.add(heroesGroup);
 
+      // Initialize lighting BEFORE postProcess so quality-tier maxDynamicLamps & shadowSize are never overwritten
+      const lightingController = window.SCU_LIGHTING.init({
+        scene,
+        renderer,
+        camera,
+        controls,
+        infra,
+        osmBuildingsGroup,
+        heroesGroup
+      });
+
       // Initialize HDR post-processing pipeline (RenderPass -> GTAOPass -> UnrealBloomPass -> OutputPass -> SMAAPass)
       const qParam = params.get("quality");
       const postController = window.SCU_POST.init({
@@ -236,14 +248,44 @@
         initialQuality: (qParam === "balanced" || qParam === "fast" || qParam === "high") ? qParam : "fast"
       });
 
-      // Initialize lighting (r170 physical units + DynamicLampLightPool)
-      const lightingController = window.SCU_LIGHTING.init({
-        scene,
-        renderer,
-        camera,
-        infra,
-        osmBuildingsGroup,
-        heroesGroup
+      // Declare SCU_RENDER_CTRL explicitly BEFORE SCU_UI_NAV.init (no implicit microtask order)
+      let fpsCap = 30;
+      let renderPaused = false;
+      let lastFrameTime = 0;
+      let lastInteractionTs = performance.now();
+      let rafId = 0;
+      let fpsAccum = 0;
+      let fpsFrames = 0;
+      let measuredFps = 0;
+      function notifyActivity() {
+        lastInteractionTs = performance.now();
+      }
+      window.SCU_RENDER_CTRL = {
+        getFpsCap: () => fpsCap,
+        getMeasuredFps: () => measuredFps,
+        setFpsCap: (v) => {
+          const next = Number(v) >= 60 ? 60 : 30;
+          fpsCap = next;
+          lastFrameTime = 0;
+          notifyActivity();
+          return fpsCap;
+        },
+        notifyActivity,
+        isPaused: () => renderPaused,
+        requestShadowUpdate: () => {
+          renderer.shadowMap.needsUpdate = true;
+        },
+        getRevision: () => THREE.REVISION
+      };
+
+      renderer.domElement.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        renderPaused = true;
+        const msg = document.getElementById("loading-screen");
+        if (msg) {
+          msg.style.display = "flex";
+          msg.textContent = "WebGL 上下文已丢失（显存回收），请刷新页面恢复。";
+        }
       });
 
       const uiController = window.SCU_UI_NAV.init({
@@ -259,6 +301,28 @@
         postController,
         container
       });
+
+      // Shareable deep-link button (copies current camera + target + season + preset + quality URL)
+      const btnCopyView = document.getElementById("btn-copy-view");
+      if (btnCopyView) {
+        btnCopyView.addEventListener("click", async () => {
+          const p = camera.position;
+          const t = controls.target;
+          const u = new URL(window.location.href);
+          u.searchParams.set("cam", `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`);
+          u.searchParams.set("tgt", `${t.x.toFixed(1)},${t.y.toFixed(1)},${t.z.toFixed(1)}`);
+          u.searchParams.set("season", lightingController.getSeason());
+          u.searchParams.set("preset", lightingController.getPreset());
+          u.searchParams.set("quality", postController.getQuality());
+          try {
+            await navigator.clipboard.writeText(u.toString());
+            btnCopyView.textContent = "已复制";
+          } catch (_) {
+            btnCopyView.textContent = "复制失败";
+          }
+          setTimeout(() => { btnCopyView.textContent = "复制视角"; }, 1600);
+        });
+      }
 
       // Wire quality toggle pill button
       const btnQuality = document.getElementById("btn-quality");
@@ -329,20 +393,8 @@
       if (scEl) scEl.classList.remove("is-playing");
 
       const clock = new THREE.Clock();
-      let fpsCap = 30;
-      let renderPaused = false;
-      let lastFrameTime = 0;
-      let lastInteractionTs = performance.now();
-      let rafId = 0;
-      let fpsAccum = 0;
-      let fpsFrames = 0;
-      let measuredFps = 0;
       const prevCamPos = camera.position.clone();
       const prevTgtPos = controls.target.clone();
-
-      function notifyActivity() {
-        lastInteractionTs = performance.now();
-      }
       window.addEventListener("pointerdown", notifyActivity, { passive: true });
       window.addEventListener("pointermove", (e) => {
         if (e.buttons > 0) notifyActivity();
@@ -358,24 +410,6 @@
         btnFpsEl.classList.toggle("active", fpsCap >= 60);
         btnFpsEl.setAttribute("aria-pressed", fpsCap >= 60 ? "true" : "false");
       }
-
-      window.SCU_RENDER_CTRL = {
-        getFpsCap: () => fpsCap,
-        getMeasuredFps: () => measuredFps,
-        setFpsCap: (v) => {
-          const next = Number(v) >= 60 ? 60 : 30;
-          fpsCap = next;
-          lastFrameTime = 0;
-          notifyActivity();
-          return fpsCap;
-        },
-        notifyActivity,
-        isPaused: () => renderPaused,
-        requestShadowUpdate: () => {
-          renderer.shadowMap.needsUpdate = true;
-        },
-        getRevision: () => THREE.REVISION
-      };
 
       function animate(now) {
         if (renderPaused) {

@@ -42,7 +42,14 @@ const MIME_TYPES = {
 
 const server = http.createServer((req, res) => {
   const reqUrl = new URL(req.url || "/", `http://${HOST}:${PORT}`);
-  const pathname = decodeURIComponent(reqUrl.pathname);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(reqUrl.pathname);
+  } catch (_) {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Bad Request: invalid URL encoding");
+    return;
+  }
 
   // Strictly localhost-only config endpoint (never log the key)
   if (pathname === "/api/config") {
@@ -74,7 +81,8 @@ const server = http.createServer((req, res) => {
   }
 
   let filePath = path.join(ROOT_DIR, normalized === "/" ? "index.html" : normalized);
-  if (!filePath.startsWith(ROOT_DIR)) {
+  const rel = path.relative(ROOT_DIR, filePath);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) {
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Forbidden");
     return;
@@ -91,9 +99,10 @@ const server = http.createServer((req, res) => {
         return;
       }
       const ext = path.extname(filePath).toLowerCase();
+      const isCacheableStatic = /^assets[\\/]|^vendor[\\/]/.test(rel) && (ext === ".jpg" || ext === ".jpeg" || ext === ".png" || ext === ".webp" || ext === ".js" || ext === ".mjs");
       res.writeHead(200, {
         "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-        "Cache-Control": "no-store"
+        "Cache-Control": isCacheableStatic ? "public, max-age=3600" : "no-store"
       });
       res.end(data);
     });

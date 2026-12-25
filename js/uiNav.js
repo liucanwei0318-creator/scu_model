@@ -572,6 +572,24 @@ window.SCU_UI_NAV = (function () {
       updateModeButtonsUI();
     }
 
+    // Live rotating North compass & click-to-align North (registered once in init)
+    const compassBox = document.getElementById("compass-box");
+    const compassArrowEl = document.getElementById("compass-arrow");
+    if (compassBox) {
+      const alignNorth = () => {
+        cancelCameraMotion();
+        const off = orbitOffset.subVectors(cameraRef.position, controlsRef.target);
+        const horiz = Math.hypot(off.x, off.z);
+        cameraRef.position.set(controlsRef.target.x, cameraRef.position.y, controlsRef.target.z + horiz);
+        controlsRef.update();
+      };
+      compassBox.addEventListener("click", alignNorth);
+      compassBox.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alignNorth(); }
+      });
+    }
+    window.__scuCompassArrow = compassArrowEl;
+
     btnFlightRef.addEventListener("click", () => toggleCameraMode("flight"));
     btnStrollRef.addEventListener("click", () => toggleCameraMode("stroll"));
     btnOrbitRef.addEventListener("click", () => toggleCameraMode("orbit"));
@@ -1202,7 +1220,14 @@ window.SCU_UI_NAV = (function () {
       cameraRef.position.copy(controlsRef.target).add(orbitOffset);
     }
 
-    // 6. Project 3D landmark pins (runs every frame smoothly with zero allocations)
+    // Live compass azimuth rotation + 3D landmark pin projection (zero allocations)
+    const cArrow = window.__scuCompassArrow;
+    if (cArrow && cameraRef && controlsRef) {
+      const dxC = cameraRef.position.x - controlsRef.target.x;
+      const dzC = cameraRef.position.z - controlsRef.target.z;
+      const azDeg = (Math.atan2(dxC, dzC) * 180) / Math.PI;
+      cArrow.style.transform = `rotate(${azDeg.toFixed(1)}deg)`;
+    }
     updateProjectedPins();
   }
 

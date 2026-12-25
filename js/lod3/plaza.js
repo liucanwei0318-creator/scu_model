@@ -76,7 +76,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
   const dummy = new THREE.Object3D();
   const plazaGroup = new THREE.Group();
   plazaGroup.position.set(px, 0, pz);
-  if (plazaConfig.plazaScale) plazaGroup.scale.setScalar(plazaConfig.plazaScale);
+  if (plazaConfig.plazaScale) plazaGroup.scale.set(plazaConfig.plazaScale, 1.15, plazaConfig.plazaScale);
   rootGroup.add(plazaGroup);
   const plazaInfo = `<strong>【核心广场 LOD3】青春广场 (Youth Plaza)</strong><br>锚点: (${px}, ${pz}) | 半径: ${outerR}u | 双色铺装 + 11 座石墩斜凳花坛 + 高杆多球灯 + 外环林带`;
 
@@ -214,7 +214,7 @@ function buildYouthPlazaLOD2(plazaConfig) {
   const cA = plazaConfig.canteenAnchor, canteenGroup = new THREE.Group();
   canteenGroup.position.set(cA.x, 0, cA.z);
   canteenGroup.rotation.y = THREE.MathUtils.degToRad(cA.rotDeg);
-  if (cA.scale) canteenGroup.scale.setScalar(cA.scale);
+  if (cA.scale) canteenGroup.scale.set(cA.scale, cA.scaleY || cA.scale, cA.scale);
   rootGroup.add(canteenGroup);
   const cInfo = `<strong>【核心地标 LOD3】西园一餐厅及左翼连廊建筑</strong><br>锚点: (${cA.x}, ${cA.z}), 朝向: ${cA.rotDeg}° | 扇形蓝金属屋面 + 2层通高玻璃幕墙 + 3 门廊 + 橙红斜窗副楼`;
   const addCB = (x0, x1, y0, y1, z0, z1, mat, lbl) => {
