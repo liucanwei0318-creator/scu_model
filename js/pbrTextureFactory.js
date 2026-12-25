@@ -16,11 +16,20 @@ window.SCU_PBR = (function () {
   const cloneMap = new WeakMap();
   const loadPromises = [];
   let maxAniso = 8;
+  let loadedCount = 0;
+  let totalCount = 0;
+  let progressCb = null;
 
   function loadMap(url, isColor) {
     let resolveFn;
+    totalCount++;
     const p = new Promise(res => { resolveFn = res; });
     loadPromises.push(p);
+    const done = (tex) => {
+      loadedCount++;
+      if (typeof progressCb === "function") progressCb(loadedCount, totalCount);
+      resolveFn(tex);
+    };
     const tex = loader.load(
       url,
       (loaded) => {
@@ -34,12 +43,12 @@ window.SCU_PBR = (function () {
             clones[i].needsUpdate = true;
           }
         }
-        resolveFn(tex);
+        done(tex);
       },
       undefined,
       (err) => {
         console.error("[SCU_PBR] Failed to load PBR texture:", url, err);
-        resolveFn(tex);
+        done(tex);
       }
     );
     tex.wrapS = THREE.RepeatWrapping;
@@ -64,10 +73,13 @@ window.SCU_PBR = (function () {
     return set;
   }
 
-  function init(renderer) {
+  function init(renderer, onProgress) {
     if (renderer && renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === "function") {
       maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     }
+    loadedCount = 0;
+    totalCount = 0;
+    progressCb = typeof onProgress === "function" ? onProgress : null;
     // Pre-warm all 6 1K PBR sets
     Object.keys(SLOTS).forEach(ensureRawSet);
   }

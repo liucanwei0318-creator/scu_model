@@ -12,11 +12,65 @@ window.SCU_UI_NAV = (function () {
   let mapsOpen = false;
   let syncTimer = null;
 
-  // Active camera motion state: null | "fly" | "flight" | "stroll" | "orbit"
+  // Active camera motion state: null | "fly" | "flight" | "stroll" | "orbit" | "tour"
   let activeMode = null;
+  let btnTourRef = null;
   let btnFlightRef = null;
   let btnStrollRef = null;
   let btnOrbitRef = null;
+
+  // 6-Stop Curated Guided Tour (verified world coordinates)
+  const TOUR_STOPS = [
+    {
+      title: "东门 · 国立川大牌坊",
+      desc: "仿老川大三拱古典牌坊正对中轴水渠与黄河中路，串联校园礼仪主轴。",
+      cam: [720, 92, -520],
+      tgt: [583, 8, -442]
+    },
+    {
+      title: "景观水道 · 历史文化长廊",
+      desc: "沿 579 米实测景观水道延伸，两侧陈列校史日历造型雕塑与银杏夹道。",
+      cam: [185, 58, -110],
+      tgt: [330, 6, -240]
+    },
+    {
+      title: "明远湖 · 江安图书馆",
+      desc: "坐落明远湖半岛的贝塞尔曲面建筑与螺旋塔冠，与湖面倒影交相辉映。",
+      cam: [88, 62, 74],
+      tgt: [-95.8, 16, -56.6]
+    },
+    {
+      title: "长桥 · 友谊林与水上报告厅",
+      desc: "418 米双幅长桥横跨明远湖，南侧一教弧翼与水上报告厅挑出水面。",
+      cam: [-210, 56, 295],
+      tgt: [-215, 6, 118]
+    },
+    {
+      title: "青春广场 · 西园生活区",
+      desc: "宽阔圆形庆典广场毗邻西园一餐厅与 i创街商业步道，活力十足。",
+      cam: [-360, 145, 330],
+      tgt: [-565, 6, 190]
+    },
+    {
+      title: "艺术学院 · 白石桥与不高山",
+      desc: "江安河西岸覆土绿坡美术馆与 ART 钟楼，北望白石桥与 495m 不高山。",
+      cam: [-365, 88, -125],
+      tgt: [-555, 8, -35]
+    }
+  ];
+  const TOUR_HOLD_SEC = 7.5;
+  let tourIndex = 0;
+  let tourElapsed = 0;
+  let tourPaused = false;
+  let tourBarEl = null;
+  let tourIndexEl = null;
+  let tourTitleEl = null;
+  let tourDescEl = null;
+  let tourFillEl = null;
+  let tourPauseBtn = null;
+  const tourBaseCam = new THREE.Vector3();
+  const tourBaseTgt = new THREE.Vector3();
+  const tourDriftVec = new THREE.Vector3();
 
   // Atmospheric caption & season/light labels
   let specSeasonEl = null;
@@ -292,7 +346,57 @@ window.SCU_UI_NAV = (function () {
     }
   }
 
+  function syncTourUI() {
+    const on = activeMode === "tour";
+    if (tourBarEl) tourBarEl.hidden = !on;
+    if (!on) return;
+    const stop = TOUR_STOPS[tourIndex];
+    if (!stop) return;
+    if (tourIndexEl) tourIndexEl.textContent = `${tourIndex + 1} / ${TOUR_STOPS.length}`;
+    if (tourTitleEl) tourTitleEl.textContent = stop.title;
+    if (tourDescEl) tourDescEl.textContent = stop.desc;
+    if (tourPauseBtn) tourPauseBtn.textContent = tourPaused ? "继续" : "暂停";
+    if (tourFillEl) tourFillEl.style.width = `${Math.min(100, (tourElapsed / TOUR_HOLD_SEC) * 100).toFixed(1)}%`;
+  }
+
+  function applyTourStop(idx) {
+    const count = TOUR_STOPS.length;
+    tourIndex = ((idx % count) + count) % count;
+    const stop = TOUR_STOPS[tourIndex];
+    tourElapsed = 0;
+    tourBaseCam.set(stop.cam[0], stop.cam[1], stop.cam[2]);
+    tourBaseTgt.set(stop.tgt[0], stop.tgt[1], stop.tgt[2]);
+    syncTourUI();
+    setCaption(`全景导览 (${tourIndex + 1}/${count}) · ${stop.title}`);
+  }
+
+  function startTour(idx) {
+    if (window.SCU_RENDER_CTRL && typeof window.SCU_RENDER_CTRL.notifyActivity === "function") {
+      window.SCU_RENDER_CTRL.notifyActivity();
+    }
+    dockButtons.forEach(b => b.classList.remove("active"));
+    tourPaused = false;
+    activeMode = "tour";
+    applyTourStop(typeof idx === "number" ? idx : 0);
+    updateModeButtonsUI();
+  }
+
+  function stopTour() {
+    if (activeMode === "tour") {
+      activeMode = null;
+      tourPaused = false;
+      syncTourUI();
+      updateModeButtonsUI();
+      updateEnvLabels();
+    }
+  }
+
   function updateModeButtonsUI() {
+    if (btnTourRef) {
+      const on = activeMode === "tour";
+      btnTourRef.classList.toggle("active", on);
+      btnTourRef.setAttribute("aria-pressed", on ? "true" : "false");
+    }
     if (btnFlightRef) {
       const on = activeMode === "flight";
       btnFlightRef.classList.toggle("active", on);
@@ -308,6 +412,7 @@ window.SCU_UI_NAV = (function () {
       btnOrbitRef.classList.toggle("active", on);
       btnOrbitRef.setAttribute("aria-pressed", on ? "true" : "false");
     }
+    syncTourUI();
   }
 
   function cancelCameraMotion() {
@@ -399,10 +504,47 @@ window.SCU_UI_NAV = (function () {
     const btnExplorerClose = document.getElementById("btn-explorer-close");
     const btnToggleMaps = document.getElementById("btn-toggle-maps");
     const btnPins = document.getElementById("btn-pins");
+    btnTourRef = document.getElementById("btn-tour");
     btnFlightRef = document.getElementById("btn-flight");
     btnStrollRef = document.getElementById("btn-stroll");
     btnOrbitRef = document.getElementById("btn-orbit");
     const btnFps = document.getElementById("btn-fps");
+    const btnToggleEnv = document.getElementById("btn-toggle-env");
+    tourBarEl = document.getElementById("tour-bar");
+    tourIndexEl = document.getElementById("tour-index");
+    tourTitleEl = document.getElementById("tour-title");
+    tourDescEl = document.getElementById("tour-desc");
+    tourFillEl = document.getElementById("tour-progress-fill");
+    tourPauseBtn = document.getElementById("btn-tour-pause");
+    const btnTourPrev = document.getElementById("btn-tour-prev");
+    const btnTourNext = document.getElementById("btn-tour-next");
+    const btnTourClose = document.getElementById("btn-tour-close");
+    if (btnToggleEnv) {
+      btnToggleEnv.addEventListener("click", () => {
+        const open = document.body.classList.toggle("mobile-env-open");
+        btnToggleEnv.setAttribute("aria-expanded", open ? "true" : "false");
+        btnToggleEnv.classList.toggle("active", open);
+      });
+    }
+    if (btnTourRef) {
+      btnTourRef.addEventListener("click", () => {
+        if (activeMode === "tour") stopTour();
+        else startTour(tourIndex);
+      });
+    }
+    if (btnTourPrev) btnTourPrev.addEventListener("click", () => {
+      if (activeMode !== "tour") startTour(tourIndex - 1);
+      else applyTourStop(tourIndex - 1);
+    });
+    if (btnTourNext) btnTourNext.addEventListener("click", () => {
+      if (activeMode !== "tour") startTour(tourIndex + 1);
+      else applyTourStop(tourIndex + 1);
+    });
+    if (tourPauseBtn) tourPauseBtn.addEventListener("click", () => {
+      tourPaused = !tourPaused;
+      syncTourUI();
+    });
+    if (btnTourClose) btnTourClose.addEventListener("click", () => stopTour());
     const seasonGroupEl = document.getElementById("season-group");
     const lightGroupEl = document.getElementById("light-group");
     const searchInput = document.getElementById("landmark-search");
@@ -1213,6 +1355,26 @@ window.SCU_UI_NAV = (function () {
       const alpha = 1 - Math.exp(-3.8 * dt);
       cameraRef.position.lerp(tourCamGoal, alpha);
       controlsRef.target.lerp(tourLookGoal, alpha);
+    } else if (activeMode === "tour") {
+      // 6. 6-Stop Curated Guided Tour with gentle yaw drift & auto-advance
+      if (!tourPaused) {
+        tourElapsed += dt;
+        if (window.SCU_RENDER_CTRL && typeof window.SCU_RENDER_CTRL.notifyActivity === "function") {
+          window.SCU_RENDER_CTRL.notifyActivity();
+        }
+        if (tourElapsed >= TOUR_HOLD_SEC) {
+          applyTourStop(tourIndex + 1);
+        } else if (tourFillEl) {
+          tourFillEl.style.width = `${Math.min(100, (tourElapsed / TOUR_HOLD_SEC) * 100).toFixed(1)}%`;
+        }
+      }
+      const driftAngle = Math.sin((tourElapsed / TOUR_HOLD_SEC) * Math.PI * 0.5) * 0.14;
+      tourDriftVec.subVectors(tourBaseCam, tourBaseTgt).applyAxisAngle(UP_VEC, driftAngle);
+      tourCamGoal.copy(tourBaseTgt).add(tourDriftVec);
+      const alpha = 1 - Math.exp(-3.2 * dt);
+      cameraRef.position.lerp(tourCamGoal, alpha);
+      controlsRef.target.lerp(tourBaseTgt, alpha);
+      if (cameraRef.position.y < MIN_CAM_Y) cameraRef.position.y = MIN_CAM_Y;
     } else if (activeMode === "orbit") {
       // 5. Auto Orbit around current target (zero allocations)
       orbitOffset.subVectors(cameraRef.position, controlsRef.target);
@@ -1231,6 +1393,6 @@ window.SCU_UI_NAV = (function () {
     updateProjectedPins();
   }
 
-  const api = { init, update, triggerSeasonCinematic };
+  const api = { init, update, triggerSeasonCinematic, startTour, stopTour };
   return api;
 })();

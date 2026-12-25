@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="四川大学江安校区 1:1 测绘级三维校园数字图鉴，基于真实 OSM 矢量与 10 处精雕地标，支持四季天光、全景导览与自由漫游。" />
+  <meta property="og:title" content="四川大学 · 江安校区 3D 数字校园图鉴" />
+  <meta property="og:description" content="基于真实 OSM 测绘矢量与 10 处精雕地标的 Three.js 实时三维校园，支持四季天光切换与六站全景导览。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%238c2628'/%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23f4ead8' stroke-opacity='0.45' stroke-width='1.5'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-size='22' font-family='serif' font-weight='700' fill='%23f9f5ee'%3E%E5%B7%9D%E5%A4%A7%3C/text%3E%3C/svg%3E" />
   <title>四川大学 · 江安校区 3D 实景精雕图鉴</title>
   <link rel="stylesheet" href="css/ui.css" />
   <script type="importmap">
@@ -15,6 +20,24 @@
   </script>
 </head>
 <body>
+  <!-- Portfolio-grade editorial splash / loading overlay -->
+  <div id="site-splash" class="site-splash" role="dialog" aria-modal="true" aria-label="欢迎进入四川大学江安校区 3D 校园图鉴">
+    <div class="splash-card">
+      <div class="splash-emblem" aria-hidden="true">川大</div>
+      <h1 class="splash-title">四川大学 · 江安校区</h1>
+      <div class="splash-sub">1:1 测绘级三维校园数字图鉴 · 30.559°N 103.999°E</div>
+      <p class="splash-desc">基于真实 OSM 测绘矢量与 10 处精雕地标，支持四季天光与实景漫游</p>
+      <div class="splash-progress" id="splash-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5">
+        <div class="splash-progress-fill" id="splash-progress-fill"></div>
+      </div>
+      <div class="splash-status" id="splash-status">正在加载核心脚本…</div>
+      <div class="splash-actions" id="splash-actions" hidden>
+        <button class="splash-btn splash-btn-primary" id="btn-splash-enter" type="button">开始自由探索</button>
+        <button class="splash-btn" id="btn-splash-tour" type="button">开启全景导览</button>
+      </div>
+    </div>
+  </div>
+
   <div class="app-shell">
     <div id="canvas-container"></div>
     <div id="pin-layer" aria-label="地标悬浮标注"></div>
@@ -40,14 +63,16 @@
       <div class="hud-actions">
         <button class="tool-btn" id="btn-toggle-dir" type="button">地标目录</button>
         <button class="tool-btn" id="btn-toggle-maps" type="button">卫星对照</button>
+        <button class="tool-btn mobile-only" id="btn-toggle-env" type="button" aria-expanded="false" aria-controls="env-bar">控制</button>
       </div>
     </div>
 
-    <div class="env-bar">
+    <div class="env-bar" id="env-bar">
       <div class="seg-group" id="season-group" role="group" aria-label="四季"></div>
       <div class="seg-group" id="light-group" role="group" aria-label="天光"></div>
       <div class="v-sep"></div>
       <button class="tool-btn active" id="btn-pins" type="button">标注</button>
+      <button class="tool-btn" id="btn-tour" type="button" title="六站全景自动运镜导览">导览</button>
       <button class="tool-btn" id="btn-flight" type="button">飞行</button>
       <button class="tool-btn" id="btn-stroll" type="button">漫步</button>
       <button class="tool-btn" id="btn-orbit" type="button">环绕</button>
@@ -98,8 +123,22 @@
   <!-- Minimalist 3-element floating right info card (CLOSED by default) -->
   <section class="info-card" id="info-card" aria-live="polite"></section>
 
-  <!-- Bottom floating atmospheric caption + horizontal dock -->
+  <!-- Bottom floating atmospheric caption + guided tour bar + horizontal dock -->
   <div class="bottom-hud">
+    <div id="tour-bar" class="tour-bar" aria-live="polite" hidden>
+      <button class="tour-btn" id="btn-tour-prev" type="button" aria-label="上一站">‹</button>
+      <button class="tour-btn tour-btn-pause" id="btn-tour-pause" type="button" aria-label="暂停或继续导览">暂停</button>
+      <button class="tour-btn" id="btn-tour-next" type="button" aria-label="下一站">›</button>
+      <div class="tour-meta">
+        <div class="tour-head">
+          <span class="tour-index" id="tour-index">1 / 6</span>
+          <span class="tour-title" id="tour-title">东门 · 国立川大牌坊</span>
+        </div>
+        <div class="tour-desc" id="tour-desc"></div>
+        <div class="tour-progress"><div class="tour-progress-fill" id="tour-progress-fill"></div></div>
+      </div>
+      <button class="tour-btn tour-btn-close" id="btn-tour-close" type="button" aria-label="退出导览">×</button>
+    </div>
     <div class="caption" id="caption">夏荷晴白 · 1u = 1m 测绘级 OSM 矢量化校园 + 10 大 LOD3 地标精模</div>
     <nav class="dock" id="preset-buttons" aria-label="视角预设"></nav>
   </div>
@@ -164,12 +203,58 @@
       "js/uiNav.js"
     ];
 
+    const splashEl = document.getElementById("site-splash");
+    const splashFillEl = document.getElementById("splash-progress-fill");
+    const splashBarEl = document.getElementById("splash-progress");
+    const splashStatusEl = document.getElementById("splash-status");
+    const splashActionsEl = document.getElementById("splash-actions");
+    const btnSplashEnter = document.getElementById("btn-splash-enter");
+    const btnSplashTour = document.getElementById("btn-splash-tour");
+
+    function setSplashProgress(pct, text) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      if (splashFillEl) splashFillEl.style.width = `${clamped}%`;
+      if (splashBarEl) splashBarEl.setAttribute("aria-valuenow", String(clamped));
+      if (splashStatusEl && text) splashStatusEl.textContent = text;
+    }
+
+    function dismissSplash() {
+      if (!splashEl || splashEl.classList.contains("is-dismissed")) return;
+      splashEl.classList.add("is-dismissed");
+      splashEl.setAttribute("aria-hidden", "true");
+    }
+
+    function showSplashError(errMsg) {
+      if (!splashEl) return;
+      splashEl.classList.remove("is-dismissed");
+      if (splashBarEl) splashBarEl.hidden = true;
+      if (splashStatusEl) {
+        splashStatusEl.classList.add("is-error");
+        splashStatusEl.textContent = errMsg;
+      }
+      if (splashActionsEl) {
+        splashActionsEl.hidden = false;
+        splashActionsEl.innerHTML = `<button class="splash-btn splash-btn-primary" type="button" onclick="location.reload()">刷新重试</button>`;
+      }
+    }
+
+    // Hide local-only satellite button on static public hosts unless a key is injected
+    const isLocalHost = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+    const btnMapsHostCheck = document.getElementById("btn-toggle-maps");
+    if (btnMapsHostCheck && !isLocalHost && !window.SCU_MAPS_API_KEY) {
+      btnMapsHostCheck.hidden = true;
+    }
+
     async function boot() {
-      for (const src of CLASSIC_SCRIPTS) {
-        await loadScript(src);
+      setSplashProgress(6, `正在加载核心脚本 (0/${CLASSIC_SCRIPTS.length})…`);
+      for (let i = 0; i < CLASSIC_SCRIPTS.length; i++) {
+        await loadScript(CLASSIC_SCRIPTS[i]);
+        const pct = 6 + ((i + 1) / CLASSIC_SCRIPTS.length) * 32;
+        setSplashProgress(pct, `正在加载核心脚本 (${i + 1}/${CLASSIC_SCRIPTS.length})…`);
       }
 
       const params = new URLSearchParams(window.location.search);
+      const shouldBypassSplash = params.has("cam") || params.has("tgt") || params.get("skipIntro") === "1" || params.get("tour") === "1";
       const container = document.getElementById("canvas-container");
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0xbecad4);
@@ -179,12 +264,18 @@
       const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 2.5, 5600);
       camera.position.set(-480, 680, 920);
 
-      const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        powerPreference: "high-performance"
-      });
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: "high-performance"
+        });
+      } catch (e) {
+        throw new Error("当前浏览器无法初始化 WebGL 三维渲染，请开启硬件加速或更换现代浏览器。");
+      }
       renderer.setSize(container.clientWidth, container.clientHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      const dprCap = window.innerWidth <= 768 ? 1.25 : 1.5;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, dprCap));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
@@ -196,11 +287,17 @@
 
       // Initialize real 1K CC0 PBR texture sets BEFORE building scene geometry
       if (window.SCU_PBR && typeof window.SCU_PBR.init === "function") {
-        window.SCU_PBR.init(renderer);
+        setSplashProgress(40, "正在加载 PBR 材质 (0/24)…");
+        window.SCU_PBR.init(renderer, (done, total) => {
+          const pct = 40 + (done / Math.max(1, total)) * 42;
+          setSplashProgress(pct, `正在加载 PBR 材质 (${done}/${total})…`);
+        });
         if (typeof window.SCU_PBR.whenReady === "function") {
           await window.SCU_PBR.whenReady();
         }
       }
+
+      setSplashProgress(86, "正在构建校园建筑、水系与植被…");
 
       const controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
@@ -281,11 +378,7 @@
       renderer.domElement.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
         renderPaused = true;
-        const msg = document.getElementById("loading-screen");
-        if (msg) {
-          msg.style.display = "flex";
-          msg.textContent = "WebGL 上下文已丢失（显存回收），请刷新页面恢复。";
-        }
+        showSplashError("WebGL 图形上下文已丢失（可能是显存回收），请刷新页面恢复。");
       });
 
       const uiController = window.SCU_UI_NAV.init({
@@ -472,11 +565,43 @@
       });
 
       window.__SCU_BOOT_READY = true;
+      setSplashProgress(100, "校园场景已就绪");
+
+      // Render first frame before unlocking CTA buttons or bypassing splash
+      postController.render();
+
+      if (btnSplashEnter) {
+        btnSplashEnter.addEventListener("click", () => {
+          dismissSplash();
+          notifyActivity();
+        });
+      }
+      if (btnSplashTour) {
+        btnSplashTour.addEventListener("click", () => {
+          dismissSplash();
+          if (uiController && typeof uiController.startTour === "function") {
+            uiController.startTour(0);
+          }
+          notifyActivity();
+        });
+      }
+
+      if (shouldBypassSplash) {
+        dismissSplash();
+        if (params.get("tour") === "1" && uiController && typeof uiController.startTour === "function") {
+          uiController.startTour(0);
+        }
+      } else {
+        if (splashActionsEl) splashActionsEl.hidden = false;
+        if (splashStatusEl) splashStatusEl.textContent = "就绪 · 10 处精雕地标与四季天光已加载";
+      }
+
       rafId = requestAnimationFrame(animate);
     }
 
     boot().catch(err => {
       console.error("[SCU Jiang'an 3D] Bootstrap failed:", err);
+      showSplashError(`加载失败：${err && err.message ? err.message : "请检查网络或浏览器 WebGL 支持"}`);
     });
   </script>
 </body>

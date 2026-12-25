@@ -45,16 +45,20 @@
     if (initFailed) return false; // Latch error; never auto-retry
 
     try {
-      statusEl.textContent = "正在读取本地 /api/config...";
-      const resp = await fetch("/api/config", { cache: "no-store" });
-      if (!resp.ok) throw new Error("本地预览服务未返回有效配置 (HTTP " + resp.status + ")");
-      const cfg = await resp.json();
-      if (!cfg.hasMapsKey || !cfg.mapsApiKey) {
-        throw new Error("未在 .env 中检测到 GOOGLE_MAPS_API_KEY");
+      let apiKey = window.SCU_MAPS_API_KEY || null;
+      if (!apiKey) {
+        statusEl.textContent = "正在读取本地 /api/config...";
+        const resp = await fetch("/api/config", { cache: "no-store" });
+        if (!resp.ok) throw new Error("本地预览服务未返回有效配置 (HTTP " + resp.status + ")");
+        const cfg = await resp.json();
+        if (!cfg.hasMapsKey || !cfg.mapsApiKey) {
+          throw new Error("未在 .env 中检测到 GOOGLE_MAPS_API_KEY");
+        }
+        apiKey = cfg.mapsApiKey;
       }
 
       statusEl.textContent = "正在加载 Google Maps 卫星底图...";
-      await loadGoogleMapsBootstrap(cfg.mapsApiKey);
+      await loadGoogleMapsBootstrap(apiKey);
       const { Map } = await google.maps.importLibrary("maps");
       const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary("marker");
 
